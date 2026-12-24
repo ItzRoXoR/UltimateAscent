@@ -4,6 +4,7 @@ using System.Linq;
 using HarmonyLib;
 using Photon.Pun;
 using Photon.Realtime;
+using UltimateAscent.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -161,14 +162,14 @@ internal static class RopeFixes
         {
             return;
         }
-        Rope[] ropes = null;
-        foreach (RopeAnchorWithRope anchor in UnityEngine.Object.FindObjectsByType<RopeAnchorWithRope>(FindObjectsSortMode.None))
+        List<Rope> ropes = null;
+        foreach (RopeAnchorWithRope anchor in WholeMap.All<RopeAnchorWithRope>())
         {
-            if (anchor == null || anchor.photonView == null || anchor.photonView.isRuntimeInstantiated || anchor.anchor == null || anchor.rope != null)
+            if (anchor == null || !anchor.gameObject.activeInHierarchy || anchor.photonView == null || anchor.photonView.isRuntimeInstantiated || anchor.anchor == null || anchor.rope != null)
             {
                 continue;
             }
-            ropes ??= UnityEngine.Object.FindObjectsByType<Rope>(FindObjectsSortMode.None);
+            ropes ??= WholeMap.Networked<Rope>();
             if (ropes.Any(r => r != null && r.attachedToAnchor == anchor.anchor))
             {
                 continue;

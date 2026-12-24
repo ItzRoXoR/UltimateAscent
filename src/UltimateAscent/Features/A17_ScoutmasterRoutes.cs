@@ -16,13 +16,15 @@ namespace UltimateAscent.Features;
 /// <item>a rope tied to an anchor (the map's or a scout's) or a vine or a chain (the jungle's, a Chain Launcher's)
 /// whose low end he can reach from the ground and whose other end comes near the scout: he walks to it, climbs it and
 /// gets off at the scout;</item>
-/// <item>or higher ground near the scout with an open way down to them: he goes up there and drops down to them.</item>
+/// <item>higher ground near the scout with an open way down to them: he goes up there and drops down to them;</item>
+/// <item>or, as a scout would, the thing they stand on itself (a small tree, a rock), up its side, or a jump across to it
+/// from a place as high beside it (see A17_ScoutmasterJumps.cs, with his jumps and his grab in the air).</item>
 /// </list>
 /// Landed on the scout's head, he steps off them (on them, with no ground under his feet, he never grabbed).
 /// He takes the shortest way first; one that gets him no nearer for 6 s is given up for 45 s and the next tried. With
 /// none left he goes on as in the game (out of sight for 30 s, he teleports near the scout).
 /// </summary>
-internal static class A17_ScoutmasterRoutes
+internal static partial class A17_ScoutmasterRoutes
 {
     private static bool On => Rules.Enabled(Lvl.Hazards);
 
@@ -31,8 +33,8 @@ internal static class A17_ScoutmasterRoutes
     private const float StuckSeconds = 6f;
     private const float UnderSeconds = 1.5f;
     /// <summary>Right under the scout: this near across, and they this much higher.</summary>
-    private const float UnderAcross = 2.5f;
-    private const float UnderBelow = 3f;
+    private const float UnderAcross = 3.2f;
+    private const float UnderBelow = 2f;
     /// <summary>The game's grab: within 3 m of the scout. A way is not looked for nearer than this.</summary>
     private const float GrabRange = 3.2f;
     /// <summary>A way up is looked for only to a scout at least this much higher than him (level with them, his own walk does).</summary>
@@ -67,7 +69,7 @@ internal static class A17_ScoutmasterRoutes
     /// <summary>Higher ground counts this much farther than a hold (a hold is the surer way).</summary>
     private const float GroundExtra = 5f;
 
-    internal enum Way { Rope, Vine, HighGround }
+    internal enum Way { Rope, Vine, HighGround, Climb, Jump }
 
     private enum Leg { ToIt, OnIt, Off }
 
@@ -90,6 +92,9 @@ internal static class A17_ScoutmasterRoutes
         internal float MovedAt;
         /// <summary>Off a hold's top: until when he reaches up for the wall.</summary>
         internal float ReachUntil;
+        /// <summary>Up a thing's side: where he stands to take it, and the thing.</summary>
+        internal Vector3 Stand;
+        internal Collider Wall;
     }
 
     private sealed class Pursuit
@@ -102,6 +107,15 @@ internal static class A17_ScoutmasterRoutes
         internal float NextPlan;
         internal float Steered;
         internal Route Route;
+        /// <summary>Since when something has held him up as he walks, and when he last jumped.</summary>
+        internal float BlockedSince;
+        internal float JumpedAt;
+        /// <summary>Since when the scout has been within his grab without him getting hold of them.</summary>
+        internal float MissesSince;
+        /// <summary>Where he last was a metre from before, and since when; and his walk round what holds him up (A17_ScoutmasterPaths.cs).</summary>
+        internal Vector3 StillAt;
+        internal float StillSince;
+        internal readonly Walk Walk = new Walk();
         internal readonly List<(Vector3 at, float until)> GivenUp = new List<(Vector3, float)>();
     }
 
@@ -111,7 +125,7 @@ internal static class A17_ScoutmasterRoutes
     private static readonly Dictionary<Character, float> vineInput = new Dictionary<Character, float>();
 
     /// <summary>For the tests: ways taken (by kind), given up, and followed to the scout.</summary>
-    internal static readonly int[] Taken = new int[3];
+    internal static readonly int[] Taken = new int[5];
     internal static int GivenUp;
     internal static int Reached;
     internal static Way? LastWay;
@@ -155,6 +169,7 @@ internal static class A17_ScoutmasterRoutes
             pursuit.Target = target;
             pursuit.Best = float.MaxValue;
             pursuit.BetterAt = Time.time;
+            pursuit.Walk.Over();
         }
         return pursuit;
     }
@@ -171,6 +186,12 @@ internal static class A17_ScoutmasterRoutes
                 return true;
             }
             Pursuit pursuit = For(__instance, target);
+            if (Time.time - pursuit.Steered > 0.5f)
+            {
+                // Back from a breather: not held up by anything.
+                pursuit.StillSince = Time.time;
+                pursuit.Walk.Over();
+            }
             pursuit.Steered = Time.time;
             if (him.data.lastStoodOnPlayer == target && him.data.sinceStandOnPlayer < 0.25f)
             {
@@ -184,6 +205,14 @@ internal static class A17_ScoutmasterRoutes
             {
                 Drop(__instance, pursuit);
                 return true;
+            }
+            if (WalksRound(__instance, him, target, pursuit))
+            {
+                if (pursuit.Route != null)
+                {
+                    pursuit.Route.BetterAt = Time.time;
+                }
+                return false;
             }
             if (pursuit.Route != null && Steer(__instance, him, target, pursuit))
             {
@@ -200,7 +229,7 @@ internal static class A17_ScoutmasterRoutes
             }
             bool under = him.data.isGrounded && !him.data.isClimbing && HelperFunctions.FlatDistance(him.Center, target.Center) < UnderAcross && target.Center.y - him.Center.y > UnderBelow;
             float waited = Time.time - pursuit.BetterAt;
-            if (distance < GrabRange || target.Center.y - him.Center.y < AboveHim || Time.time < pursuit.NextPlan || !(waited > StuckSeconds || (under && waited > UnderSeconds)))
+            if (distance < GrabRange || target.Center.y - him.Center.y < AboveHim || Time.time < pursuit.NextPlan || pursuit.Walk.Search != null || !(waited > StuckSeconds || (under && waited > UnderSeconds)))
             {
                 return true;
             }
@@ -215,6 +244,16 @@ internal static class A17_ScoutmasterRoutes
             LastWay = pursuit.Route.Way;
             Note($"cannot reach {target.characterName} straight ({distance:0.0} m off{(under ? ", right under them" : "")}): takes the {pursuit.Route.Way} from {pursuit.Route.Start:F1} to {pursuit.Route.End:F1}");
             return !Steer(__instance, him, target, pursuit);
+        }
+
+        private static void Postfix(Scoutmaster __instance)
+        {
+            Character him = __instance.character;
+            Character target = __instance.currentTarget;
+            if (On && him != null && target != null && __instance.view != null && __instance.view.IsMine && pursuits.TryGetValue(__instance, out Pursuit pursuit) && pursuit.Target == target)
+            {
+                AsAScoutWould(__instance, him, target, pursuit);
+            }
         }
     }
 
@@ -305,11 +344,16 @@ internal static class A17_ScoutmasterRoutes
         {
             return GiveUp(scoutmaster, pursuit, "it is gone");
         }
+        if (route.Way == Way.Climb)
+        {
+            return SteerUp(scoutmaster, him, target, pursuit);
+        }
         switch (route.Leg)
         {
             case Leg.ToIt:
             {
-                Vector3 ground = route.Way == Way.HighGround ? route.Start : GroundUnder(route.Start);
+                bool spot = route.Way == Way.HighGround || route.Way == Way.Jump;
+                Vector3 ground = spot ? route.Start : GroundUnder(route.Start);
                 float near = Vector3.Distance(him.Center, ground);
                 if (near < route.Best - Progress)
                 {
@@ -321,7 +365,7 @@ internal static class A17_ScoutmasterRoutes
                     return GiveUp(scoutmaster, pursuit, $"no nearer to it for {LegPatience:0} s, {near:0.0} m off");
                 }
                 bool across = HelperFunctions.FlatDistance(him.Center, route.Start) < 2.6f;
-                if (route.Way == Way.HighGround)
+                if (spot)
                 {
                     if (across && Mathf.Abs(Feet(him).y - route.Start.y) < 1.5f)
                     {
@@ -349,7 +393,7 @@ internal static class A17_ScoutmasterRoutes
                         return true;
                     }
                 }
-                Go(scoutmaster, him, route.Way == Way.HighGround ? route.Start : ground + Vector3.up);
+                Go(scoutmaster, him, spot ? route.Start : ground + Vector3.up);
                 return true;
             }
             case Leg.OnIt:
@@ -439,6 +483,7 @@ internal static class A17_ScoutmasterRoutes
                     return false;
                 }
                 Go(scoutmaster, him, target.Head);
+                him.input.sprintIsPressed |= route.Way == Way.Jump;
                 return true;
             }
         }
@@ -456,6 +501,12 @@ internal static class A17_ScoutmasterRoutes
     private static void OffTheTop(Character him, Character target, Route route)
     {
         LetGo(him);
+        if (Feet(target).y > him.Center.y - 0.5f)
+        {
+            // Off it with a jump, as a scout leaves a rope: up onto the wall's face, not under it.
+            JumpLikeAScout(him);
+            him.refs.view.RPC("JumpRpc", RpcTarget.All, false);
+        }
         NextLeg(route, Leg.Off);
         route.ReachUntil = Time.time + ReachSeconds;
     }
@@ -473,6 +524,20 @@ internal static class A17_ScoutmasterRoutes
             if (way.y > 0.5f && !him.data.isClimbing)
             {
                 him.refs.climbing.TryToStartWallClimb(forceAttempt: true, way.normalized, botGrab: true, Mathf.Min(way.magnitude, ReachForWall));
+            }
+        }
+        // Hanging right under the ledge's edge: his hands up round it, onto its face.
+        Vector3 toward = Vector3.ProjectOnPlane(target.Center - him.Center, Vector3.up).normalized;
+        foreach (float up in new[] { 0.5f, 1f, 1.5f })
+        {
+            Vector3 hands = him.Center - toward * 0.6f + Vector3.up * up;
+            if (him.data.isClimbing || !him.refs.climbing.CanClimb() || Physics.Linecast(him.Center, hands, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore))
+            {
+                break;
+            }
+            if (Physics.Raycast(hands, toward, out RaycastHit face, 1.6f, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore) && him.refs.climbing.AcceptableGrabAngle(face.normal, face.collider))
+            {
+                him.refs.view.RPC("StartClimbRpc", RpcTarget.All, face.point, face.normal);
             }
         }
         return him.data.isClimbing;
@@ -642,7 +707,7 @@ internal static class A17_ScoutmasterRoutes
             }
         }
 
-        foreach (Rope rope in Object.FindObjectsByType<Rope>(FindObjectsSortMode.None))
+        foreach (Rope rope in WholeMap.Networked<Rope>())
         {
             if (rope == null || rope.attachmenState != Rope.ATTACHMENT.anchored || !rope.isClimbable || rope.climbingAPI == null)
             {
@@ -661,7 +726,7 @@ internal static class A17_ScoutmasterRoutes
             }
             Consider(Way.Rope, rope, null, parts.Select(s => s.position).ToList(), parts.Select(s => rope.climbingAPI.GetPercentFromSegmentIndex(Mathf.Clamp(SegmentIndex(s), 0, rope.SegmentCount - 1))).ToList());
         }
-        foreach (JungleVine vine in Object.FindObjectsByType<JungleVine>(FindObjectsSortMode.None))
+        foreach (JungleVine vine in WholeMap.Networked<JungleVine>())
         {
             if (vine == null || vine.GetComponent<PhotonView>() == null || Vector3.Distance(vine.Center(), target.Center) > WayFar)
             {
@@ -687,27 +752,30 @@ internal static class A17_ScoutmasterRoutes
                     continue;
                 }
                 float above = top.point.y - feet.y;
-                if (above < DropLeast || above > DropMost || Tried(pursuit, top.point)
+                bool leap = above < DropLeast;
+                if (above < (leap && across <= LeapAcross ? -LeapUp : DropLeast) || above > DropMost || (leap && !GapBetween(top.point, feet)) || Tried(pursuit, top.point)
                     || Physics.CheckSphere(top.point + Vector3.up, 0.4f, HelperFunctions.terrainMapMask)
                     || HelperFunctions.LineCheck(top.point + Vector3.up * 1.2f, target.Center, HelperFunctions.LayerType.TerrainMap).transform != null)
                 {
                     continue;
                 }
                 spots++;
-                float cost = Vector3.Distance(him.Center, top.point) + above + GroundExtra;
+                float cost = Vector3.Distance(him.Center, top.point) + Mathf.Abs(above) + GroundExtra;
                 if (cost < cheapest)
                 {
                     cheapest = cost;
-                    best = new Route { Way = Way.HighGround, Start = top.point, End = top.point };
+                    best = new Route { Way = leap ? Way.Jump : Way.HighGround, Start = top.point, End = top.point };
                 }
             }
         }
+        Route up = PlanClimb(him, target, pursuit, feet, ref cheapest, out int walls);
+        best = up ?? best;
         if (best != null)
         {
             best.LegBegan = now;
             best.BetterAt = now;
         }
-        looked = $"{(turnedDown.Count > 0 ? string.Join(", ", turnedDown) : "no rope or vine near")}; higher ground: {spots} spot(s)";
+        looked = $"{(turnedDown.Count > 0 ? string.Join(", ", turnedDown) : "no rope or vine near")}; higher ground: {spots} spot(s); walls to climb: {walls}";
         return best;
     }
 }

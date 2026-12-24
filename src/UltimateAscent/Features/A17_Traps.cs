@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UltimateAscent.Core;
@@ -24,7 +25,7 @@ namespace UltimateAscent.Features;
 /// stay in step. The pressure plates' spikes come up 1.5 times as soon (0.53 s after the
 /// step; the game: 0.8 s).</item>
 /// <item>Ladders help less: climbing one is 1.5 times as fast as climbing rock (the game: 3 times) and costs 75%
-/// of its stamina (the game: 25%).</item>
+/// of its stamina (the game: 25%). Ladders another mod made easier stay as they are (<see cref="MadeEasier"/>).</item>
 /// <item>Mimic chests release gas that puts 5 drowsiness, 2.5 poison and 2.5 spores on you every 0.5 s
 /// (the game: 5 drowsiness), and look like ordinary chests (the game gives its mimics a chest of their own). A
 /// 35% share of the ordinary chests in the Citadel are mimics too, picked anew for each climb (the same ones for
@@ -53,6 +54,13 @@ internal static class A17_Traps
 
     /// <summary>The game counts a climbing surface this cheap as a ladder (its ladder crosshair).</summary>
     internal const float GameLadderStamina = 0.34f;
+
+    /// <summary>
+    /// A ladder cheaper than this is none of the game's (0.25): another mod made it easier on purpose. True Final Ascent's
+    /// Builder has such ladders (0.1) up the domes of a Kiln or a Citadel that goes down the mountain: 40-50 m in one go,
+    /// the only way out, so that a full bar always gets a scout to the top.
+    /// </summary>
+    internal const float MadeEasier = 0.2f;
 
     /// <summary>The share of the Citadel's ordinary chests that are mimics.</summary>
     internal const float MimicShare = 0.35f;
@@ -147,6 +155,37 @@ internal static class A17_Traps
         }
     }
 
+    /// <summary>
+    /// The game takes a spike ball away once it has bumped into rock too often within 1.75 s of its last bump (it counts
+    /// as stuck). At 1.5 times the speed every bump comes that much sooner, so balls that swing freely went too (2 of 16 on
+    /// map 126, 2026-12-24). The time since the last bump therefore counts 1.5 times: the same balls go as in the plain game.
+    /// </summary>
+    [HarmonyPatch(typeof(SwingingAxe), nameof(SwingingAxe.OnCollisionEnter))]
+    private static class SpikeBallsStay
+    {
+        [HarmonyPriority(Priority.Last)]
+        private static void Prefix(SwingingAxe __instance, out float __state)
+        {
+            __state = __instance._timeLastBounced;
+            float since = Time.time - __state;
+            if (On && since > SwingingAxe.debounce)
+            {
+                __instance._timeLastBounced = Time.time - since * TrapSpeed;
+            }
+        }
+
+        [HarmonyPriority(Priority.First)]
+        private static Exception Finalizer(SwingingAxe __instance, float __state, Exception __exception)
+        {
+            // a bump into rock has set it to this very moment; after anything else the real time comes back
+            if (__instance._timeLastBounced != Time.time)
+            {
+                __instance._timeLastBounced = __state;
+            }
+            return __exception;
+        }
+    }
+
     /// <summary>A ladder's speed and stamina while the climbing works them out (the crosshair still shows a ladder).</summary>
     [HarmonyPatch]
     private static class WeakerLadders
@@ -161,7 +200,7 @@ internal static class A17_Traps
         {
             __state = null;
             ClimbModifierSurface ladder = __instance.character != null ? __instance.character.data.climbMod : null;
-            if (!On || ladder == null || ladder.staminaUsageMultiplier > GameLadderStamina)
+            if (!On || ladder == null || ladder.staminaUsageMultiplier > GameLadderStamina || ladder.staminaUsageMultiplier < MadeEasier)
             {
                 return;
             }
@@ -340,7 +379,8 @@ internal static class A17_Traps
         {
             return true;
         }
-        foreach (Luggage chest in Resources.FindObjectsOfTypeAll<Luggage>())
+        // (The map's own first; only if it has none, whatever else is loaded.)
+        foreach (Luggage chest in WholeMap.All<Luggage>().Concat(Loaded<Luggage>()))
         {
             if (chest == null || chest.name != PlainChest || IsGameMimic(chest))
             {
@@ -386,12 +426,26 @@ internal static class A17_Traps
     /// <summary>The warning lines reach all the way now (the first 3 s of each 20).</summary>
     internal static bool FullLineNow => LinePhase < FullLineSeconds;
 
-    /// <summary>The lines were drawn whole at the last look (the rule off or the full stretch); when the next look is due.</summary>
+    /// <summary>The lines were drawn whole at the last look (the rule off or the full stretch).</summary>
     private static bool linesWhole;
-    private static float nextLines;
 
-    /// <summary>The arrow traps in the level, and whether their warning line is cut short now.</summary>
-    private static readonly System.Collections.Generic.Dictionary<ArrowShooter, bool> arrowTraps = new System.Collections.Generic.Dictionary<ArrowShooter, bool>();
+    /// <summary>An arrow trap of the level, and whether its warning line is cut short now.</summary>
+    private sealed class KnownTrap
+    {
+        internal ArrowShooter trap;
+        internal bool cut;
+    }
+
+    private static readonly List<KnownTrap> arrowTraps = new List<KnownTrap>();
+
+    /// <summary>Each trap's line is looked at this often: whose turn it was last, and how many looks are due by now.</summary>
+    private const float LooksASecond = 4f;
+    private static int turn;
+    private static float due;
+
+    /// <summary>As the full stretch begins or ends, all the lines follow within this many frames: how many still have to.</summary>
+    private const int ChangeFrames = 8;
+    private static int toChange;
 
     /// <summary>
     /// The game draws the warning line from the opening to where the arrow would land (when the trap wakes, and again
@@ -403,9 +457,9 @@ internal static class A17_Traps
     {
         private static void Postfix(ArrowShooter __instance)
         {
-            if (!arrowTraps.ContainsKey(__instance))
+            if (!arrowTraps.Exists(known => ReferenceEquals(known.trap, __instance)))
             {
-                arrowTraps[__instance] = false;
+                arrowTraps.Add(new KnownTrap { trap = __instance });
             }
         }
     }
@@ -433,34 +487,41 @@ internal static class A17_Traps
 
     /// <summary>
     /// The warning lines: cut short while the rule is on, but drawn whole (the game's way) for the first 3 s of every 20
-    /// and when the rule is switched off. Looked at 4 times a second, and as the stretch begins or ends; a line the game
-    /// draws whole again after a reload is cut at the next look.
+    /// and when the rule is switched off. They are looked at by turns, each 4 times a second, and all of them within a few
+    /// frames as the stretch begins or ends (all in one frame held the game up, most of all in True Final Ascent's enlarged
+    /// Citadels); a line the game draws whole again after a reload is cut at the next look.
     /// </summary>
     private static void Lines()
     {
-        bool on = On;
-        bool whole = !on || FullLineNow;
-        if (whole == linesWhole && Time.time < nextLines)
+        bool whole = !On || FullLineNow;
+        if (whole != linesWhole)
         {
-            return;
+            linesWhole = whole;
+            toChange = arrowTraps.Count;
         }
-        linesWhole = whole;
-        nextLines = Time.time + 0.25f;
-        foreach (System.Collections.Generic.KeyValuePair<ArrowShooter, bool> trap in new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<ArrowShooter, bool>>(arrowTraps))
+        due = Mathf.Min(due + (toChange > 0 ? 1f + (float)arrowTraps.Count / ChangeFrames : arrowTraps.Count * LooksASecond * Time.deltaTime), arrowTraps.Count);
+        for (; due >= 1f && arrowTraps.Count > 0; due--)
         {
-            if (trap.Key == null)
+            toChange = Mathf.Max(toChange - 1, 0);
+            turn = turn + 1 < arrowTraps.Count ? turn + 1 : 0;
+            KnownTrap known = arrowTraps[turn];
+            if (known.trap == null)
             {
-                arrowTraps.Remove(trap.Key);
-                continue;
+                arrowTraps.RemoveAt(turn);
+                turn--;
             }
-            if (!whole)
+            else if (whole)
             {
-                arrowTraps[trap.Key] = Shorten(trap.Key);
+                if (known.cut)
+                {
+                    known.trap.DrawWarningLine();
+                    known.cut = false;
+                }
             }
-            else if (trap.Value)
+            else if (known.trap.isActiveAndEnabled)
             {
-                trap.Key.DrawWarningLine();
-                arrowTraps[trap.Key] = false;
+                // (Most of the level's traps sleep in parts nobody is in.)
+                known.cut = Shorten(known.trap);
             }
         }
     }
@@ -515,13 +576,29 @@ internal static class A17_Traps
 
     private static GameObject gasTemplate;
 
+    /// <summary>Everything of a kind that is loaded, prefabs too (looked for only once it is asked for the first of them).</summary>
+    private static IEnumerable<T> Loaded<T>() where T : Component
+    {
+        foreach (T one in Resources.FindObjectsOfTypeAll<T>())
+        {
+            yield return one;
+        }
+    }
+
+    /// <summary>What the mimics need, ahead of the first one (see <see cref="WarmUp"/>): the ordinary chest's look and the gas.</summary>
+    internal static void Prepare()
+    {
+        FindPlainChest();
+        GasTemplate();
+    }
+
     private static GameObject GasTemplate()
     {
         if (gasTemplate != null)
         {
             return gasTemplate;
         }
-        foreach (TrickLuggage trick in Resources.FindObjectsOfTypeAll<TrickLuggage>())
+        foreach (TrickLuggage trick in WholeMap.All<TrickLuggage>().Concat(Loaded<TrickLuggage>()))
         {
             if (trick != null && trick.statusField != null)
             {

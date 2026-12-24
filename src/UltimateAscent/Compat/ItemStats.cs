@@ -72,6 +72,8 @@ internal static class ItemStats
     /// cut the game's drawing of the rest of the inventory short that frame. After each rebuild a number left off is
     /// switched on with the outline, alignment and colour Item Stats meant to give it, and its throw is caught there
     /// (logged once).</para>
+    /// <para>And the drowsiness a speed drink takes off is written back where Item Stats wrote over it
+    /// (<see cref="DrowsinessTakenOff"/>).</para>
     /// </summary>
     [HarmonyPatch]
     private static class OnlyWhenChanged
@@ -150,6 +152,10 @@ internal static class ItemStats
             {
                 Repair(slot);
             }
+            if (__state && slot != null)
+            {
+                DrowsinessTakenOff(slot);
+            }
             if (__exception == null)
             {
                 return null;
@@ -170,6 +176,37 @@ internal static class ItemStats
                 Plugin.Log.LogWarning($"Item Stats failed building its numbers on a slot (holding {(held != null ? held.gameObject.name : "nothing")}); caught, and its numbers there switched on: {__exception.GetType().Name} in {__exception.TargetSite?.DeclaringType?.Name}.{__exception.TargetSite?.Name}");
             }
             return null;
+        }
+
+        /// <summary>
+        /// Item Stats writes how much drowsiness the held item takes off, then the crash of its speed boost over it. For a
+        /// boost without one (the Toxic Drink's; below ascent 15 a cooked Energy Drink's) that left "+0%": what the item
+        /// takes off is written there again.
+        /// </summary>
+        private static void DrowsinessTakenOff(InventoryItemUI slot)
+        {
+            Character local = Character.localCharacter;
+            Item held = local != null && local.data != null ? local.data.currentItem : null;
+            Transform holder = held != null && slot.fuelBar != null ? slot.fuelBar.transform.parent : null;
+            Transform stat = holder != null ? holder.Find("sleepyStat") : null;
+            TextMeshProUGUI number = stat != null && stat.gameObject.activeSelf && stat.childCount > 0 ? stat.GetChild(0).GetComponent<TextMeshProUGUI>() : null;
+            if (number == null || (number.text != "+0%" && number.text != "+0"))
+            {
+                return;
+            }
+            float taken = 0f;
+            foreach (Action_ModifyStatus status in held.GetComponents<Action_ModifyStatus>())
+            {
+                if (status.enabled && status.statusType == CharacterAfflictions.STATUSTYPE.Drowsy && status.ifSkeleton == local.data.isSkeleton)
+                {
+                    taken += status.changeAmount;
+                }
+            }
+            if (taken < 0f)
+            {
+                // In percent, or without the sign (a setting of Item Stats) in the bar's steps of 2.5, as it counts them.
+                number.text = number.text.EndsWith("%") ? Mathf.Round(taken * 100f) + "%" : Mathf.Round(taken * 40f).ToString();
+            }
         }
 
         /// <summary>The slot's numbers that Item Stats left off: on, with the outline, alignment and colour it gives them.</summary>

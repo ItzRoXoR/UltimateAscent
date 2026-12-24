@@ -145,6 +145,11 @@ internal static class SnowstormShelter
     internal static float ItemExposure(WindChillZone zone, Item item)
     {
         Vector3 at = item.Center();
+        // On the floor of True Final Ascent's lagoon, no wind.
+        if (Compat.Tfa.UnderWater(at))
+        {
+            return 0f;
+        }
         float open = WindChillZone.GetWindIntensityAtPoint(at, zone.lightVolumeSampleThreshold_lower, zone.lightVolumeSampleThreshold_margin);
         if (open <= 0f)
         {
@@ -173,8 +178,15 @@ internal static class SnowstormShelter
     {
         private static bool Prefix(WindChillZone __instance, Item item)
         {
-            if (!On || !Shelters(__instance) || item == null || item.rig == null)
+            if (!On || item == null || item.rig == null)
             {
+                return true;
+            }
+            float intensity = __instance.useIntensityCurve ? Mathf.Clamp01(__instance.windIntensity - 0.5f) * 2f : 1f;
+            Vector3 push = __instance.currentWindDirection * (__instance.windForce * __instance.windItemFactor * intensity);
+            if (!Shelters(__instance))
+            {
+                WindBlownItems.Pushed(item, push);
                 return true;
             }
             float open = ItemExposure(__instance, item);
@@ -189,8 +201,8 @@ internal static class SnowstormShelter
             }
             if (open > 0f)
             {
-                float intensity = __instance.useIntensityCurve ? Mathf.Clamp01(__instance.windIntensity - 0.5f) * 2f : 1f;
-                item.rig.AddForce(__instance.currentWindDirection * (__instance.windForce * __instance.windItemFactor * intensity * open), ForceMode.Acceleration);
+                item.rig.AddForce(push * open, ForceMode.Acceleration);
+                WindBlownItems.Pushed(item, push * open);
             }
             return false;
         }

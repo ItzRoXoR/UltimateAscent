@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Peak.Afflictions;
@@ -16,7 +17,8 @@ namespace UltimateAscent.Features;
 /// the lollipop's crash is 85 drowsiness, cooking no longer removes poison or spores, eating a scorpion
 /// poisons you, the Parasol wears out after 20 s of gliding, gliders drain more stamina, letting go of a rescue
 /// hook makes you fall, the cannon burns and is thrown with half the force, tied balloons pop 30 s after they are
-/// tied however high they rise, skeletons are fragile and invincibility only blocks 75%. The gems
+/// tied however high they rise, skeletons are fragile and invincibility only blocks 75%. Nothing shot in the Gloom's
+/// sleepy fog gets out of it (<see cref="SleepyFogShots"/>). The gems
 /// (<see cref="A14_Gems"/>) and Shroomberries (<see cref="A14_Shroomberries"/>) are worse too;
 /// poisonous food gets far worse from ascent 14 on (<see cref="A15_FoodPoison"/>).
 /// </summary>
@@ -308,6 +310,15 @@ internal static class A14_WorseItems
         }
     }
 
+    /// <summary>The most a speed boost adds to climbing, the two drinks' aside (13DDA's).</summary>
+    private const float MostClimbing = 0.7f;
+
+    /// <summary>What a speed boost adds to climbing once it is applied (<see cref="SlowerEnergyDrink"/>).</summary>
+    internal static float ClimbingThatLands(Affliction_FasterBoi boost)
+    {
+        return On && !A14_Items.InEnergyDrink && !ToxicDrink.IsBoost(boost) ? Mathf.Min(boost.climbSpeedMod, MostClimbing) : boost.climbSpeedMod;
+    }
+
     [HarmonyPatch(typeof(Affliction_FasterBoi), nameof(Affliction_FasterBoi.OnApplied))]
     private static class SlowerEnergyDrink
     {
@@ -323,7 +334,7 @@ internal static class A14_WorseItems
                 float walk = Overrides.Original(__instance, "walk", __instance.moveSpeedMod);
                 float climb = Overrides.Original(__instance, "climb", __instance.climbSpeedMod);
                 Overrides.Set(__instance, nameof(Affliction_FasterBoi.moveSpeedMod), energyDrink ? walk : cherry ? A14_Items.EnergyDrinkWalking : Mathf.Min(walk, 0.6f));
-                Overrides.Set(__instance, nameof(Affliction_FasterBoi.climbSpeedMod), energyDrink ? climb : Mathf.Min(climb, 0.7f));
+                Overrides.Set(__instance, nameof(Affliction_FasterBoi.climbSpeedMod), energyDrink ? climb : Mathf.Min(climb, MostClimbing));
                 if (A14_Items.InEnergyDrink && Rules.Enabled(Lvl.StrongerAilments))
                 {
                     Overrides.Set(__instance, nameof(Affliction_FasterBoi.drowsyOnEnd), A15_StrongerAilments.Raw(CharacterAfflictions.STATUSTYPE.Drowsy, A14_Items.EnergyDrinkCrash));
@@ -335,6 +346,9 @@ internal static class A14_WorseItems
     /// <summary>A tied balloon pops this long after it is tied, however high it rises (the user's; the game: 120 s, or 100 m above where it was tied).</summary>
     internal const float BalloonSeconds = 30f;
 
+    /// <summary>How hard a tied balloon pulls.</summary>
+    internal const float BalloonLift = 5f;
+
     [HarmonyPatch(typeof(TiedBalloon), nameof(TiedBalloon.FixedUpdate))]
     private static class WeakerBalloon
     {
@@ -342,7 +356,8 @@ internal static class A14_WorseItems
         {
             if (On)
             {
-                Overrides.Set(__instance, nameof(TiedBalloon.floatForce), 5f);
+                // In True Final Ascent's reversed gravity a balloon pulls the other way.
+                Overrides.Set(__instance, nameof(TiedBalloon.floatForce), __instance.floatForce < 0f ? -BalloonLift : BalloonLift);
                 Overrides.Set(__instance, nameof(TiedBalloon.popHeight), float.PositiveInfinity);
                 Overrides.Set(__instance, nameof(TiedBalloon.popTime), BalloonSeconds);
             }
@@ -378,9 +393,20 @@ internal static class A14_WorseItems
     internal const float RescueClawReach = 20f;
     internal const float RescueClawReachDown = 30f;
 
-    [HarmonyPatch(typeof(RescueHook), "GetHit")]
+    /// <summary>
+    /// Set before any other mod's change: True Final Ascent sizes the reach for Mini and Mega scouts from the first
+    /// number it finds, while aiming or while pulling.
+    /// </summary>
+    [HarmonyPatch]
     private static class ShorterRescueClaw
     {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(RescueHook), nameof(RescueHook.GetHit));
+            yield return AccessTools.Method(typeof(RescueHook), nameof(RescueHook.FixedUpdate));
+        }
+
+        [HarmonyPriority(Priority.First)]
         private static void Prefix(RescueHook __instance)
         {
             float reach = Overrides.Original(__instance, "range", __instance.range);
@@ -399,7 +425,7 @@ internal static class A14_WorseItems
             if (On)
             {
                 __state = __instance.length;
-                __instance.length *= 0.75f;
+                __instance.length = SleepyFogShots.RopeLength(__instance, __instance.length * 0.75f);
             }
         }
 
@@ -446,9 +472,11 @@ internal static class A14_WorseItems
         }
     }
 
+    /// <summary>The Glider takes 1.5 times the stamina (innermost, as <see cref="A22_UniqueAilments"/> has it: True Final Ascent sizes it for Mini and Mega scouts).</summary>
     [HarmonyPatch(typeof(Glider), nameof(Glider.FixedUpdate))]
     private static class HungryGlider
     {
+        [HarmonyPriority(Priority.Last)]
         private static void Prefix(Glider __instance, out float? __state)
         {
             __state = null;
@@ -459,6 +487,7 @@ internal static class A14_WorseItems
             }
         }
 
+        [HarmonyPriority(Priority.First)]
         private static Exception Finalizer(Glider __instance, float? __state, Exception __exception)
         {
             if (__state.HasValue)
@@ -575,6 +604,8 @@ internal static class A14_WorseItems
     [HarmonyPatch(typeof(CharacterItems), nameof(CharacterItems.DropItemRpc))]
     private static class HalfCannonThrow
     {
+        // Innermost (see A22_UniqueAilments): True Final Ascent sizes the throws of Mini and Mega scouts.
+        [HarmonyPriority(Priority.Last)]
         private static void Prefix(CharacterItems __instance, out Vector2? __state)
         {
             __state = null;
@@ -588,6 +619,7 @@ internal static class A14_WorseItems
             __instance.maxThrowForce *= CannonThrowShare;
         }
 
+        [HarmonyPriority(Priority.First)]
         private static Exception Finalizer(CharacterItems __instance, Vector2? __state, Exception __exception)
         {
             if (__state.HasValue)
@@ -733,7 +765,7 @@ internal static class A14_WorseItems
         /// </summary>
         private static bool NearAStatue(Vector3 position)
         {
-            foreach (RespawnChest statue in UnityEngine.Object.FindObjectsByType<RespawnChest>(FindObjectsSortMode.None))
+            foreach (RespawnChest statue in WholeMap.Networked<RespawnChest>())
             {
                 if (statue != null && Vector3.Distance(statue.transform.position, position) < StatueReach)
                 {

@@ -13,10 +13,19 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
     private static readonly Action[] Ticks =
     {
         HostOptions.Publish,
+        WarmUp.Tick,
+        QuietCleanup.Tick,
+        SmallSavings.Tick,
+        SmoothArrival.Tick,
+        Piecemeal.Tick,
         BoardingPassUi.Tick,
         Features.Fixes.RopeFixes.Tick,
+        Features.Fixes.ItemFixes.Tick,
+        Features.Fixes.HostLossFixes.Tick,
+        Features.Fixes.HostLossCampfires.Tick,
         A11_RuleZero.Tick,
         A19_NoReviveStatues.Tick,
+        MiniRunGems.Tick,
         A20_BingBong.Tick,
         A23_HotSun.Tick,
         BurnedItems.Tick,
@@ -28,6 +37,7 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
         A13_ButterFingers.Tick,
         A14_Items.Tick,
         A17_Traps.Tick,
+        CitadelCorridor.Tick,
         GloomCrows.Tick,
         PeakZombies.Tick,
         Crabs.Tick,
@@ -37,6 +47,9 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
         MoreNests.Tick,
         GloomFood.Tick,
         KilnAsh.Tick,
+        GloomStairs.Tick,
+        GloomUpperFog.Tick,
+        GloomSpirits.Tick,
         A17_Hazards.Tick,
         AlpineSnowfall.Tick,
         WeatherGrace.Tick,
@@ -44,6 +57,7 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
         ExtraTornadoes.Tick,
         WindDebris.Tick,
         SixSlotBackpack.Tick,
+        DeployKey.Tick,
         ChallengeModes.Tick,
         CosmeticUnlocks.Tick,
         PainSash.Tick,
@@ -78,8 +92,17 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
         }
     }
 
+    public override void OnDisable()
+    {
+        base.OnDisable();
+        QuietCleanup.GiveBack();
+        SmallSavings.GiveBack();
+    }
+
     public void OnEvent(EventData photonEvent)
     {
+        Features.Fixes.HostLossFixes.Heard(photonEvent);
+        Features.Fixes.HostLossCampfires.Heard(photonEvent);
         Net.Receive(photonEvent);
     }
 
@@ -91,6 +114,8 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
 
     public override void OnMasterClientSwitched(Photon.Realtime.Player newMasterClient)
     {
+        Features.Fixes.HostLossFixes.HostChanged();
+        Features.Fixes.SpentTriggers.HostChanged();
         A11_RuleZero.Reset();
         HostOptions.Publish();
     }

@@ -238,6 +238,9 @@ internal static class ClimbingChalkHands
         return set.mesh;
     }
 
+    /// <summary>The hands, ahead of the first use (see <see cref="WarmUp"/>).</summary>
+    internal static void Prepare() => Load();
+
     private static bool Load()
     {
         if (handsByBody != null || loadFailed)

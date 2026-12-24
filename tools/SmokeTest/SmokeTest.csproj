@@ -37,6 +37,10 @@
       <HintPath>$(ManagedDir)\Assembly-CSharp.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="LightVolume.Runtime" Publicize="true">
+      <HintPath>$(ManagedDir)\LightVolume.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Zorro.Core.Runtime" Publicize="true">
       <HintPath>$(ManagedDir)\Zorro.Core.Runtime.dll</HintPath>
       <Private>false</Private>
@@ -45,12 +49,24 @@
       <HintPath>$(ManagedDir)\Zorro.Settings.Runtime.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Zorro.ControllerSupport">
+      <HintPath>$(ManagedDir)\Zorro.ControllerSupport.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.InputSystem">
+      <HintPath>$(ManagedDir)\Unity.InputSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Sirenix.Serialization">
       <HintPath>$(ManagedDir)\Sirenix.Serialization.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Unity.Collections">
       <HintPath>$(ManagedDir)\Unity.Collections.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.Animation.Rigging">
+      <HintPath>$(ManagedDir)\Unity.Animation.Rigging.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="PhotonUnityNetworking">

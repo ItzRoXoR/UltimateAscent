@@ -29,6 +29,10 @@ internal sealed partial class Runner
             yield break;
         }
         yield return new WaitForSeconds(1f);
+        for (float until = Time.realtimeSinceStartup + 20f; Piecemeal.Busy && Time.realtimeSinceStartup < until;)
+        {
+            yield return null;
+        }
         List<BerryVine> vines = Object.FindObjectsByType<BerryVine>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(v => GloomFood.IsBananaVine(v) && Map.TryGetBiome(v, out Biome.BiomeType b) && b == Biome.BiomeType.Swamp).ToList();
         List<Item> bananas = Object.FindObjectsByType<Item>(FindObjectsSortMode.None).Where(i => i.itemState == ItemState.Ground && i.gameObject.name.StartsWith("Berrynana")).ToList();
         int bearing = vines.Count(v => bananas.Any(b => Vector3.Distance(b.transform.position, v.transform.position) < 12f));

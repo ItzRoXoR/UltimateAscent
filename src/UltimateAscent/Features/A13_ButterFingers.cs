@@ -14,9 +14,12 @@ namespace UltimateAscent.Features;
 /// the other, at the moment of the landing, while the scout's body is still tumbling from it, and the body
 /// crashes into them. The item from the hand passes through the scout for 0.5 s, and after that it collides
 /// again even if it is inside the scout by then: the physics engine then shoots it out at its top speed for
-/// that (10 m/s), depending on how the scout landed. So at this ascent, items a scout drops all at once
-/// pass through that scout for at least 1 s and until the scout is clear of them; on the host, whose game
-/// moves dropped items.</para>
+/// that (10 m/s), depending on how the scout landed. So items a scout drops all at once pass through that
+/// scout for at least 1 s and until the scout is clear of them; on the host, whose game moves dropped
+/// items. On every ascent, not only from 13: knocked out, a scout drops all they have too, and with items
+/// kept out of walls (<see cref="Fixes.ItemFixes"/>) one put short of another just dropped is made inside
+/// the scout (measured 2026-12-22 at ascent 9: shot out at up to 23 m/s, once to 26 m away; the game's own
+/// spots: up to 10 m/s and 6 m; passing through: 2 m/s, 1 m).</para>
 /// </summary>
 internal static class A13_ButterFingers
 {
@@ -118,27 +121,32 @@ internal static class A13_ButterFingers
     /// <summary>The host made an item its scout dropped with everything else: it passes through them for now.</summary>
     private static void Track(CharacterItems items, int before)
     {
-        if (!KeepClear || !PhotonNetwork.IsMasterClient || !Rules.Enabled(Lvl.ButterFingers) || items == null || items.character == null)
+        if (!KeepClear || !PhotonNetwork.IsMasterClient || items == null || items.character == null)
         {
             return;
         }
         for (int i = before; i < items.droppedItems.Count; i++)
         {
             PhotonView view = items.droppedItems[i];
-            if (view == null)
+            if (view != null)
             {
-                continue;
+                PassThrough(items.character, view);
             }
-            Clear clear = new Clear { character = items.character, item = view, itemColliders = view.GetComponentsInChildren<Collider>(true), since = Time.time };
-            Ignore(clear.itemColliders, items.character.refs.ragdoll.colliderList, true);
-            // The game's own 0.5 s for the item from the hand ends here: this takes it over (it would let it collide
-            // again inside the scout).
-            if (GameUtils.instance != null)
-            {
-                GameUtils.instance.ignoredCollidersCache.RemoveAll(entry => Array.IndexOf(clear.itemColliders, entry.colliderA) >= 0 || Array.IndexOf(clear.itemColliders, entry.colliderB) >= 0);
-            }
-            clears.Add(clear);
         }
+    }
+
+    /// <summary>An item passes through this scout until it is clear of them (at least <see cref="ClearSeconds"/>); on the host, whose game moves it.</summary>
+    internal static void PassThrough(Character scout, PhotonView item)
+    {
+        Clear clear = new Clear { character = scout, item = item, itemColliders = item.GetComponentsInChildren<Collider>(true), since = Time.time };
+        Ignore(clear.itemColliders, scout.refs.ragdoll.colliderList, true);
+        // The game's own 0.5 s for the item from the hand ends here: this takes it over (it would let it collide
+        // again inside the scout).
+        if (GameUtils.instance != null)
+        {
+            GameUtils.instance.ignoredCollidersCache.RemoveAll(entry => Array.IndexOf(clear.itemColliders, entry.colliderA) >= 0 || Array.IndexOf(clear.itemColliders, entry.colliderB) >= 0);
+        }
+        clears.Add(clear);
     }
 
     /// <summary>A pocket item or the backpack, dropped with everything else (the game adds it to the scout's dropped items).</summary>

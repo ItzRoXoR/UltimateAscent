@@ -600,6 +600,13 @@ internal static class A22_Episodes
         }
     }
 
+    /// <summary>The stomach's sound and the spore burst's look, ahead of the first (see <see cref="WarmUp"/>).</summary>
+    internal static void Prepare()
+    {
+        StomachSound();
+        BurstTemplate();
+    }
+
     private static SFX_Instance StomachSound()
     {
         if (stomach != null || stomachFailed)

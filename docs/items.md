@@ -20,11 +20,20 @@ it like any other item but gives it none of the food changes (no extra stamina, 
 **burned** chalk (cooked three times) can no longer be used. In a **custom run** it has its own
 switch on the Custom Run screen; in regular runs the config's *New Items* switch keeps it out.
 
+**Glider.** It opens when you press **C**, not by itself. Held but not opened it does nothing: you fall as fast as
+with anything else in your hands, and it uses no stamina. Opened, it is the game's Glider. C again folds it, and so do
+landing and putting it away, so every flight takes its own press; you can press C in the air or before you step off.
+Opened a second time in the same flight, it takes 5 stamina at once (more from the game's ascent 6, like all stamina), as
+the game does for one pulled out in the air. The key shows with the held item's other keys at the bottom right. On a
+gamepad, which has no C, it opens by itself as in the game; so it does for everyone who switches *Open Glider by Key* off
+(see [configuration](configuration.md); each player's own).
+
 **Auto-Parachute.** The game's cut Auto-Parachute is back, as something to **wear in the backpack slot
 (slot 4)** instead of a backpack. On every ascent it turns up where the **Jetpack** does, as rarely. Worn,
 it opens by itself (the game's own parachute) and saves you from the fall: 1.4 s after you step off, 1.6 s after
-a jump, 2.1 s after a bounce, or as soon as you have fallen 20 m, whichever comes first (not while you climb or hold
-on). It
+a jump, 2.1 s after a bounce, or as soon as you have fallen 20 m, whichever comes first (not while you climb, hold
+on or glide). With your *Open Auto-Parachute by Key* setting on (it is off by default) it opens only when you press
+**C** in the air; with the Glider in your hands C is the Glider's. It
 holds **eight charges**, shown on its slot; from ascent 15 a save takes two, so it saves 8 times below ascent 15
 and 4 times from it. With
 the last charge it is gone; dropped, it keeps its charges. In a **custom run** it has its own switch
@@ -39,7 +48,8 @@ Cookies' switch off all of them.
 
 **Cherry Lollipop.** On every ascent half of the Big Lollipops that spawn are the Cherry Lollipop instead: the
 Big Lollipop in pink and white. Eaten, it gives the Big Lollipop's **infinite stamina and the Energy Drink's
-speed boost at once**, for **6 s** (4 s from ascent 15), from the first lick (no 3 s hold); then the Big
+speed boost at once**, for **6 s** (5 s from ascent 15). Like the Big Lollipop's 3 s, its clock first waits
+**1 s** while you don't climb (starting to climb starts it at once); then the Big
 Lollipop's drowsiness follows and **20 more**, on every ascent, with the ascents' changes on the 20 too (from
 ascent 15 the Big Lollipop's of that ascent and 20 more: 85 + 26 over 12 s), not the
 Energy Drink's crash. Cooked, like
@@ -51,10 +61,14 @@ Big Lollipop's switch off all of them.
 in the **Ancient Statues** (as rarely as the Faerie Lantern), on every ascent. Drunk, it makes you walk
 and climb **4 times as fast for 10 s** (from ascent 15, for 7 s: walk 3 times and climb 3.5 times as fast),
 counted from the first sip (the Energy Drink holds its time for 3 s unless you climb); when the boost is over
-it poisons you for **4 a second for 5 s** (from ascent 15: 8 a second). It and the Energy Drink **override each
-other**: drunk while the other's boost runs, it ends that boost (whose after-effect comes at once: the Energy
-Drink's drowsiness, the Toxic Drink's poison) and only its own boost runs. It also cools you by **60 heat** (the Energy Drink: 30; from ascent 15, as every
-cure, 60% of it: 36) and wakes you up like the Energy Drink (from ascent 15 by at most 80 drowsiness); it sounds like the Energy Drink sped up 1.5 times. **Cooked**, it works like a cooked Energy Drink: it bursts when you drink it, and no
+it poisons you for **4 a second for 5 s** (from ascent 15: 7 a second). It weighs **2.5** on every ascent.
+**A second can restarts the boost** (so does a second lollipop or mushroom, see [Fixes to the game](game-fixes.md)):
+a Toxic Drink or an Energy Drink drunk while the boost of either one runs ends
+that boost and starts its own at full length (in the game a second Energy Drink adds nothing). The ended boost's
+after-effect comes at once (the Energy Drink's drowsiness, the Toxic Drink's poison); only of two Energy Drinks the
+drowsiness comes once, at the end. The Toxic Drink also cools you by **60 heat** (the Energy Drink: 30; from ascent 15,
+as every cure, 60% of it: 36) and wakes you up like the Energy Drink (from ascent 15 by at most 80 drowsiness); it
+sounds like the Energy Drink sped up 1.5 times. **Cooked**, it works like a cooked Energy Drink: it bursts when you drink it, and no
 poison follows (the burst knocks you down and pushes you, as the cooked Energy Drink's does, but ascent
 17 does not take it for an explosion). Its can is tinted the way a cooked Energy Drink's is, so the label
 does not glare. Scout's Generosity clones it at a mystical item's cost. In a **custom run** it has its own
@@ -64,6 +78,8 @@ switch among the Custom Run screen's mystical items; in regular runs the config'
 Alpine and the Mesa, and nowhere else (the game: only the Tropics' and the Alpine's), and in the Alpine's Explorer's
 Luggage. In the Alpine two turn up on average (see the Alpine's loot below); in the Shore's, the Tropics' and the
 Roots' suitcases half as often as in the game's Alpine (Epic), in the Mesa's a third.
+From ascent 18 a lit lamp (the Faerie Lantern, the Torch and the Candle too) or a burning Portable Stove also lets
+you see farther in the Gloom's upper fog: 9 m instead of 4 m.
 
 **The Alpine's loot.** On every ascent the whole Alpine, every suitcase opened, holds on average **4 Portable
 Stoves, 2 Lanterns, 7 Heat Packs, 4 Fortified Milks and 3 Torches** (the game: about 1, 1.4, 6.5, 1.4 and none;
@@ -73,7 +89,8 @@ as before, so the Alpine's other items turn up about a quarter less often. The *
 the game weighs items (with the Torch, which goes wherever the Lantern does): a Heat Pack is in about 4 in 10 of them,
 each of the others in about 1 in 12 to 1 in 16. The **Ancient Luggage** in the Alpine gives the **Faerie Lantern** and the
 **Cure-All** twice as often a pick as the game's (the rest keep their odds against each other). Elsewhere the
-suitcases are the game's.
+suitcases are the game's. In a climb of True Final Ascent's Builder each Alpine block holds that much, and one made larger
+as many times more as it has more suitcases.
 
 **Torch.** The game's Torch (three hang in the Mesa's Tomb) turns up in suitcases on every ascent wherever
 the Lantern does, at the same weight in each of them (half the Lantern's Epic weight), but in the Alpine three on
@@ -125,6 +142,10 @@ cure or extra stamina, and you keep the dagger; the stab that kills it takes **1
 15, from ascent 15 too, where nothing else but the Cursed Skull cures crab). Every stab that counts is heard
 by everyone: the game's sound of a scout taking a hit, at the zombie (the scout who stabs hears it at their own
 ears, as loud as their own hits).
+
+**Pandora's Lunchbox.** On every ascent (and in custom runs) one lunchbox gives at most **35 curse**; the game's
+could fill the whole bar. The other statuses it rolls are as in the game. From ascent 15 it can give crab too, at most
+**20** (see [ascents](ascents.md)).
 
 **Warp Compass.** The game's cut Warp Compass is back on every ascent. It turns up only in **Ancient
 Luggage** and in the **Ancient Statues** at the end of each part of the climb (where the Ritual Dagger

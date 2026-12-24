@@ -15,9 +15,15 @@ internal static class A22_UniqueAilments
         return 1f - character.refs.afflictions.GetCurrentStatus(CharacterAfflictions.STATUSTYPE.Cold) * 0.35f;
     }
 
+    /// <summary>
+    /// The step's climbing speed, innermost of all mods' changes: Harmony takes them back in the order it made them, so
+    /// the speed another mod had already changed for the step (True Final Ascent's extreme Sandstorm, its freeze's galaxy)
+    /// would otherwise be put back here for good, and changed again at every step.
+    /// </summary>
     [HarmonyPatch(typeof(CharacterClimbing), nameof(CharacterClimbing.GetRequestedPostition))]
     private static class ColdClimbing
     {
+        [HarmonyPriority(Priority.Last)]
         private static void Prefix(CharacterClimbing __instance, out float? __state)
         {
             __state = null;
@@ -28,6 +34,7 @@ internal static class A22_UniqueAilments
             }
         }
 
+        [HarmonyPriority(Priority.First)]
         private static Exception Finalizer(CharacterClimbing __instance, float? __state, Exception __exception)
         {
             if (__state.HasValue)

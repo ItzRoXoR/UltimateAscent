@@ -9,7 +9,7 @@ namespace UltimateAscent.Features;
 /// Ascent 17: magma rocks (and other hot rock) burn you while you climb them, the way ice rocks
 /// chill you: 2.5 heat every 0.3 s, the same numbers as ice rocks' cold, on top of touching them.
 /// The game gives hot rock no climbing effect at all. (Ice rocks and petrifying stones have one of
-/// their own; see <see cref="A17_Hazards"/>.)
+/// their own; see <see cref="A17_Hazards"/>.) Not while True Final Ascent's Flash Freeze has it cold.
 /// </summary>
 internal static class A17_ClimbingHazards
 {
@@ -70,7 +70,8 @@ internal static class A17_ClimbingHazards
                 return;
             }
             Character character = __instance.character;
-            if (character == null || !character.IsLocal || !character.data.isClimbing || !IsHotRock(__result.collider))
+            if (character == null || !character.IsLocal || !character.data.isClimbing || (Compat.Tfa.FreezeHolds && Compat.Tfa.TurnedCold(__result.collider.GetComponent<CollisionModifier>()))
+                || !IsHotRock(__result.collider))
             {
                 return;
             }

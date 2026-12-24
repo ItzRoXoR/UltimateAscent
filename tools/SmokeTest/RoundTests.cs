@@ -25,12 +25,17 @@ internal sealed partial class Runner
         internal static int Count;
         internal static int Hits;
 
-        private static void Prefix(bool hitPlayer)
+        /// <summary>The hits trap by trap.</summary>
+        internal static readonly Dictionary<ArrowShooter, int> HitsBy = new Dictionary<ArrowShooter, int>();
+
+        private static void Prefix(ArrowShooter __instance, bool hitPlayer)
         {
             Count++;
             if (hitPlayer)
             {
                 Hits++;
+                HitsBy.TryGetValue(__instance, out int before);
+                HitsBy[__instance] = before + 1;
             }
         }
     }
@@ -83,6 +88,9 @@ internal sealed partial class Runner
         harmony.CreateClassProcessor(typeof(AfflictionRecorder)).Patch();
         harmony.CreateClassProcessor(typeof(StoneContacts)).Patch();
         harmony.CreateClassProcessor(typeof(BoostsEnded)).Patch();
+        harmony.CreateClassProcessor(typeof(CansDrunk)).Patch();
+        harmony.CreateClassProcessor(typeof(EffectsCame)).Patch();
+        harmony.CreateClassProcessor(typeof(WeightSetting)).Patch();
         harmony.CreateClassProcessor(typeof(CrabGlows)).Patch();
         harmony.CreateClassProcessor(typeof(CrabFlashes)).Patch();
         harmony.CreateClassProcessor(typeof(FakeMaxAscent)).Patch();
@@ -209,7 +217,8 @@ internal sealed partial class Runner
     /// <summary>
     /// How loud the rock smash is where the scout hears it, next to the Coconut's bonk and the game's coconut break,
     /// each played alone at the same spot 2 m in front of the scout (what the scout hears is recorded): at least as
-    /// loud as the coconut break, and within 6 dB of the bonk.
+    /// loud as the coconut break, and within 6 dB of the bonk. The game plays a sound a little louder or quieter every
+    /// time, so each is played three times and the middle one counts.
     /// </summary>
     private IEnumerator SmashLoudness()
     {
@@ -227,21 +236,26 @@ internal sealed partial class Runner
                 heard.Add(name + ": none");
                 continue;
             }
-            ListenerRecorder recorder = ListenerRecorder.Attach();
-            if (recorder == null)
+            List<float[]> times = new List<float[]>();
+            for (int time = 1; time <= 3; time++)
             {
-                yield break;
+                ListenerRecorder recorder = ListenerRecorder.Attach();
+                if (recorder == null)
+                {
+                    yield break;
+                }
+                recorder.Begin();
+                yield return new WaitForSeconds(0.3f);
+                sound.lastTimePlayed = -100f;
+                sound.Play(local.Center + forward * 2f);
+                yield return new WaitForSeconds(1.8f);
+                string path = System.IO.Path.Combine(BepInEx.Paths.BepInExRootPath, $"UltimateAscent.SmokeTest.loudness-{name.Replace(' ', '-')}-{time}.wav");
+                recorder.End(path);
+                times.Add(Levels(path));
             }
-            recorder.Begin();
-            yield return new WaitForSeconds(0.3f);
-            sound.lastTimePlayed = -100f;
-            sound.Play(local.Center + forward * 2f);
-            yield return new WaitForSeconds(1.8f);
-            string path = System.IO.Path.Combine(BepInEx.Paths.BepInExRootPath, "UltimateAscent.SmokeTest.loudness-" + name.Replace(' ', '-') + ".wav");
-            recorder.End(path);
-            float[] levels = Levels(path);
+            float[] levels = times.OrderBy(t => t[1]).ElementAt(1);
             loudest[name] = levels[1];
-            heard.Add($"{name} ({sound.name}, volume {sound.settings.volume:0.##}, clip {(sound.clips.Length > 0 && sound.clips[0] != null ? sound.clips[0].name : "none")}): peak {levels[0]:0.0} dBFS, loudest 50 ms {levels[1]:0.0} dBFS, before it {levels[2]:0.0} dBFS");
+            heard.Add($"{name} ({sound.name}, volume {sound.settings.volume:0.##}, clip {(sound.clips.Length > 0 && sound.clips[0] != null ? sound.clips[0].name : "none")}): loudest 50 ms {string.Join(", ", times.Select(t => t[1].ToString("0.0")))} dBFS; the middle one's peak {levels[0]:0.0}, before it {levels[2]:0.0} dBFS");
         }
         bool known = loudest.TryGetValue("the rock smash", out float smash) & loudest.TryGetValue("the coconut bonk", out float bonked) & loudest.TryGetValue("the coconut break", out float cracked);
         Check("the rock smash is heard: at least as loud as the game's coconut break, within 6 dB of the Coconut's bonk (2 m away, recorded)",
@@ -283,7 +297,7 @@ internal sealed partial class Runner
         done(levels, $"{name} ({sound.name}, volume {sound.settings.volume:0.##} (variation {sound.settings.volume_Variation:0.##}), {sound.clips.Length} clip(s), range {sound.settings.range:0}, blend {sound.settings.spatialBlend:0.##}, {away:0.0} m away; {played}): peak {levels[0]:0.0} dBFS, loudest 50 ms {levels[1]:0.0} dBFS, before it {levels[2]:0.0} dBFS");
     }
 
-    /// <summary>A recording's peak and loudest 50 ms (dBFS) after its first 0.3 s, and its level before.</summary>
+    /// <summary>A recording's peak and its loudest 50 ms, whenever they come (dBFS), after its first 0.3 s, and its level before.</summary>
     private static float[] Levels(string path)
     {
         byte[] wav = System.IO.File.ReadAllBytes(path);
@@ -303,18 +317,21 @@ internal sealed partial class Runner
         int start = Mathf.Min(frames, (int)(rate * 0.3f));
         int window = rate / 20;
         float peak = 0f;
-        float loudest = 0f;
-        for (int at = start; at + window <= frames; at += window)
+        double sum = 0.0;
+        double most = 0.0;
+        for (int i = start; i < frames; i++)
         {
-            float sum = 0f;
-            for (int i = at; i < at + window; i++)
+            float v = Sample(i);
+            peak = Mathf.Max(peak, Mathf.Abs(v));
+            sum += v * v;
+            if (i - window >= start)
             {
-                float v = Sample(i);
-                sum += v * v;
-                peak = Mathf.Max(peak, Mathf.Abs(v));
+                float left = Sample(i - window);
+                sum -= left * left;
             }
-            loudest = Mathf.Max(loudest, Mathf.Sqrt(sum / window));
+            most = Math.Max(most, sum);
         }
+        float loudest = Mathf.Sqrt((float)(most / window));
         float before = 0f;
         for (int i = 0; i < start; i++)
         {
@@ -555,8 +572,10 @@ internal sealed partial class Runner
         try
         {
             List<Vector3> places = PeakZombies.Places.ToList();
-            for (int placeIndex = 0; placeIndex < places.Count; placeIndex++)
+            HashSet<int> visited = new HashSet<int>();
+            IEnumerator Visit(int placeIndex)
             {
+                visited.Add(placeIndex);
                 Vector3 place = places[placeIndex];
                 // 2.5 m from the place on the same ground: toward the summit, else toward the statue, else any way round.
                 Vector3 stand = place + Vector3.up * 1.5f;
@@ -583,7 +602,7 @@ internal sealed partial class Runner
                 if (found == null)
                 {
                     wrong.Add($"none at the place {Vector3.Distance(place, summit.position):0} m from the summit");
-                    continue;
+                    yield break;
                 }
                 if (found.transform.position.y < place.y - 10f)
                 {
@@ -595,7 +614,7 @@ internal sealed partial class Runner
                 if (found == null)
                 {
                     wrong.Add($"the zombie at the place {Across(place, summit.position):0} m out, {place.y - summit.position.y:+0.0;-0.0} m was gone 1.8 s after it appeared (last at {foundAt:F1})");
-                    continue;
+                    yield break;
                 }
                 seen[found.photonView.ViewID] = found;
                 PeakZombies.IsPeakZombie(found, out int index);
@@ -636,9 +655,13 @@ internal sealed partial class Runner
                     Info($"peak zombie look {index}", $"hats on: {otherHats}; hat {hat} '{wanted.Hat}' renderer {(hatRenderer != null ? hatRenderer.name + " enabled " + hatRenderer.enabled + " active " + hatRenderer.gameObject.activeInHierarchy : "none")}");
                 }
             }
-            Check("each of the peak's fifteen zombies appears as a scout comes near its place, about half in each look, dressed as scouts (outfit, hat, skin, eyes, mouth) without sash, medal or mushrooms (17)",
-                seen.Count == PeakZombies.Count && looks.Max() - looks.Min() <= 1 && wrong.Count == 0,
-                $"{seen.Count} zombies ({string.Join(" / ", looks)} in each look), dressed {PeakZombies.Dressed} time(s){(wrong.Count > 0 ? "; " + string.Join("; ", wrong) : "")}");
+
+            // (Those by the statue come last: near it all of them wake up and leave their places.)
+            bool NearIt(Vector3 p) => ByStatue(p) && !OnTop(p);
+            foreach (int placeIndex in Enumerable.Range(0, places.Count).Where(i => !NearIt(places[i])).ToList())
+            {
+                yield return Visit(placeIndex);
+            }
 
             // As in play: the scout at the summit for 20 s (statuses held), the zombies awake and after them across the top.
             local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, onTop, false);
@@ -659,14 +682,21 @@ internal sealed partial class Runner
             List<MushroomZombie> fallen = peakOnes.Where(z => z.transform.position.y < Lowest(z)).ToList();
             // The game puts a sleeping zombie away with no scout within its spawning range (+5 m); it comes back when one does.
             float putAway = PeakZombies.SpawnRange() + 5f;
-            List<int> gone = Enumerable.Range(0, places.Count).Where(i => !(PeakZombies.standing.TryGetValue(i, out MushroomZombie z) && z != null)).ToList();
+            List<int> gone = visited.Where(i => !(PeakZombies.standing.TryGetValue(i, out MushroomZombie z) && z != null)).ToList();
             List<int> goneNear = gone.Where(i => Vector3.Distance(local.Center, places[i]) <= putAway).ToList();
-            Check("after 20 s after a scout at the summit, the peak's zombies are still up there: none has fallen off the top, from by the statue or off its ledge (17)",
+            Check("after 20 s after a scout at the summit, the peak's zombies are still up there: none has fallen off the top or off its ledge (17)",
                 goneNear.Count == 0 && fallen.Count == 0,
                 $"{peakOnes.Count} of them about ({seen.Count} seen at their places); fallen: {fallen.Count}; put away by the game (asleep, no scout within {putAway:0} m): {gone.Count}"
                 + (gone.Count > 0 ? $" ({string.Join(", ", gone.Select(i => $"{Vector3.Distance(local.Center, places[i]):0} m from the scout"))})" : "")
                 + (fallen.Count > 0 ? $" ({string.Join(", ", fallen.Select(z => $"{Lowest(z) - z.transform.position.y:0} m below where it may be"))})" : "")
                 + $"; heights {string.Join(", ", peakOnes.Select(z => $"{z.transform.position.y - summit.position.y:+0;-0}"))} m against the summit");
+            foreach (int placeIndex in Enumerable.Range(0, places.Count).Where(i => NearIt(places[i])).ToList())
+            {
+                yield return Visit(placeIndex);
+            }
+            Check("each of the peak's fifteen zombies appears as a scout comes near its place, about half in each look, dressed as scouts (outfit, hat, skin, eyes, mouth) without sash, medal or mushrooms (17)",
+                seen.Count == PeakZombies.Count && looks.Max() - looks.Min() <= 1 && wrong.Count == 0,
+                $"{seen.Count} zombies ({string.Join(" / ", looks)} in each look), dressed {PeakZombies.Dressed} time(s){(wrong.Count > 0 ? "; " + string.Join("; ", wrong) : "")}");
         }
         finally
         {
@@ -697,7 +727,8 @@ internal sealed partial class Runner
         List<BeeSwarm> swarms = Waiting();
         Transform summit = PeakHill.Summit();
         float closest = swarms.SelectMany(a => swarms.Where(b => b != a).Select(b => Vector3.Distance(a.transform.position, b.transform.position))).DefaultIfEmpty(float.MaxValue).Min();
-        float nearSummit = summit != null ? swarms.Select(b => Vector3.Distance(b.transform.position, summit.position)).DefaultIfEmpty(0f).Min() : 0f;
+        // (Their places on the ground are 20 m from it or more; the swarms hover over those.)
+        float nearSummit = summit != null ? ScatteredBees.Placed.Select(p => Vector3.Distance(p, summit.position)).DefaultIfEmpty(0f).Min() : 0f;
         float farthest = summit != null ? swarms.Select(b => Vector3.Distance(b.transform.position, summit.position)).DefaultIfEmpty(0f).Max() : 0f;
         Check("twenty bee swarms without hives wait on the peak's hill, 8 m apart or more, away from the summit (17)",
             swarms.Count == ScatteredBees.Count && closest >= 7.9f && nearSummit >= PeakHill.AwayFromSummit && farthest < 250f,
@@ -1520,7 +1551,7 @@ internal sealed partial class Runner
                 Destroy(eruption.gameObject);
             }
         }
-        Protect(false);
+        Protect(false, sky: true);
         Action calm = CalmForMeasuring();
         try
         {
@@ -1604,6 +1635,9 @@ internal sealed partial class Runner
     /// <summary>
     /// Pandora's Lunchbox (15): its crab is rolled at half the share, as the game rolls its curse. The lunchbox's own
     /// effect is given 1000 times; crab and curse come out about even (the full share gave about twice the curse).
+    /// Then 1000 times a lunchbox that always rolls its whole budget (the game's own roll reaches the whole bar only
+    /// rarely): one gives at most 35 curse and 20 crab, and both caps are reached. The curse cap holds on every ascent:
+    /// <see cref="PandoraCurseEverywhere"/>.
     /// </summary>
     private IEnumerator PandoraCrabCheck()
     {
@@ -1652,6 +1686,126 @@ internal sealed partial class Runner
         float ratio = curse > 0f ? crab / curse : 0f;
         Check("Pandora's Lunchbox gives crab at half the share, like its curse (15)", crabRolls > 100 && ratio > 0.7f && ratio < 1.5f,
             $"{Lunchboxes} lunchboxes: crab in {crabRolls}, {crab * 100f / Lunchboxes:0.0} crab and {curse * 100f / Lunchboxes:0.0} curse on average (crab/curse {ratio:0.00}; the full share gave about 2)");
+        yield return null;
+
+        Peak.Afflictions.Affliction_Chaos full = new Peak.Afflictions.Affliction_Chaos(1f, 0f, chaos.averageBonusStamina, chaos.standardDeviationBonusStamina);
+        float mostCurse = 0f;
+        float mostCrab = 0f;
+        int curseCapped = 0;
+        int crabCapped = 0;
+        int curseGiven = 0;
+        int crabGiven = 0;
+        undo = CalmForMeasuring();
+        try
+        {
+            Unlocked(() =>
+            {
+                for (int i = 0; i < Lunchboxes; i++)
+                {
+                    Afflictions.SetStatus(Status.Crab, 0f);
+                    Afflictions.SetStatus(Status.Curse, 0f);
+                    Afflictions.AddAffliction(full);
+                    float c = Afflictions.GetCurrentStatus(Status.Curse);
+                    float k = Afflictions.GetCurrentStatus(Status.Crab);
+                    mostCurse = Mathf.Max(mostCurse, c);
+                    mostCrab = Mathf.Max(mostCrab, k);
+                    curseGiven += c > 0f ? 1 : 0;
+                    crabGiven += k > 0f ? 1 : 0;
+                    curseCapped += c > A14_Items.PandoraCurseCap - 0.001f ? 1 : 0;
+                    crabCapped += k > A14_Items.PandoraCrabCap - 0.001f ? 1 : 0;
+                }
+                ClearStatuses(Afflictions);
+                Afflictions.SetStatus(Status.Crab, 0f);
+                Afflictions.SetStatus(Status.Curse, 0f);
+            });
+        }
+        finally
+        {
+            undo();
+        }
+        Check("one Pandora's Lunchbox gives at most 35 curse and 20 crab (15)",
+            mostCurse < A14_Items.PandoraCurseCap + 0.001f && mostCrab < A14_Items.PandoraCrabCap + 0.001f && curseCapped >= 20 && crabCapped >= 20,
+            $"{Lunchboxes} lunchboxes rolling their whole budget: most curse {mostCurse * 100f:0.#} (given in {curseGiven}, at the cap in {curseCapped}), " +
+            $"most crab {mostCrab * 100f:0.#} (given in {crabGiven}, at the cap in {crabCapped})");
+        yield return null;
+    }
+
+    /// <summary>
+    /// Pandora's Lunchbox gives at most 35 curse on every ascent: 1000 lunchboxes that always roll their whole budget,
+    /// on the tested ascent, then (in memory, put back at once) as in a custom run with no ascent picked and the
+    /// Custom Run screen's highest damage setting, which doubles the curse that lands on the bar.
+    /// </summary>
+    private IEnumerator PandoraCurseEverywhere()
+    {
+        Item pandora = ItemByName("PandorasBox");
+        Peak.Afflictions.Affliction_Chaos chaos = pandora != null ? pandora.GetComponents<Action_ApplyAffliction>().Select(a => a.affliction).OfType<Peak.Afflictions.Affliction_Chaos>().FirstOrDefault() : null;
+        if (chaos == null)
+        {
+            Fail("Pandora's Lunchbox and its effect are in the item database");
+            yield break;
+        }
+        Peak.Afflictions.Affliction_Chaos full = new Peak.Afflictions.Affliction_Chaos(1f, 0f, chaos.averageBonusStamina, chaos.standardDeviationBonusStamina);
+        const int Lunchboxes = 1000;
+        (float most, int given, int capped) Curses()
+        {
+            float most = 0f;
+            int given = 0;
+            int capped = 0;
+            for (int i = 0; i < Lunchboxes; i++)
+            {
+                // Crab stays through the lunchbox's clear (ascent 15) and would fill the bar: each one counted from nothing.
+                Afflictions.SetStatus(Status.Crab, 0f);
+                Afflictions.SetStatus(Status.Curse, 0f);
+                Afflictions.AddAffliction(full);
+                float c = Afflictions.GetCurrentStatus(Status.Curse);
+                most = Mathf.Max(most, c);
+                given += c > 0f ? 1 : 0;
+                capped += c > A14_Items.PandoraCurseCap - 0.001f ? 1 : 0;
+            }
+            ClearStatuses(Afflictions);
+            Afflictions.SetStatus(Status.Crab, 0f);
+            Afflictions.SetStatus(Status.Curse, 0f);
+            return (most, given, capped);
+        }
+
+        (float most, int given, int capped) here = default;
+        (float most, int given, int capped) custom = default;
+        float hereMultiplier = Ascents.etcDamageMultiplier;
+        float customMultiplier = 0f;
+        Action undo = CalmForMeasuring();
+        try
+        {
+            Unlocked(() =>
+            {
+                here = Curses();
+                bool wasCustom = RunSettings._isCustomRun;
+                int savedPick = RunSettings.GetValue(CustomRunAscent.Setting, forceGetCustomValue: true);
+                int savedDamage = RunSettings.GetValue(RunSettings.SETTINGTYPE.EtcDamage, forceGetCustomValue: true);
+                try
+                {
+                    RunSettings._isCustomRun = true;
+                    RunSettings.SetValue(CustomRunAscent.Setting, 0);
+                    RunSettings.SetValue(RunSettings.SETTINGTYPE.EtcDamage, RunSettings.GetMaxValue(RunSettings.SETTINGTYPE.EtcDamage));
+                    customMultiplier = Ascents.etcDamageMultiplier;
+                    custom = Curses();
+                }
+                finally
+                {
+                    RunSettings.SetValue(RunSettings.SETTINGTYPE.EtcDamage, savedDamage);
+                    RunSettings.SetValue(CustomRunAscent.Setting, savedPick);
+                    RunSettings._isCustomRun = wasCustom;
+                }
+            });
+        }
+        finally
+        {
+            undo();
+        }
+        bool Held((float most, int given, int capped) r) => r.most < A14_Items.PandoraCurseCap + 0.001f && r.capped >= 20;
+        Check($"one Pandora's Lunchbox gives at most 35 curse on ascent {target} (all)", Held(here),
+            $"{Lunchboxes} lunchboxes rolling their whole budget, damage x{hereMultiplier:0.##}: most curse {here.most * 100f:0.#} (given in {here.given}, at the cap in {here.capped})");
+        Check("...and in a custom run whose damage setting doubles curse (all)", customMultiplier > 1.5f && Held(custom),
+            $"damage x{customMultiplier:0.##}: most curse {custom.most * 100f:0.#} (given in {custom.given}, at the cap in {custom.capped})");
         yield return null;
     }
 
@@ -1958,7 +2112,8 @@ internal sealed partial class Runner
                     yield return MeasureSound("the raven eating", GloomCrows.EatingSfx(), spot, (levels, line) => { eatingLevels = levels; eatingLine = line + $" (played at {GloomCrows.EatingVolume:0.##})"; }, GloomCrows.PlayEating);
                     yield return MeasureSound("the coconut bonk there", bonk, spot, (levels, line) => { bonkLevels = levels; bonkLine = line; });
                     Check("the raven's eating is heard where it eats over the Gloom's own sound: at least as loud as the Coconut's bonk there (recorded)",
-                        eatingLevels != null && bonkLevels != null && eatingLevels[1] >= bonkLevels[1] - 1.5f,
+                        // (Either by its loudest moment or by its loudest 50 ms: the bonk has two clips, and the Gloom's own sound swings by a decibel or two.)
+                        eatingLevels != null && bonkLevels != null && (eatingLevels[1] >= bonkLevels[1] - 1.5f || eatingLevels[0] >= bonkLevels[0]),
                         eatingLine + "; " + bonkLine);
                 }
                 else
@@ -2821,7 +2976,7 @@ internal sealed partial class Runner
     /// <summary>
     /// Snakes (17), in the Tropics: 25 on the ground, seven in ten of them on the climb itself, and 9 in trees. A ground snake chases and bites
     /// a scout standing near it (10 injury, then 40 poison over 10 s); a Stick's swing stuns a snake; a tree snake
-    /// sleeps coiled, hisses for 2 s without moving when a scout comes within 5 m, then uncoils and bites (30 injury), and
+    /// sleeps coiled, hisses for 2 s without moving when a scout comes within 8 m, then uncoils and bites (30 injury), and
     /// the scout collapses within 15 s after.
     /// </summary>
     private IEnumerator SnakeChecks()
@@ -2835,7 +2990,7 @@ internal sealed partial class Runner
             Info("the snake checks are skipped", $"no Tropics here ({Map.CurrentPlace}); run with -Biome and a map number that has the Tropics");
             yield break;
         }
-        for (float until = Time.time + 10f; Time.time < until && Snakes.All.Count == 0;)
+        for (float until = Time.time + 10f; Time.time < until && (Piecemeal.Busy || Snakes.All.Count == 0);)
         {
             yield return null;
         }
@@ -2889,7 +3044,7 @@ internal sealed partial class Runner
                 local.data.lookValues = new Vector2(Quaternion.LookRotation(new Vector3(toSnake.x, 0f, toSnake.z)).eulerAngles.y, -15f);
                 yield return new WaitForSeconds(0.5f);
                 Screenshot("snake-ground");
-                Info("the ground snake as the scout stands by it", $"{ground.Doing}, unaware {ground.Unaware}, puppet {ground.Puppet}, sight {ground.sight:0.#} m, next look in {ground.nextLook - Time.time:0.0} s, "
+                Info("the ground snake as the scout stands by it", $"{ground.Doing}, unaware {ground.Unaware}, puppet {ground.Puppet}, notices within {ground.AggroRange:0.#} m, next look in {ground.nextLook - Time.time:0.0} s, "
                     + $"{Vector3.Distance(ground.Head, local.Center):0.0} m off, sees the scout {ground.Sees(local)}, the scout out of the Tropics {Snake.OutOfTropics(local)}, hunts them {ground.Hunts(local)}; "
                     + $"the scout up {local.data.fullyConscious}, warping {local.warping}, ground {GroundBiome(local)}");
                 ClearStatuses(afflictions);
@@ -3042,7 +3197,8 @@ internal sealed partial class Runner
                         bool curledSeen = false;
                         float sunk = 0f, nextHitShot = 0f, stunnedSound = 0f;
                         int hitShot = 0;
-                        Vector3 last = hitAt;
+                        // Where it is now: it has slid for a frame already since where the blow met it.
+                        Vector3 last = ground.Head;
                         for (float since = 0f; since < StickItem.Knockdown - 0.6f && ground != null && ground.Doing == "Stunned"; since += Time.deltaTime)
                         {
                             yield return null;
@@ -3094,7 +3250,7 @@ internal sealed partial class Runner
                         }
                         Check("the snake the swing pushed back lies on the ground, not in the air (17)", hitLift < 0.35f, $"its head {hitLift:0.00} m above the ground 1.5 s after the hit");
                         Check("a hit knocks it back in a quick slide, not a jump (17)",
-                            ground.LastShove >= 0.3f && knockedBack >= Mathf.Min(1f, ground.LastShove * 0.8f) && fastestStep < 12f,
+                            ground.LastShove >= 0.3f && knockedBack >= Mathf.Min(1f, ground.LastShove * 0.8f) && fastestStep < 9f,
                             $"knocked back {knockedBack:0.0} m in 0.4 s (its shove {ground.LastShove:0.0} m of the full 1.5, as far as the ground behind it allows{(ground.LastShoveStop.Length > 0 ? $"; cut short by {ground.LastShoveStop}" : "")}), "
                             + $"its fastest step {fastestStep:0.0} m/s (the slide's 6), the biggest step in a frame {biggestStep:0.00} m");
                         Check("stunned, the snake makes no sound: no slither, no rattle (17)", stunnedSound < 0.01f,
@@ -3139,7 +3295,7 @@ internal sealed partial class Runner
                 }
             }
 
-            // A tree snake: asleep, woken at 5 m, a bite and a collapse after. The nearest with firm footing by it (where the
+            // A tree snake: asleep, woken by a scout near it, a bite and a collapse after. The nearest with firm footing by it (where the
             // scout cannot slip off a branch), or else the nearest.
             List<Snake> treeSnakes = snakes.Where(s => s.IsTree).OrderBy(s => Vector3.Distance(s.Head, local.Center)).ToList();
             Snake tree = treeSnakes.FirstOrDefault(s => StandNear(s.Head, 2.2f, 4.3f).HasValue) ?? treeSnakes.FirstOrDefault();
@@ -3151,7 +3307,7 @@ internal sealed partial class Runner
                     other.Ignore();
                 }
                 tree.Unaware = false;
-                Vector3? view = StandNear(tree.Head, 6f, 9f, seeIt: true);
+                Vector3? view = StandNear(tree.Head, 8.6f, 11f, seeIt: true);
                 Vector3? near = StandNear(tree.Head, 2.2f, 4.3f);
                 Info("the tree snakes' ways up", $"{Snakes.ClimbingWays} of {snakes.Count(s => s.IsTree)} climb a way up their tree; this one's way {tree.WayLength:0} m");
                 Info("the tree snake", $"in its tree at {tree.Head:F0} ({AboveGround(tree.Head):0.0} m above what is under it), {tree.Doing}; a place to look from {(view.HasValue ? $"{Vector3.Distance(view.Value, tree.Head):0.0} m off" : "none")}, to stand by it {(near.HasValue ? $"{Vector3.Distance(near.Value + Vector3.up, tree.Head):0.0} m off" : "none")}");
@@ -3240,6 +3396,8 @@ internal sealed partial class Runner
                 }
                 treeAfter += " -> " + tree.Doing;
                 int treeBitesMeanwhile = Snakes.BitesTaken - treeBitesAfter;
+                // Its attack is measured: from here on it leaves the scout be (it would come after them, and bite again amid the cures).
+                tree.Ignore();
                 StepAway(local, tree.Head);
                 bool collapsed = false;
                 for (float until = Time.time + Snakes.FirstCollapseMax + 1f; Time.time < until && !collapsed;)
@@ -3248,10 +3406,10 @@ internal sealed partial class Runner
                     yield return null;
                 }
                 float hissed = hissFrom >= 0f && wokeAt >= 0f ? wokeAt - hissFrom : -1f;
-                Check("a tree snake that notices a scout within 5 m hisses for 2 s first (its hunt's hiss), still curled up where it is, then uncoils (17)",
+                Check("a tree snake that notices a scout within 8 m hisses for 2 s first (its hunt's hiss), still curled up where it is, then uncoils (17)",
                     Mathf.Abs(hissed - Snakes.HissSeconds) < 0.25f && hissMoved < 0.05f && hissLoudest > 0.3f,
                     $"hissing for {hissed:0.00} s before it uncoiled; its head moved {hissMoved * 100f:0.0} cm meanwhile; the hiss up to {hissLoudest:0.00} of its full {Snakes.RattleVolume:0.0}");
-                Check("a tree snake sleeps curled up, uncoils for a scout within 5 m and bites: 30 injury, then a 4 s collapse within 15 s (17)",
+                Check("a tree snake sleeps curled up, uncoils for a scout within 8 m and bites: 30 injury, then a 4 s collapse within 15 s (17)",
                     asleep == "Sleeping" && uncoiled && bitten && Mathf.Abs(injury - Snakes.TreeBiteInjury) < 0.013f && collapsed,
                     $"before: {asleep}; uncoiled first {uncoiled}; bitten {bitten}; +{injury * 100f:0.#} injury; collapsed {collapsed} ({Time.time - bittenAt:0.0} s after the bite)");
                 Check("uncoiling and striking, a tree snake keeps its back to the sky: nothing it reaches out with lies on its side or shows its belly (17)",
@@ -3318,27 +3476,35 @@ internal sealed partial class Runner
                 ClearStatuses(afflictions);
 
                 // Its climb home: from just above the foot of its tree, up its way for 20 s, winding round the trunk; a picture on the way.
-                if (tree.WayLength < 25f)
+                Snake climber = treeSnakes.OrderByDescending(s => s.WayLength).First();
+                if (climber.WayLength < 25f)
                 {
-                    Info("the climb check is skipped", $"this tree snake has no way up its tree long enough ({tree.WayLength:0} m)");
+                    Info("the climb check is skipped", $"no tree snake here has a way up its tree long enough (the longest {climber.WayLength:0} m)");
                 }
                 else
                 {
                     // Climbing is what is checked here, not noticing scouts: it pays the scout (wherever they are) no heed meanwhile.
-                    tree.Unaware = true;
-                    tree.ClimbFrom(2f);
-                    float startAlong = tree.AlongWay;
-                    float scoutOff = Vector3.Distance(local.Center, tree.Head);
+                    climber.Unaware = true;
+                    if (climber != tree)
+                    {
+                        // Another tree's, with the longest way up: the scout by its foot (with nobody within 120 m a snake rests).
+                        Vector3? byTree = StandNear(climber.OnWay(0f), 4f, 12f, firm: false);
+                        local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, (byTree ?? climber.OnWay(0f) + Vector3.forward * 3f) + Vector3.up * 1.2f, false);
+                        yield return new WaitForSeconds(1.5f);
+                    }
+                    climber.ClimbFrom(2f);
+                    float startAlong = climber.AlongWay;
+                    float scoutOff = Vector3.Distance(local.Center, climber.Head);
                     float lowest = float.MaxValue, highest = float.MinValue, turned = 0f;
                     Vector3 lastFlat = Vector3.zero;
-                    Vector3 lastHead = tree.Head;
+                    Vector3 lastHead = climber.Head;
                     bool climbShot = false;
                     for (float since = 0f; since < 20f; since += Time.deltaTime)
                     {
                         yield return null;
-                        lowest = Mathf.Min(lowest, tree.Head.y);
-                        highest = Mathf.Max(highest, tree.Head.y);
-                        Vector3 flat = Vector3.ProjectOnPlane(tree.Head - lastHead, Vector3.up);
+                        lowest = Mathf.Min(lowest, climber.Head.y);
+                        highest = Mathf.Max(highest, climber.Head.y);
+                        Vector3 flat = Vector3.ProjectOnPlane(climber.Head - lastHead, Vector3.up);
                         if (flat.magnitude > 0.01f)
                         {
                             if (lastFlat != Vector3.zero)
@@ -3346,34 +3512,34 @@ internal sealed partial class Runner
                                 turned += Vector3.SignedAngle(lastFlat, flat, Vector3.up);
                             }
                             lastFlat = flat;
-                            lastHead = tree.Head;
+                            lastHead = climber.Head;
                         }
                         if (!climbShot && since > 8f)
                         {
                             climbShot = true;
-                            Vector3? watch = StandNear(tree.Head, 6f, 10f, seeIt: true);
+                            Vector3? watch = StandNear(climber.Head, 6f, 10f, seeIt: true);
                             if (watch.HasValue)
                             {
                                 local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, watch.Value + Vector3.up * 1.2f, false);
                                 yield return new WaitForSeconds(1.2f);
                                 since += 1.2f;
-                                Vector3 look = tree.Head - local.Center;
+                                Vector3 look = climber.Head - local.Center;
                                 local.data.lookValues = new Vector2(Quaternion.LookRotation(new Vector3(look.x, 0f, look.z)).eulerAngles.y,
                                     Mathf.Clamp(Mathf.Atan2(look.y, new Vector2(look.x, look.z).magnitude) * Mathf.Rad2Deg, -60f, 60f));
                                 yield return new WaitForSeconds(0.4f);
                                 since += 0.4f;
                                 Screenshot("snake-tree-climbing");
-                                StepAway(local, tree.Head);
+                                StepAway(local, climber.Head);
                             }
                         }
                     }
-                    bool climbing = tree.Clinging && tree.Doing == "Returning";
-                    float along = tree.AlongWay - startAlong;
-                    tree.Unaware = false;
-                    tree.GoHomeNow();
+                    bool climbing = climber.Clinging && climber.Doing == "Returning";
+                    float along = climber.AlongWay - startAlong;
+                    climber.Unaware = false;
+                    climber.GoHomeNow();
                     Check("it climbs home up its giant tree as snakes do, along its way winding round the trunk (17)",
                         along >= 15f && climbing,
-                        $"in 20 s {along:0.0} m up its way (it climbs 1 m/s), rising {highest - lowest:0.0} m and winding {Mathf.Abs(turned):0} degrees round as the way goes (still climbing: {climbing}); its way {tree.WayLength:0} m long; the scout {scoutOff:0} m off at the start");
+                        $"in 20 s {along:0.0} m up its way (it climbs 1 m/s), rising {highest - lowest:0.0} m and winding {Mathf.Abs(turned):0} degrees round as the way goes (still climbing: {climbing}); its way {climber.WayLength:0} m long; the scout {scoutOff:0} m off at the start");
                 }
             }
             else
@@ -3405,7 +3571,7 @@ internal sealed partial class Runner
         Character local = Local;
         MapHandler.JumpToSegment(Segment.Tropics);
         yield return new WaitForSeconds(8f);
-        for (float until = Time.time + 10f; Time.time < until && Snakes.All.Count == 0;)
+        for (float until = Time.time + 10f; Time.time < until && (Piecemeal.Busy || Snakes.All.Count == 0);)
         {
             yield return null;
         }
@@ -3696,6 +3862,8 @@ internal sealed partial class Runner
 
     private static bool forcingInput;
     private static Vector2 forcedMove;
+    /// <summary>A jump pressed for one frame.</summary>
+    private static bool forcedJump;
     private static bool forcedSprint;
 
     /// <summary>While a speed probe runs: the local scout's keys held as the probe says (after the game reads the real ones).</summary>
@@ -3706,6 +3874,11 @@ internal sealed partial class Runner
         {
             __instance.movementInput = forcedMove;
             __instance.sprintIsPressed = forcedSprint;
+            if (forcedJump)
+            {
+                forcedJump = false;
+                __instance.jumpWasPressed = __instance.jumpIsPressed = true;
+            }
         }
     }
 
@@ -4115,6 +4288,31 @@ internal sealed partial class Runner
         List<Peak.Afflictions.Affliction> had = afflictions.afflictionList.ToList();
         bool locked = local.statusesLocked;
         local.statusesLocked = true;
+        yield return UseCure(local, prefab, how, () => SnakeParalysis.Left(local) <= 0f);
+        yield return null;
+        bool cured = SnakeParalysis.Left(local) <= 0f;
+        bool dropGone = !SnakeParalysis.IconShowing;
+        Screenshot("snake-paralysis-cured-" + prefabName.Replace(' ', '-'));
+        foreach (Peak.Afflictions.Affliction brought in afflictions.afflictionList.Where(a => !had.Contains(a)).ToList())
+        {
+            afflictions.RemoveAffliction(brought);
+        }
+        ClearStatuses(afflictions);
+        local.statusesLocked = locked;
+        Check($"a {Plain(prefab.GetItemName())} ({how}) ends a tree snake's paralysis, and the drop goes (17)",
+            before && cured && dropGone && SnakeParalysis.CuresSeen > curesBefore,
+            $"paralysed before {before}; after: over {cured}, the drop gone {dropGone}, ended by '{SnakeParalysis.LastCure}'; snake bites meanwhile {Snakes.BitesTaken - bitesAtStart}; "
+            + $"{SnakeParalysis.Left(local):0} s of paralysis left; the nearest snake {Snakes.All.Where(s => s != null).OrderBy(s => Vector3.Distance(s.Head, local.Center)).Select(s => $"{(s.IsTree ? "tree" : "ground")} {s.Doing} {Vector3.Distance(s.Head, local.Center):0.0} m off").FirstOrDefault()}");
+        SnakeParalysis.Stop();
+        if (how != "thrown at the feet")
+        {
+            yield return PutAway(prefab);
+        }
+    }
+
+    /// <summary>A cure used on the scout the way the game does it: eaten or used, fed, a dart's hit, or a Remedy Fungus thrown at the feet (until it has cured, 5 s at most).</summary>
+    private IEnumerator UseCure(Character local, Item prefab, string how, Func<bool> cured)
+    {
         if (how == "thrown at the feet")
         {
             // Thrown hard at the ground a step ahead, the game's throw, facing where it lands clear: it breaks there.
@@ -4138,7 +4336,7 @@ internal sealed partial class Runner
                 local.refs.items.photonView.RPC("DropItemRpc", RpcTarget.All, 1f, slot, held.transform.position, Vector3.zero, held.transform.rotation, local.player.GetItemSlot(slot).data, false);
                 held = null;
             }
-            for (float until = Time.time + 5f; Time.time < until && SnakeParalysis.Left(local) > 0f;)
+            for (float until = Time.time + 5f; Time.time < until && !cured();)
             {
                 yield return null;
             }
@@ -4174,25 +4372,6 @@ internal sealed partial class Runner
             {
                 yield return EatHeld();
             }
-        }
-        yield return null;
-        bool cured = SnakeParalysis.Left(local) <= 0f;
-        bool dropGone = !SnakeParalysis.IconShowing;
-        Screenshot("snake-paralysis-cured-" + prefabName.Replace(' ', '-'));
-        foreach (Peak.Afflictions.Affliction brought in afflictions.afflictionList.Where(a => !had.Contains(a)).ToList())
-        {
-            afflictions.RemoveAffliction(brought);
-        }
-        ClearStatuses(afflictions);
-        local.statusesLocked = locked;
-        Check($"a {Plain(prefab.GetItemName())} ({how}) ends a tree snake's paralysis, and the drop goes (17)",
-            before && cured && dropGone && SnakeParalysis.CuresSeen > curesBefore,
-            $"paralysed before {before}; after: over {cured}, the drop gone {dropGone}, ended by '{SnakeParalysis.LastCure}'; snake bites meanwhile {Snakes.BitesTaken - bitesAtStart}; "
-            + $"{SnakeParalysis.Left(local):0} s of paralysis left; the nearest snake {Snakes.All.Where(s => s != null).OrderBy(s => Vector3.Distance(s.Head, local.Center)).Select(s => $"{(s.IsTree ? "tree" : "ground")} {s.Doing} {Vector3.Distance(s.Head, local.Center):0.0} m off").FirstOrDefault()}");
-        SnakeParalysis.Stop();
-        if (how != "thrown at the feet")
-        {
-            yield return PutAway(prefab);
         }
     }
 

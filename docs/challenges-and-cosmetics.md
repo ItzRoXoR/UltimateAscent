@@ -9,8 +9,9 @@ own ticks are kept for when they host):
 * **Blind Mode:** all climb long your screen stays as dark as the Scoutmaster makes it at his closest
   (without his sound). When he really comes, it gets no darker.
 * **Hot Mode:** ascent 23's sun on any ascent below 23, where that sun would scorch (not in the Alps, not
-  from the Caldera and the Gloom on): it incinerates whatever you hold up against it just the same, and heats
-  you by about 0.33 a second. On ascent 23 and higher the box shows ticked and fixed: that ascent already has it.
+  from the Caldera and the Gloom on): it incinerates whatever you hold up against it just the same (a backpack
+  with everything in it), and heats you by about 0.33 a second, once you have woken up and stand. On ascent 23
+  and higher the box shows ticked and fixed: that ascent already has it.
 
 The mod's cosmetics are in the passport, each unlocked by a challenge (clicking one while it is locked tells how):
 

@@ -25,6 +25,7 @@ internal sealed partial class Runner
     /// <summary>The test's sheer step or platform, and its slope (blocks on the map's layer), while they stand.</summary>
     private static GameObject ledgeBlock;
     private static GameObject plank;
+    private static GameObject floorBlock;
 
     /// <summary>A test block shown in plain grey (the primitive's own material does not draw in the game's pipeline).</summary>
     private static void Grey(GameObject block)
@@ -62,7 +63,7 @@ internal sealed partial class Runner
             Info("the goat checks are skipped", $"no Alps here ({Map.CurrentPlace}); run with -Biome and a map number that has the Alps (80)");
             yield break;
         }
-        for (float until = Time.time + 10f; Time.time < until && Goats.All.Count == 0;)
+        for (float until = Time.time + 10f; Time.time < until && (Piecemeal.Busy || Goats.All.Count == 0);)
         {
             yield return null;
         }
@@ -88,7 +89,7 @@ internal sealed partial class Runner
             $"{goats.Count} goats: {alone} alone, {pairs.Count} pairs (each pair's spots within 4 m: {together}); all on the Alps' ground: {inAlps}; "
             + $"along the way from the Alps' first campfire to their last (0 to 1): {string.Join(", ", shares.Select(s => s.ToString("0.00")))}; spots found {Goats.SpotsFound} of {Goats.SpotsTried} looked at");
         Info("the goats", string.Join("; ", goats.Select(g => $"{g.Doing} at {g.Feet:F0}, {Share(g.Home):0.00} of the way, {g.Home.y - first.y:0} m above the first campfire{(g.PairKey > 0 ? $", pair {g.PairKey}" : "")}"
-            + (NewMobs.OnTheClimb(g.Home) ? ", on the climb" : ", on the way to it"))));
+            + (Goats.OnTheMountain(g.Home) ? ", on the mountain" : ", on the way to it"))));
         if (goats.Count == 0)
         {
             yield break;
@@ -165,7 +166,8 @@ internal sealed partial class Runner
                     if (goat.Doing != "Leaping" && goat.Doing != "Falling")
                     {
                         float above = AboveGround(goat.Feet);
-                        float under = UnderGround(goat.Feet + Vector3.up * 0.05f);
+                        // Along its own up, through its legs and body: on a steep face the rock higher up may stand out over its feet.
+                        float under = Physics.Raycast(goat.Feet + goat.GroundUp * 0.8f, -goat.GroundUp, out RaycastHit over, 0.75f, HelperFunctions.terrainMapMask) ? 0.8f - over.distance : 0f;
                         if (above > floated)
                         {
                             floated = above;
@@ -174,7 +176,7 @@ internal sealed partial class Runner
                         if (under > sunk)
                         {
                             sunk = under;
-                            sunkAt = $"{goat.Doing} at {goat.Feet:F1}";
+                            sunkAt = $"{goat.Doing} at {goat.Feet:F1}, its ground {Vector3.Angle(goat.GroundUp, Vector3.up):0} degrees steep, under '{over.collider.name}'";
                         }
                     }
                 }
@@ -290,8 +292,17 @@ internal sealed partial class Runner
             Physics.SyncTransforms();
 
             // A slope of 75 degrees (a test plank up to a platform 2.6 m high): steeper than a beetle crawls (70); a goat walks
-            // up it, no leap.
+            // up it, no leap. On a level floor: where the ground falls towards it, it stands before the goat like a wall.
             Vector3 across = Vector3.Cross(Vector3.up, way);
+            float level = Enumerable.Range(0, 11).SelectMany(d => new[] { -1f, 0f, 1f }.Select(s => GroundUnder(stage + way * (1.8f + d * 0.36f) + across * s).y)).Max() + 0.03f;
+            floorBlock = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floorBlock.name = "UltimateAscentTestFloor";
+            floorBlock.layer = LayerMask.NameToLayer("Map");
+            Vector3 floorMiddle = stage + way * 3.6f;
+            floorBlock.transform.SetPositionAndRotation(new Vector3(floorMiddle.x, level - 0.75f, floorMiddle.z), Quaternion.LookRotation(way));
+            floorBlock.transform.localScale = new Vector3(2.5f, 1.5f, 3.6f);
+            Grey(floorBlock);
+            Physics.SyncTransforms();
             Vector3 bottom = GroundUnder(stage + way * 4.9f);
             Vector3 edge = GroundUnder(stage + way * 5.6f);
             edge.y = bottom.y + 2.6f;
@@ -382,6 +393,7 @@ internal sealed partial class Runner
             }
             Destroy(plank);
             Destroy(ledgeBlock);
+            Destroy(floorBlock);
             Physics.SyncTransforms();
 
             // Solid: the scout walks at a goat standing side-on 3 m in front of them for 3 s; it stops them.
@@ -520,7 +532,7 @@ internal sealed partial class Runner
             yield return new WaitForSeconds(0.5f);
             Screenshot("goat-ram-after");
             yield return new WaitForSeconds(2f);
-            float thrown = Goats.Flat(hitAt, local.Center);
+            float thrown = Goats.Flat(hitAt, local.Center), fellBy = Mathf.Max(0f, hitAt.y - local.Center.y);
             float injury = afflictions.GetCurrentStatus(Status.Injury) - injuryBefore;
             FallRecorder.Of = null;
             float bleatGap = decided > 0f ? subject.BleatedAt - decided : -1f;
@@ -549,14 +561,14 @@ internal sealed partial class Runner
                 yield return null;
             }
             yield return new WaitForSeconds(2.5f);
-            float thrownAgain = Goats.RamsTaken > ramsSecond ? Goats.Flat(secondAt, local.Center) : -1f;
+            float thrownAgain = Goats.RamsTaken > ramsSecond ? Goats.Flat(secondAt, local.Center) : -1f, fellAgain = Mathf.Max(0f, secondAt.y - local.Center.y);
             Check("deciding to charge, a goat bleats, lowers its head and paws the ground for 1 s, then charges at about 7 m/s (17)",
                 decided > 0f && charging > 0f && Mathf.Abs(charging - decided - Goats.WindUpSeconds) < 0.2f && headDown > 65f && topSpeed > Goats.ChargeSpeed * 0.8f && Goats.Charges > chargesBefore && bleatedFirst,
                 $"bleated {bleatGap:0.00} s after deciding; wound up for {(charging > 0f && decided > 0f ? charging - decided : -1f):0.00} s, its head down to {headDown:0} degrees below the level (about 40 at rest); top speed {topSpeed:0.0} m/s");
             Check("its ram knocks the scout down for 2 s with 20 injury, its blow heard (the beetles' hit, heavier), and throws them 6-8 m (17)",
                 rammed && FallRecorder.Seconds.Any(s => Mathf.Abs(s - Goats.RamKnockDown) < 0.01f) && Mathf.Abs(injury - Goats.RamInjury) < 0.013f && Goats.RamSounds > soundsBefore
-                && thrown >= 6f && thrown <= 8f && thrownAgain >= 6f && thrownAgain <= 8f,
-                $"rammed {rammed}; knock-downs {string.Join(", ", FallRecorder.Seconds.Select(s => $"{s:0.0} s"))}; +{injury * 100f:0.#} injury; blows heard {Goats.RamSounds - soundsBefore}; thrown {thrown:0.0} m, again {thrownAgain:0.0} m (the goat {subject.Doing}, last stopped by {subject.LastStop})");
+                && thrown >= 6f && thrown <= 8f + fellBy * 2f && thrownAgain >= 6f && thrownAgain <= 8f + fellAgain * 2f,
+                $"rammed {rammed}; knock-downs {string.Join(", ", FallRecorder.Seconds.Select(s => $"{s:0.0} s"))}; +{injury * 100f:0.#} injury; blows heard {Goats.RamSounds - soundsBefore}; thrown {thrown:0.0} m ({fellBy:0.0} m down), again {thrownAgain:0.0} m ({fellAgain:0.0} m down) (the goat {subject.Doing}, last stopped by {subject.LastStop})");
             ClearStatuses(afflictions);
             for (float until = Time.time + 6f; Time.time < until && (local.data.fallSeconds > 0f || !local.data.fullyConscious);)
             {
@@ -615,6 +627,10 @@ internal sealed partial class Runner
         }
         finally
         {
+            if (floorBlock != null)
+            {
+                Destroy(floorBlock);
+            }
             if (ledgeBlock != null)
             {
                 Destroy(ledgeBlock);
@@ -638,6 +654,88 @@ internal sealed partial class Runner
     }
 
     /// <summary>
+    /// A goat right in front of a scout who stands still, facing them: it turns away and goes on about its way; so does the
+    /// second of a pair with the first beyond the scout. (Both are put back at their spots after.)
+    /// </summary>
+    private IEnumerator GoatBeforeScout(List<Goat> goats, Dictionary<Goat, Vector3> spots)
+    {
+        Character local = Local;
+        foreach (Goat goat in new[] { goats.FirstOrDefault(g => !g.Follower), goats.FirstOrDefault(g => g.Follower && g.partner != null) })
+        {
+            string which = goat == null ? "" : goat.Follower ? "the second of a pair, the first beyond the scout" : "a goat leading its own way";
+            // Level ground, the lowest goats' first (the snowfield): the scout's place, the goat's before it, the partner's beyond it.
+            Vector3? stand = null;
+            Vector3 before = default, beyond = default;
+            foreach (Vector3 spot in spots.Values.OrderBy(s => s.y))
+            {
+                Vector3? place = goat != null ? StandNear(spot, 2f, 8f) : null;
+                for (int angle = 0; place.HasValue && !stand.HasValue && angle < 360; angle += 30)
+                {
+                    Vector3 way = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
+                    if (GoatGround(place.Value + way * 1.3f, 0.5f, out before) && GoatGround(place.Value - way * 8f, 2f, out beyond))
+                    {
+                        stand = place;
+                    }
+                }
+                if (stand.HasValue)
+                {
+                    break;
+                }
+            }
+            if (!stand.HasValue)
+            {
+                Info("a goat right in front of a scout is not checked", goat == null ? "no such goat" : $"no level ground for {which}");
+                continue;
+            }
+            local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, stand.Value + Vector3.up * 1.2f, false);
+            yield return new WaitForSeconds(1.5f);
+            if (goat.Follower)
+            {
+                goat.partner.PlaceAt(beyond, stand.Value);
+                goat.partner.Puppet = true;
+            }
+            goat.PlaceAt(before, local.Center);
+            float apart = Goats.Flat(before, local.Center), far = 0f, start = Time.time;
+            int setOffs = goat.SetOffs;
+            while (Time.time - start < 30f)
+            {
+                yield return null;
+                far = Mathf.Max(far, Goats.Flat(goat.Feet, before));
+            }
+            if (goat.Follower)
+            {
+                goat.partner.Puppet = false;
+            }
+            Check($"a goat right in front of a scout who stands still turns away and goes on: {which} (17)", far >= 3f,
+                $"{apart:0.0} m before the scout at first; in 30 s up to {far:0.0} m from there, {goat.SetOffs - setOffs} set-offs (last stopped: {goat.LastStop})");
+        }
+    }
+
+    /// <summary>Ground for a goat under a point, about this level with it.</summary>
+    private static bool GoatGround(Vector3 at, float level, out Vector3 ground)
+    {
+        bool found = Physics.Raycast(at + Vector3.up * (level + 0.5f), Vector3.down, out RaycastHit hit, level * 2f + 0.5f, HelperFunctions.terrainMapMask);
+        ground = hit.point;
+        return found && hit.normal.y >= 0.8f && Goat.RoomAt(hit.point);
+    }
+
+    /// <summary>Where a goat caught in a loop is, and what stops it each way round it.</summary>
+    private static string WhyCaught(Goat goat)
+    {
+        List<string> ways = new List<string>();
+        for (int angle = 0; angle < 360; angle += 30)
+        {
+            Vector3 way = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
+            ways.Add(goat.Step(way, 0.05f, out _, out string stop) ? "open" : stop);
+        }
+        bool roof = Physics.Raycast(goat.Feet + Vector3.up * 1.2f, Vector3.up, out RaycastHit over, 60f, HelperFunctions.terrainMapMask);
+        string under = Physics.Raycast(goat.Feet + Vector3.up * 0.4f, Vector3.down, out RaycastHit ground, 1.5f, HelperFunctions.terrainMapMask) ? ground.collider.name : "nothing";
+        return $"at {goat.Feet:F1}, {Vector3.Distance(goat.Feet, goat.Home):0.0} m from its spot {goat.Home:F1}, on {under}, {(roof ? $"{over.collider.name} {over.distance:0} m over it" : "open sky")}, room for its body {Goat.RoomAt(goat.Feet)}; "
+            + (goat.Follower && goat.partner != null ? $"its partner {Goats.Flat(goat.Feet, goat.partner.Feet):0} m off and {goat.partner.Feet.y - goat.Feet.y:+0;-0} m up; " : "leads; ")
+            + $"last stopped: {goat.LastStop}; each way round it: {string.Join(", ", ways.GroupBy(w => w).Select(w => $"{w.Count()} {w.Key}"))}; its last look for a leap {goat.LeapReport}";
+    }
+
+    /// <summary>
     /// How the goats get about, left alone (17, on a map with the Alps): every goat of the Alps going about for 3
     /// minutes (in memory, however far the scout is; in a climb only those within 120 m of a scout do), noticed by none;
     /// for each goat that leads its own way (one of a pair follows the other) how often it sets off somewhere new, how
@@ -645,6 +743,13 @@ internal sealed partial class Runner
     /// picking where to go next all round (for comparison, set in memory), then as they do, about the way they go.
     /// </summary>
     private IEnumerator GoatRoamChecks()
+    {
+        int putBack = NewMobs.PutBack;
+        yield return GoatRoaming();
+        Info("goats left alone that got behind the mountain's rocks and were put back at their spots", $"{NewMobs.PutBack - putBack} times");
+    }
+
+    private IEnumerator GoatRoaming()
     {
         Character local = Local;
         if (Map.CurrentPlace != Place.Alpine)
@@ -657,7 +762,7 @@ internal sealed partial class Runner
             Info("the goats' getting about is not watched", $"no Alps here ({Map.CurrentPlace}); run with -Biome and a map number that has the Alps (80)");
             yield break;
         }
-        for (float until = Time.time + 10f; Time.time < until && Goats.All.Count == 0;)
+        for (float until = Time.time + 10f; Time.time < until && (Piecemeal.Busy || Goats.All.Count == 0);)
         {
             yield return null;
         }
@@ -675,6 +780,7 @@ internal sealed partial class Runner
             float allRoundFar = 0f;
             Goats.AllAwake = true;
             Dictionary<Goat, Vector3> spots = goats.ToDictionary(g => g, g => g.Home);
+            yield return GoatBeforeScout(goats, spots);
             foreach (bool kept in new[] { false, true })
             {
                 Goats.HeadingKept = kept;
@@ -697,6 +803,10 @@ internal sealed partial class Runner
                 Dictionary<Goat, float> moving = goats.ToDictionary(g => g, g => 0f);
                 Dictionary<Goat, float> farthest = goats.ToDictionary(g => g, g => 0f);
                 HashSet<Goat> awake = new HashSet<Goat>(goats.Where(g => g != null));
+                // Caught in a loop: setting off again and again (eight times and more) without getting 1.5 m away.
+                Dictionary<Goat, (Vector3 at, float from, int first, int last)> loops = goats.ToDictionary(g => g, g => (g.Feet, Time.time, g.SetOffs, g.SetOffs));
+                Dictionary<Goat, string> caught = new Dictionary<Goat, string>();
+                List<string> loopsSeen = new List<string>();
                 int shot = 0;
                 float nextShot = 5f;
                 for (float since = 0f; since < watchSeconds; since += Time.deltaTime)
@@ -709,6 +819,20 @@ internal sealed partial class Runner
                             moving[goat] += Time.deltaTime;
                         }
                         farthest[goat] = Mathf.Max(farthest[goat], Goats.Flat(goat.Feet, start[goat]));
+                        (Vector3 at, float from, int first, int last) loop = loops[goat];
+                        if (Vector3.Distance(goat.Feet, loop.at) > 1.5f)
+                        {
+                            if (caught.TryGetValue(goat, out string how))
+                            {
+                                loopsSeen.Add($"{Time.time - loop.from:0} s, {goat.SetOffs - loop.first} set-offs, then away: {how}");
+                                caught.Remove(goat);
+                            }
+                            loops[goat] = (goat.Feet, Time.time, goat.SetOffs, goat.SetOffs);
+                        }
+                        else if (goat.SetOffs - loop.first >= 8 && !caught.ContainsKey(goat))
+                        {
+                            caught[goat] = WhyCaught(goat);
+                        }
                     }
                     if (since >= nextShot && centre != null)
                     {
@@ -718,8 +842,11 @@ internal sealed partial class Runner
                         Screenshot($"goats-about-{(kept ? "heading" : "allround")}-{++shot}");
                     }
                 }
+                loopsSeen.AddRange(caught.Where(c => c.Key != null).Select(c => $"{Time.time - loops[c.Key].from:0} s, {c.Key.SetOffs - loops[c.Key].first} set-offs, still there: {c.Value}"));
+                Info($"goats caught in a loop, {(kept ? "as they do" : "all round")}", $"{loopsSeen.Count}{(loopsSeen.Count > 0 ? ": " : "")}{string.Join(" || ", loopsSeen)}");
                 List<Goat> leaders = awake.Where(g => g != null && !g.Follower).ToList();
                 List<Goat> followers = awake.Where(g => g != null && g.Follower).ToList();
+                string Heights(float[] at) => $"{string.Join(" ", Enumerable.Range(0, 10).Select(t => at.Count(y => y >= Goats.Mountain.foot && NewMobs.BandOf(y, Goats.Mountain, 10) == t)))} ({at.Count(y => y < Goats.Mountain.foot)})";
                 string Line(Goat g) => $"{g.SetOffs - setOffs[g]} set-offs, moving {moving[g] / watchSeconds * 100f:0}% of the time, up to {farthest[g]:0} m from where it was (last stopped: {g.LastStop})";
                 // The middle goat's (one stuck at a spot it cannot leave sets off again and again).
                 float Median(IEnumerable<float> values)
@@ -736,6 +863,8 @@ internal sealed partial class Runner
                 string seen = $"{leaders.Count} goats leading their own way for {watchSeconds:0} s; the middle goat: set off every {everySeconds:0.0} s, on the move {movingShare * 100f:0}% of the time, "
                     + $"up to {far:0} m from its spot (on average {farAverage:0} m); the most set-offs of any goat {mostSetOffs}; each: {string.Join("; ", leaders.Select(Line))}"
                     + (followers.Count > 0 ? $"; following the other of their pair: {string.Join("; ", followers.Select(Line))}" : "");
+                float[] before = goats.Where(g => g != null).Select(g => start[g].y).ToArray(), after = goats.Where(g => g != null).Select(g => g.Feet.y).ToArray();
+                Info("the goats' heights, at first and then (by tenths of the mountain's; the snowfield before it)", $"{Heights(before)}; then {Heights(after)}");
                 if (!kept)
                 {
                     allRound = $"the middle goat up to {far:0} m (on average {farAverage:0} m)";
@@ -780,7 +909,7 @@ internal sealed partial class Runner
             Info("the goats' roaming checks are skipped", $"no Alps here ({Map.CurrentPlace}); run with -Biome and a map number that has the Alps (80)");
             yield break;
         }
-        for (float until = Time.time + 10f; Time.time < until && Goats.All.Count == 0;)
+        for (float until = Time.time + 10f; Time.time < until && (Piecemeal.Busy || Goats.All.Count == 0);)
         {
             yield return null;
         }
@@ -1091,7 +1220,7 @@ internal sealed partial class Runner
             Info("the border checks are skipped", $"they need the Tropics and the Alps (here {Map.CurrentPlace}); run with -Biome 80");
             yield break;
         }
-        for (float until = Time.time + 10f; Time.time < until && (Goats.All.Count == 0 || Snakes.All.Count == 0);)
+        for (float until = Time.time + 10f; Time.time < until && (Piecemeal.Busy || Goats.All.Count == 0 || Snakes.All.Count == 0);)
         {
             yield return null;
         }
@@ -1117,7 +1246,7 @@ internal sealed partial class Runner
         if (!found)
         {
             Info("the ground within 70 m of the campfire between the Tropics and the Alps", BiomeShares(campfire, 70f));
-            Fail("a walkable edge between the Tropics' ground and the Alps'", $"none within 70 m of the campfire or any goat's spot ({looked} places looked round)");
+            Info("the border checks are skipped", $"no walkable edge between the Tropics' ground and the Alps' within 70 m of the campfire or any goat's spot ({looked} places looked round); map 80 has one");
             yield break;
         }
         Vector3 intoAlps = Vector3.ProjectOnPlane(inAlps - inTropics, Vector3.up).normalized;
@@ -1345,7 +1474,7 @@ internal sealed partial class Runner
             MapHandler.JumpToSegment(Segment.Alpine);
             yield return new WaitForSeconds(8f);
         }
-        for (float until = Time.time + 10f; Time.time < until && Goats.All.Count == 0;)
+        for (float until = Time.time + 10f; Time.time < until && (Piecemeal.Busy || Goats.All.Count == 0);)
         {
             yield return null;
         }

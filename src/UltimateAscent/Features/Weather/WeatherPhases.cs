@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UltimateAscent.Core;
 using UnityEngine;
 
@@ -70,20 +71,36 @@ internal static class WeatherPhases
     private static readonly Channel snow = new Channel(Net.Prefix + "wx.snow");
     private static readonly Channel rain = new Channel(Net.Prefix + "wx.rain");
 
+    /// <summary>The storms met so far: asking for a name makes a new text every time, and this is asked hundreds of times a second.</summary>
+    private static readonly Dictionary<WindChillZone, Channel> storms = new Dictionary<WindChillZone, Channel>();
+
     private static Channel For(WindChillZone zone)
     {
+        if (storms.TryGetValue(zone, out Channel known))
+        {
+            return known;
+        }
+        Channel channel;
         switch (zone.name)
         {
             case "WindStorm":
-                return wind;
+                channel = wind;
+                break;
             case "SnowStorm":
-                return snow;
+                channel = snow;
+                break;
             case "RainStorm":
-                return rain;
+                channel = rain;
+                break;
             default:
                 return null;
         }
+        storms[zone] = channel;
+        return channel;
     }
+
+    /// <summary>One of the game's three storms (wind, snow or rain).</summary>
+    internal static bool IsStorm(WindChillZone zone) => For(zone) != null;
 
     /// <summary>Zones whose timing this mod drives at ascent 25.</summary>
     internal static bool Handles(WindChillZone zone)
@@ -96,6 +113,7 @@ internal static class WeatherPhases
         wind.Reset();
         snow.Reset();
         rain.Reset();
+        storms.Clear();
     }
 
     internal static void Apply(WindChillZone zone)
@@ -112,7 +130,8 @@ internal static class WeatherPhases
         string run = Net.RunKey;
         double now = Net.Clock;
         Phase state = channel.state;
-        // While the scouts rest at one of True Final Ascent's Builder's rest stops, a calm lasts (as TFA holds the game's storms).
+        // While the scouts rest at one of True Final Ascent's Builder's rest stops, or by a campfire just lit in its Apocalypse, a calm lasts
+        // (as TFA holds the game's storms, and its own weathers).
         bool held = state != null && state.run == run && !state.active && Compat.Tfa.RestPaused;
         if (Rules.IsHost && run != null && !held && (state == null || state.run != run || state.Remaining(now) <= 0.0))
         {
@@ -176,7 +195,8 @@ internal static class WeatherPhases
         zone.windActive = state.active && state.Remaining(now) > 0.0;
         zone.untilSwitch = (float)state.Remaining(now);
         zone.timeUntilNextWind = state.duration;
-        zone.currentWindDirection = Vector3.Lerp(Vector3.right * state.direction, Vector3.forward, 0.2f).normalized;
+        // A little up the mountain, as the game's storms blow: where True Final Ascent's Builder goes down it, that is the other way.
+        zone.currentWindDirection = Vector3.Lerp(Vector3.right * state.direction, Compat.Tfa.Descending ? Vector3.back : Vector3.forward, 0.2f).normalized;
         zone.hasBeenActiveFor = zone.windActive ? Mathf.Max(0f, (float)state.Elapsed(now) - Time.deltaTime) : 0f;
         zone.currentForceMult = Mathf.Clamp01(zone.windActive ? (float)state.Elapsed(now) : 1f - (float)state.Elapsed(now));
         zone.StormProgress = zone.windActive ? Mathf.Clamp01(1f - zone.untilSwitch / state.duration) : 0f;

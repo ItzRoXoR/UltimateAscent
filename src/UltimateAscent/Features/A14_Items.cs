@@ -51,7 +51,9 @@ namespace UltimateAscent.Features;
 /// such as the Book of Bones leave it alone, the skull takes it with everything else, and its clear
 /// keeps 10% of every status (crab included) instead of the 25% revives keep.</item>
 /// <item>The Ritual Dagger turns the teammate it is used on into a zombie instead of killing them.</item>
-/// <item>Pandora's Lunchbox can hand out the crab status too, at half the share it rolls (as the game rolls its curse).</item>
+/// <item>Pandora's Lunchbox can hand out the crab status too, at half the share it rolls (as the game rolls its curse),
+/// at most 20 from one lunchbox. Its curse is capped at 35 on every ascent and in custom runs (see
+/// <see cref="PandoraCurseCap"/>).</item>
 /// <item>A lit Lantern or Torch takes 2 cold a second off the scouts within 4.5 m of it (the game: 2.5); a lit
 /// Faerie Lantern 2.5 a second of each of cold, injury, poison, drowsiness and heat (the game: 5).</item>
 /// </list>
@@ -171,7 +173,7 @@ internal static class A14_Items
 
     /// <summary>The Anti-Zooka's bubble: its collider's radius is 0.5, so its full-grown scale is its diameter.</summary>
     private const string AntiZookaBubble = "AntiSphere_Projectile";
-    private const float AntiZookaBubbleDiameter = 8f;
+    internal const float AntiZookaBubbleDiameter = 8f;
     private const float AntiZookaBubbleSeconds = 40f;
 
     private const string StoveName = "NAME_PORTABLE STOVE";
@@ -285,9 +287,11 @@ internal static class A14_Items
         return item != null && item.UIData != null ? item.UIData.itemName : null;
     }
 
+    /// <summary>First, as the other foods' and drinks' numbers: True Final Ascent's extreme Food Frenzy gives their effects itself.</summary>
     [HarmonyPatch(typeof(Action_ApplyAffliction), nameof(Action_ApplyAffliction.RunAction))]
     private static class ItemAfflictions
     {
+        [HarmonyPriority(Priority.First)]
         private static void Prefix(Action_ApplyAffliction __instance, out int __state)
         {
             __state = 0;
@@ -382,6 +386,8 @@ internal static class A14_Items
     [HarmonyPatch(typeof(CharacterItems), nameof(CharacterItems.DropItemRpc))]
     private static class HeavyFungi
     {
+        // Innermost (see A22_UniqueAilments): True Final Ascent sizes the throws of Mini and Mega scouts.
+        [HarmonyPriority(Priority.Last)]
         private static void Prefix(CharacterItems __instance, out Vector2? __state)
         {
             __state = null;
@@ -396,6 +402,7 @@ internal static class A14_Items
             __instance.maxThrowForce /= HeavyFungus[fungus].heavier;
         }
 
+        [HarmonyPriority(Priority.First)]
         private static Exception Finalizer(CharacterItems __instance, Vector2? __state, Exception __exception)
         {
             if (__state.HasValue)
@@ -1052,7 +1059,20 @@ internal static class A14_Items
         }
     }
 
-    /// <summary>Crab joins the statuses Pandora's Lunchbox picks from, sharing the same budget, rolled at half the share like curse.</summary>
+    /// <summary>
+    /// The most curse one Pandora's Lunchbox puts on the bar, on every ascent and in custom runs (the game: up to the
+    /// whole bar).
+    /// </summary>
+    internal const float PandoraCurseCap = 0.35f;
+
+    /// <summary>The most crab one Pandora's Lunchbox gives (it gives crab from ascent 15).</summary>
+    internal const float PandoraCrabCap = 0.2f;
+
+    /// <summary>
+    /// Crab joins the statuses Pandora's Lunchbox picks from (ascent 15), sharing the same budget, rolled at half the share
+    /// like curse. What the lunchbox gives of curse (always) and crab is capped (<see cref="PandoraCurseCap"/>,
+    /// <see cref="PandoraCrabCap"/>); the budget is spent as the roll said, so the other statuses come out as they would have.
+    /// </summary>
     [HarmonyPatch(typeof(Affliction_Chaos), nameof(Affliction_Chaos.OnApplied))]
     private static class PandoraCrab
     {
@@ -1091,6 +1111,22 @@ internal static class A14_Items
             {
                 throw new InvalidOperationException($"Pandora's curse halving was not found ({halved} matches); Pandora's Lunchbox gives no crab.");
             }
+            // The lunchbox's one AddStatus call goes through PandoraGives, which caps its curse and crab.
+            MethodInfo add = AccessTools.Method(typeof(CharacterAfflictions), nameof(CharacterAfflictions.AddStatus));
+            int adds = 0;
+            foreach (CodeInstruction instruction in code)
+            {
+                if ((instruction.opcode == OpCodes.Callvirt || instruction.opcode == OpCodes.Call) && Equals(instruction.operand, add))
+                {
+                    instruction.opcode = OpCodes.Call;
+                    instruction.operand = AccessTools.Method(typeof(A14_Items), nameof(PandoraGives));
+                    adds++;
+                }
+            }
+            if (adds != 1)
+            {
+                throw new InvalidOperationException($"Pandora's AddStatus call was not found ({adds} matches); Pandora's Lunchbox gives no crab and no caps.");
+            }
             return code;
         }
     }
@@ -1101,6 +1137,25 @@ internal static class A14_Items
         {
             statuses.Add(Crab);
         }
+    }
+
+    /// <summary>
+    /// What Pandora's Lunchbox gives: its curse and crab capped, the rest as rolled. The curse is capped as it lands on
+    /// the bar, after the damage multiplier AddStatus applies (a custom run's highest setting doubles it).
+    /// </summary>
+    private static bool PandoraGives(CharacterAfflictions afflictions, CharacterAfflictions.STATUSTYPE status, float amount, bool fromRPC, bool playEffects,
+                                     bool notify, bool ignoreInvincibility, bool ignoreSkeleton)
+    {
+        float multiplier = Ascents.etcDamageMultiplier;
+        if (status == Curse && multiplier > 0f)
+        {
+            amount = Mathf.Min(amount, PandoraCurseCap / multiplier);
+        }
+        else if (On && status == Crab)
+        {
+            amount = Mathf.Min(amount, PandoraCrabCap);
+        }
+        return afflictions.AddStatus(status, amount, fromRPC, playEffects, notify, ignoreInvincibility, ignoreSkeleton);
     }
 
     /// <summary>Pandora's crab is rolled at half the share, the way the game rolls its curse.</summary>

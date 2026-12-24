@@ -8,8 +8,8 @@ Open the boarding pass at the airport and use the arrows, like vanilla.
   The game's own Steam stat stops at 8; progress beyond is saved in the mod's config.
   Set **Unlock All Ascents** to skip that. Ascents 9–25 give no sash promotion; ascent 25's reward line shows the
   Pain Sash (see [challenges and cosmetics](challenges-and-cosmetics.md)) until you have unlocked it.
-* **Wrap-around:** left from Tenderfoot jumps to the end of the list (True Final Ascent's FINAL ASCENT
-  if installed, otherwise your highest unlocked ascent), right from the end of the list goes back to
+* **Wrap-around:** left from Tenderfoot jumps to the end of the list (with True Final Ascent installed its last
+  entry, the Builder; otherwise your highest unlocked ascent), right from the end of the list goes back to
   Tenderfoot.
 * **Default Ascent:** pick which ascent the boarding pass shows when you first open it.
 * **Map:** at the bottom right of the ascent card, the map's name in a blue outline with **<** and **>** beside it
@@ -18,7 +18,7 @@ Open the boarding pass at the airport and use the arrows, like vanilla.
   keeping its name. Hold an arrow down to run through the maps, faster and faster; the die after the arrows picks
   a map at random. Your pick stays for the rest of the day, between climbs and restarts, and goes back to today's
   map when the day changes. The host's pick is the map everyone climbs; guests do not see the arrows. TFA's FINAL
-  ASCENT keeps its own map. With **Map Biomes** on ([configuration](configuration.md)), every map but today's shows its biomes by their
+  ASCENT and Builder have mountains of their own: there is no map to pick on them. With **Map Biomes** on ([configuration](configuration.md)), every map but today's shows its biomes by their
   first letters: **MAP 90 (STMC)** is Shore, Tropics, Mesa and Caldera (R: Roots, A: Alpine, G: the Gloom). The
   reward line sits under the ascent's text, clear of the map ("And all previous modifiers." a little closer to the
   text than in the game, to make room for it).
@@ -28,7 +28,7 @@ Open the boarding pass at the airport and use the arrows, like vanilla.
   (Black Sand, Snake Beach, Sky Jungle, Geyser Hell…) spread evenly over them. With the pack installed the map picker
   lists them after the original maps, **Builder: MAP 1** on (not in custom runs). A picked one plays as TFA's FINAL
   ASCENT on that map, on the ascent the pass shows, with that ascent's rules; only the host needs the pack (TFA sends
-  the map to the others, who need TFA). The pack is its own zip on the release page: import it in r2modman
+  the map to the others, who need TFA). The pack is its own zip on the release page of 1.6.8: import it in r2modman
   (Settings > Import local mod), or put its BuilderMaps folder anywhere under `BepInEx/plugins`.
 * **Ticket:** **GATE** is the ascent's number (Tenderfoot and Peak 0), **ATTEMPTS** the runs you have started on it
   (on any map; a campfire save resumed is the same attempt) and **COMPLETIONS** the runs on it that someone won. Your
@@ -45,5 +45,5 @@ Open the boarding pass at the airport and use the arrows, like vanilla.
   Kiln; the Kiln's hot ash (18) comes only once its lava rises, so it stays away with The Lava Rises off. It stays a
   custom run: it unlocks and counts nothing. The boarding pass names the picked ascent, and so does the top right of
   the screen during the climb, under "Custom".
-* With **True Final Ascent**, its FINAL ASCENT entry stays right after your highest ascent. In FINAL
-  ASCENT, TFA's own difficulty dropdown offers ascents 9–25 too.
+* With **True Final Ascent**, its entries (FINAL ASCENT and, from TFA 3.2 on, the Builder) stay right after your highest
+  ascent. TFA's own difficulty dropdown offers ascents 9–25 too, in both.

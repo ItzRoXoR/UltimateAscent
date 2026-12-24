@@ -363,10 +363,10 @@ internal static class ClimbingChalkItem
     [HarmonyPatch(typeof(Item), nameof(Item.StartUsePrimary))]
     private static class RubWhileUsing
     {
-        private static void Postfix(Item __instance)
+        private static void Postfix(Item __instance, bool __runOriginal)
         {
             Character holder = __instance.holderCharacter;
-            if (!IsChalk(__instance) || holder == null || !holder.IsLocal || SFX_Player.instance == null)
+            if (!__runOriginal || !IsChalk(__instance) || holder == null || !holder.IsLocal || SFX_Player.instance == null)
             {
                 return;
             }
@@ -429,7 +429,7 @@ internal static class ClimbingChalkItem
     /// <summary>
     /// A copy of the Sunscreen's spray cloud, made under a switched-off holder so nothing of it runs:
     /// its sound (SFX_PlayOneShot) and its "AOE" child, which hands out the sun protection, are
-    /// removed; it keeps its particles, its look and its 4 s self-removal. It bursts from a small ball
+    /// removed (see <see cref="SprayOff"/>); it keeps its particles, its look and its 4 s self-removal. It bursts from a small ball
     /// around the scout instead of the bottle's cone.
     /// </summary>
     internal static GameObject DustTemplate()
@@ -449,25 +449,7 @@ internal static class ClimbingChalkItem
             UnityEngine.Object.DontDestroyOnLoad(holder);
             GameObject dust = UnityEngine.Object.Instantiate(spray.objectToSpawn, holder.transform);
             dust.name = "UltimateAscent Chalk Dust";
-            foreach (SFX_PlayOneShot sound in dust.GetComponentsInChildren<SFX_PlayOneShot>(true))
-            {
-                UnityEngine.Object.DestroyImmediate(sound);
-            }
-            foreach (AOE aoe in dust.GetComponentsInChildren<AOE>(true))
-            {
-                if (aoe.gameObject == dust)
-                {
-                    UnityEngine.Object.DestroyImmediate(aoe);
-                }
-                else
-                {
-                    UnityEngine.Object.DestroyImmediate(aoe.gameObject);
-                }
-            }
-            foreach (TimeEvent timer in dust.GetComponentsInChildren<TimeEvent>(true))
-            {
-                UnityEngine.Object.DestroyImmediate(timer);
-            }
+            SprayOff(dust);
             ParticleSystem particles = dust.GetComponent<ParticleSystem>();
             if (particles == null)
             {
@@ -524,6 +506,40 @@ internal static class ClimbingChalkItem
     }
 
     /// <summary>
+    /// The Sunscreen's sound, sun protection and timer taken out of a copy of its spray cloud: switched off first, so that
+    /// no copy of it can ever run them, then destroyed at the end of the frame. Not destroyed at once: the first dust of
+    /// a session can be made while a Stone shatters, inside the physics' collision callback, where Unity refuses that
+    /// (it only logs it), and the template kept them; every chalk puff and Stone cloud after it then sprayed sunscreen,
+    /// its sound and its sun protection included.
+    /// </summary>
+    internal static void SprayOff(GameObject dust)
+    {
+        foreach (SFX_PlayOneShot sound in dust.GetComponentsInChildren<SFX_PlayOneShot>(true))
+        {
+            sound.enabled = false;
+            UnityEngine.Object.Destroy(sound);
+        }
+        foreach (TimeEvent timer in dust.GetComponentsInChildren<TimeEvent>(true))
+        {
+            timer.enabled = false;
+            UnityEngine.Object.Destroy(timer);
+        }
+        foreach (AOE aoe in dust.GetComponentsInChildren<AOE>(true))
+        {
+            aoe.enabled = false;
+            if (aoe.gameObject == dust)
+            {
+                UnityEngine.Object.Destroy(aoe);
+            }
+            else
+            {
+                aoe.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(aoe.gameObject);
+            }
+        }
+    }
+
+    /// <summary>
     /// The chalked hand shows (with the config's Effect Icons on) while the scout the HUD follows has the chalk's effect (a teammate's
     /// reaches every player, and its end too). It hangs off the bar itself: the game's own bar icons
     /// (campfire, shield) sit inside the bar's outline, whose mask would cut off anything above the bar.
@@ -576,6 +592,14 @@ internal static class ClimbingChalkItem
         image.raycastTarget = false;
         hand.SetActive(false);
         return hand;
+    }
+
+    /// <summary>The icons and the sound, ahead of the first bag (see <see cref="WarmUp"/>).</summary>
+    internal static void Prepare()
+    {
+        Icon();
+        StatusSprite();
+        RubSound();
     }
 
     private static Sprite StatusSprite()

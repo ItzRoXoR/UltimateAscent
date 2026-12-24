@@ -34,6 +34,10 @@ internal sealed partial class Runner
         Protect(true);
         try
         {
+            // None of them under the map, at its spot or where it is: each looked at while its part of the map is there (the
+            // others' ground is put away).
+            List<string> under = new List<string>(), looked = new List<string>();
+
             // The beach's crabs.
             for (float until = Time.time + 10f; Time.time < until && Map.CurrentPlace == Place.Shore && Crabs.Spawned == 0;)
             {
@@ -49,6 +53,8 @@ internal sealed partial class Runner
             SpreadUpTheClimb("the crabs", Crabs.ClimbPlaced, Crabs.ClimbHeights, Crabs.ClimbSpots);
             if (Map.CurrentPlace == Place.Shore)
             {
+                looked.Add($"{crabs.Count} crabs");
+                under.AddRange(crabs.Where(c => NewMobs.UnderTheMap(c.transform.position, Vector3.up, terrainOnly: true)).Select(c => $"a crab at {c.transform.position:F1}, {SeenFromBelow(c.transform.position)}"));
                 BeachCrab shown = highCrabs.OrderBy(c => c.transform.position.y).Skip(highCrabs.Count / 2).FirstOrDefault();
                 if (shown != null)
                 {
@@ -61,7 +67,7 @@ internal sealed partial class Runner
             {
                 MapHandler.JumpToSegment(Segment.Tropics);
                 yield return new WaitForSeconds(8f);
-                for (float until = Time.time + 10f; Time.time < until && Snakes.All.Count == 0;)
+                for (float until = Time.time + 10f; Time.time < until && (Piecemeal.Busy || Snakes.All.Count == 0);)
                 {
                     yield return null;
                 }
@@ -74,7 +80,7 @@ internal sealed partial class Runner
             {
                 List<Snake> snakes = Snakes.All.Where(s => s != null).ToList();
                 List<Snake> grounded = snakes.Where(s => !s.IsTree).ToList();
-                List<Snake> high = grounded.Where(s => NewMobs.OnTheClimb(s.Home)).ToList();
+                List<Snake> high = grounded.Where(s => Snakes.OnTheMountain(s.Home)).ToList();
                 // On the ground: the map's own or one of its rocks, never a giant tree, its crown or anything else.
                 List<string> upTrees = new List<string>();
                 foreach (Snake snake in grounded)
@@ -89,22 +95,25 @@ internal sealed partial class Runner
                     grounded.Count > 0 && upTrees.Count == 0,
                     $"{grounded.Count} ground snakes; on anything else: {(upTrees.Count == 0 ? "none" : string.Join(", ", upTrees))}"
                     + $"; on rocks {grounded.Count(s => Physics.Raycast(s.Home + Vector3.up * 0.5f, Vector3.down, out RaycastHit r, 2f, HelperFunctions.terrainMapMask) && !NewMobs.IsTerrain(r.collider))}");
-                Check($"{Snakes.GroundCount} ground snakes and {Snakes.TreeCount} tree snakes in the Tropics, whatever the map; seven in ten of the ground snakes on the climb itself (the Tropics' wall up to their campfire), the rest on the jungle floor",
+                Check($"{Snakes.GroundCount} ground snakes and {Snakes.TreeCount} tree snakes in the Tropics, whatever the map; eight in ten of the ground snakes on the mountain, the rest on the way to it",
                     snakes.Count == Snakes.GroundCount + Snakes.TreeCount && snakes.Count - grounded.Count <= Snakes.TreeCount
-                    && Snakes.OnClimb == NewMobs.OnClimb(grounded.Count) && high.Count == Snakes.OnClimb,
-                    $"{snakes.Count} snakes, {snakes.Count - grounded.Count} in trees; on the climb {high.Count} of {grounded.Count} ground snakes (put there {Snakes.OnClimb}, wanted {NewMobs.OnClimb(grounded.Count)}); "
+                    && Snakes.OnClimb == Snakes.OnMountain(grounded.Count) && high.Count == Snakes.OnClimb,
+                    $"{snakes.Count} snakes, {snakes.Count - grounded.Count} in trees; on the mountain {high.Count} of {grounded.Count} ground snakes (put there {Snakes.OnClimb}, wanted {Snakes.OnMountain(grounded.Count)}); "
                     + $"this map's third part: {Singleton<MapHandler>.Instance.segments[(int)Segment.Alpine].biome}; "
-                    + $"the ground snakes' spots {string.Join(", ", grounded.Select(s => $"{s.Home.y:0} m{(NewMobs.OnTheClimb(s.Home) ? " (climb)" : "")}"))}; spots found {Snakes.SpotsFound} of {Snakes.SpotsTried}");
+                    + $"the ground snakes' spots {string.Join(", ", grounded.Select(s => $"{s.Home.y:0} m{(Snakes.OnTheMountain(s.Home) ? " (mountain)" : "")}"))}; spots found {Snakes.SpotsFound} of {Snakes.SpotsTried}");
                 SpreadUpTheClimb("the ground snakes", Snakes.ClimbPlaced, Snakes.ClimbHeights, Snakes.ClimbSpots);
-                // Each ground snake's spot: room for a scout standing there, the map's own ground, plants or grass blades near.
+                NeverHeldUp("the snakes");
+                // Each ground snake's spot: room for a scout standing there, the map's own ground (plants or grass blades near are only preferred).
                 List<string> wrong = new List<string>();
+                int green = 0;
                 foreach (Snake snake in grounded)
                 {
                     int blades = Snakes.Green != null ? Snakes.Green.GrassAt(snake.Home) : 0;
                     bool ground = Physics.Raycast(snake.Home + Vector3.up * 0.5f, Vector3.down, out RaycastHit floor, 1.5f, HelperFunctions.terrainMapMask) && Snake.Climbable(floor.collider);
                     float plant = Snakes.Green != null ? Snakes.Green.PlantNear(snake.Home, Snakes.PlantsNear) : float.PositiveInfinity;
                     bool room = Snakes.RoomForScout(snake.Home);
-                    if (!room || !ground || (float.IsInfinity(plant) && blades < Snakes.GrassBlades))
+                    green += float.IsInfinity(plant) && blades < Snakes.GrassBlades ? 0 : 1;
+                    if (!room || !ground)
                     {
                         wrong.Add($"{snake.Home:F0}: room {room}, the map's ground or rock {ground}, plant {(float.IsInfinity(plant) ? "none" : plant.ToString("0.0") + " m")} ({blades} grass blades)");
                     }
@@ -123,12 +132,15 @@ internal sealed partial class Runner
                     Info("the places on the climb fit for a ground snake but for plants", $"{candidates.Count}, {low:0}-{low + span:0} m, in each tenth of that from the foot: {string.Join(" ", tenths)}; "
                         + $"a plant within {within}, none within 16 m {candidates.Count(c => float.IsInfinity(c.plant))}; among grass blades {candidates.Count(c => c.blades)}");
                 }
-                Check("every ground snake lives where a scout can stand, on the map's ground or a rock of it, with a plant near or among the game's grass blades",
+                Check("every ground snake lives where a scout can stand, on the map's ground or a rock of it",
                     grounded.Count > 0 && wrong.Count == 0,
-                    $"{grounded.Count} spots; wrong: {(wrong.Count == 0 ? "none" : string.Join("; ", wrong))}; places passed over for want of room {Snakes.NoRoom}, of the map's ground or rock {Snakes.NoGround}, "
-                    + $"plants {Snakes.NoPlants}; spots among the game's grass blades {Snakes.WithBlades} of {Snakes.SpotsFound}; {Snakes.Green?.Blades ?? 0} grass blades and {Snakes.Green?.Plants ?? 0} plants in the map");
+                    $"{grounded.Count} spots, {green} of them by plants or grass; wrong: {(wrong.Count == 0 ? "none" : string.Join("; ", wrong))}; places passed over for want of room {Snakes.NoRoom}, of the map's ground or rock {Snakes.NoGround}, "
+                    + $"with no plants near {Snakes.NoPlants}; spots among the game's grass blades {Snakes.WithBlades} of {Snakes.SpotsFound}; {Snakes.Green?.Blades ?? 0} grass blades and {Snakes.Green?.Plants ?? 0} plants in the map");
                 if (Map.CurrentPlace == Place.Tropics)
                 {
+                    looked.Add($"{snakes.Count} snakes");
+                    under.AddRange(snakes.Where(s => NewMobs.UnderTheMap(s.Home) || NewMobs.InsideRock(s.Head, s.OnWall ? s.WallNormal : Vector3.up) || NewMobs.UnderTheMap(s.Head, s.OnWall ? s.WallNormal : Vector3.up, terrainOnly: true, lift: Snake.HeadLift)).Select(s =>
+                        $"a {(s.IsTree ? "tree" : "ground")} snake at {s.Head:F1} ({s.Doing}), {SeenFromBelow(s.Head, Snake.HeadLift)}; its spot {s.Home:F1}, {SeenFromBelow(s.Home)}"));
                     Snake shown = high.OrderBy(s => s.Home.y).Skip(high.Count / 2).FirstOrDefault();
                     if (shown != null)
                     {
@@ -142,7 +154,7 @@ internal sealed partial class Runner
             {
                 MapHandler.JumpToSegment(Segment.Alpine);
                 yield return new WaitForSeconds(8f);
-                for (float until = Time.time + 10f; Time.time < until && Goats.All.Count == 0;)
+                for (float until = Time.time + 10f; Time.time < until && (Piecemeal.Busy || Goats.All.Count == 0);)
                 {
                     yield return null;
                 }
@@ -154,12 +166,15 @@ internal sealed partial class Runner
             }
             else
             {
-                List<Goat> high = goats.Where(g => NewMobs.OnTheClimb(g.Home)).ToList();
-                Check("seven in ten of the goats live on the climb itself (the Alps' walls up to their campfire), as whole groups, the rest on the snowfield before it",
+                List<Goat> high = goats.Where(g => Goats.OnTheMountain(g.Home)).ToList();
+                Check("seven in ten of the goats live on the mountain between the Alps' campfires, as whole groups, the rest on the snowfield before it",
                     Mathf.Abs(Goats.OnClimb - NewMobs.OnClimb(goats.Count)) <= 1 && high.Count == Goats.OnClimb,
-                    $"on the climb {high.Count} of {goats.Count} (put there {Goats.OnClimb}, wanted {NewMobs.OnClimb(goats.Count)}); "
-                    + $"their spots {string.Join(", ", goats.Select(g => $"{g.Home.y:0} m{(NewMobs.OnTheClimb(g.Home) ? " (climb)" : "")}"))}");
+                    $"on the mountain {high.Count} of {goats.Count} (put there {Goats.OnClimb}, wanted {NewMobs.OnClimb(goats.Count)}); "
+                    + $"their spots {string.Join(", ", goats.Select(g => $"{g.Home.y:0} m{(Goats.OnTheMountain(g.Home) ? " (mountain)" : "")}"))}");
+                looked.Add($"{goats.Count} goats");
+                under.AddRange(goats.Where(g => NewMobs.UnderTheMap(g.Home) || NewMobs.UnderTheMap(g.Feet, Vector3.up, terrainOnly: true)).Select(g => $"a goat at {g.Feet:F1}, {SeenFromBelow(g.Feet)}; its spot {g.Home:F1}, {SeenFromBelow(g.Home)}"));
                 SpreadUpTheClimb("the goats", Goats.ClimbPlaced, Goats.ClimbHeights, Goats.ClimbSpots);
+                NeverHeldUp("the goats");
                 Goat shown = high.OrderBy(g => g.Home.y).Skip(high.Count / 2).FirstOrDefault();
                 if (shown != null)
                 {
@@ -167,22 +182,8 @@ internal sealed partial class Runner
                 }
             }
 
-            // None of them under the map: their spots, nor where they are now.
-            List<string> under = new List<string>();
-            foreach (BeachCrab crab in BeachCrabs().Where(c => NewMobs.UnderTheMap(c.transform.position)))
-            {
-                under.Add($"a crab at {crab.transform.position:F0}");
-            }
-            foreach (Snake snake in Snakes.All.Where(s => s != null && (NewMobs.UnderTheMap(s.Home) || NewMobs.UnderTheMap(s.Head))))
-            {
-                under.Add($"a snake at {snake.Head:F0} (its spot {snake.Home:F0})");
-            }
-            foreach (Goat goat in Goats.All.Where(g => g != null && (NewMobs.UnderTheMap(g.Home) || NewMobs.UnderTheMap(g.Feet))))
-            {
-                under.Add($"a goat at {goat.Feet:F0} (its spot {goat.Home:F0})");
-            }
-            Check("none of the new mobs is under the map, at its spot or where it is now", under.Count == 0,
-                $"{(under.Count == 0 ? "none" : string.Join("; ", under))}; spots found under the map and passed over when they spawned {NewMobs.UnderMapSpots}, "
+            Check("none of the new mobs is under the map, at its spot or where it is now", looked.Count > 0 && under.Count == 0,
+                $"looked at: {(looked.Count > 0 ? string.Join(", ", looked) : "none")}; under it: {(under.Count == 0 ? "none" : string.Join("; ", under))}; spots found under the map and passed over when they spawned {NewMobs.UnderMapSpots}, "
                 + $"mobs found under the map since and put back {NewMobs.PutBack}");
         }
         finally
@@ -245,7 +246,7 @@ internal sealed partial class Runner
             yield return null;
             Transform beach = MapHandler.Exists && Singleton<MapHandler>.Instance.segments.Length > 0 ? Singleton<MapHandler>.Instance.segments[0].segmentParent.transform : null;
             bool crabsOff = Crabs.On, snakesOff = Snakes.On, goatsOff = Goats.On;
-            bool shut = !NewMobs.On && !crabsOff && !snakesOff && !goatsOff && Crabs.Spawn(beach).Count == 0;
+            bool shut = !NewMobs.On && !crabsOff && !snakesOff && !goatsOff && Crabs.Spawn(beach).Count == 0 && !Piecemeal.Busy;
             newMobs.Value = newMobsWere;
             HostOptions.Invalidate();
             yield return null;
@@ -672,5 +673,22 @@ internal sealed partial class Runner
             nearest = hit.distance;
         }
         return nearest < float.MaxValue;
+    }
+
+    /// <summary>What the looks up into the sky from a spot see of the map from below (see NewMobs.UnderTheMap).</summary>
+    private static string SeenFromBelow(Vector3 spot, float lift = 0.3f)
+    {
+        bool backfaces = Physics.queriesHitBackfaces;
+        Physics.queriesHitBackfaces = true;
+        List<string> seen = new List<string>();
+        foreach (Vector3 look in NewMobs.SkyLooks)
+        {
+            if (Physics.Raycast(spot + Vector3.up * lift, look, out RaycastHit hit, 400f, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore) && Vector3.Dot(hit.normal, look) > 0f)
+            {
+                seen.Add($"{hit.collider.name} {hit.distance:0.0} m{(NewMobs.IsTerrain(hit.collider) ? " (terrain)" : "")}");
+            }
+        }
+        Physics.queriesHitBackfaces = backfaces;
+        return $"{seen.Count} of {NewMobs.SkyLooks.Length} looks see the map from below{(seen.Count > 0 ? ": " + string.Join(", ", seen) : "")}";
     }
 }

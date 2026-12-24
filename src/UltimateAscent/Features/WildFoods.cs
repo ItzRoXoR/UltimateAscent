@@ -293,6 +293,7 @@ internal static class WildFoods
     [HarmonyPatch(typeof(Action_ApplyAffliction), nameof(Action_ApplyAffliction.RunAction))]
     private static class ShorterRush
     {
+        [HarmonyPriority(Priority.First)]
         private static void Prefix(Action_ApplyAffliction __instance, out float? __state)
         {
             __state = null;

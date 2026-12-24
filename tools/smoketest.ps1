@@ -20,11 +20,12 @@
   -WithTfa (with -Clean) adds True Final Ascent and the libraries it needs to the throwaway profile, copied
   from -Profile (which is only read). -Chain climbs TFA's FINAL ASCENT on -Ascent as that chain of its
   Builder (TFA's letters: S Shore, T Tropics, R Roots, A Alpine, M Mesa, C Caldera, K Kiln, G Gloom,
-  Z Citadel, N Nadir; "*200" after one makes it 200%), set in memory only.
+  Z Citadel, N Nadir; "*200" after one makes it 200%, a number right after one picks its variant: A1), set in memory only.
   -BuilderMaps (with -WithTfa) puts the Builder maps (*.map) of that folder into the throwaway profile, as the pack
   installs them; "-Only buildermap" climbs the first of them.
   -WithMods (with -Clean) copies these plugin folders of -Profile (comma-separated, e.g. boxofbiscuits97-ItemStats)
   into the throwaway profile, and their configs (only read there).
+  -GameArguments adds these to the game's command line (space-separated, e.g. "-gc-max-time-slice=3").
 .EXAMPLE
   .\tools\smoketest.ps1 -Clean
   .\tools\smoketest.ps1 -Profile FinalAscent
@@ -48,6 +49,7 @@ param(
     [string]$Chain = '',
     [string]$BuilderMaps = '',
     [string]$WithMods = '',
+    [string]$GameArguments = '',
     [int]$TimeoutSeconds = 960,
     [string]$ProfilesDir = "$env:APPDATA\r2modmanPlus-local\PEAK\profiles",
     [string]$SteamExe = 'C:\Program Files (x86)\Steam\steam.exe'
@@ -91,17 +93,18 @@ if ($Clean) {
         Get-ChildItem (Join-Path $sourceProfile 'BepInEx\config') -Filter '*.cfg' | Where-Object { $_.Name -match [regex]::Escape($guess) } |
             Copy-Item -Destination (Join-Path $profileDir 'BepInEx\config')
     }
+    # The MonoDetour patcher, for the mods that need it (True Final Ascent; ModConfig and its libraries).
+    $patcher = Join-Path $sourceProfile 'BepInEx\patchers\MonoDetour-MonoDetour_BepInEx_5'
+    if (($WithTfa -or $WithMods -match 'MonoDetour') -and (Test-Path $patcher)) {
+        New-Item -ItemType Directory -Force (Join-Path $profileDir 'BepInEx\patchers') | Out-Null
+        Copy-Item $patcher (Join-Path $profileDir 'BepInEx\patchers\MonoDetour-MonoDetour_BepInEx_5') -Recurse
+    }
     if ($WithTfa) {
         # True Final Ascent and the libraries it needs, copied from the source profile (only read there).
         foreach ($folder in 'CptPICHU-TrueFinalAscent', 'PEAKModding-PEAKLib_Items', 'PEAKModding-PEAKLib_Core', 'PEAKModding-SoftDependencyFix', 'MonoDetour-MonoDetour', 'MonoDetour-MonoDetour_BepInEx_5') {
             $from = Join-Path $sourceProfile "BepInEx\plugins\$folder"
             if (-not (Test-Path $from)) { throw "True Final Ascent needs '$folder', which profile '$Profile' does not have." }
             Copy-Item $from (Join-Path $plugins $folder) -Recurse
-        }
-        $patcher = Join-Path $sourceProfile 'BepInEx\patchers\MonoDetour-MonoDetour_BepInEx_5'
-        if (Test-Path $patcher) {
-            New-Item -ItemType Directory -Force (Join-Path $profileDir 'BepInEx\patchers') | Out-Null
-            Copy-Item $patcher (Join-Path $profileDir 'BepInEx\patchers\MonoDetour-MonoDetour_BepInEx_5') -Recurse
         }
         Get-ChildItem (Join-Path $sourceProfile 'BepInEx\config') -Filter '*.cfg' | Where-Object { $_.Name -match 'truefinalascent' } |
             Copy-Item -Destination (Join-Path $profileDir 'BepInEx\config')
@@ -149,6 +152,7 @@ elseif (-not $KeepApocalypse) { $arguments += '--ua-smoketest-noapocalypse' }
 if ($Only) { $arguments += "--ua-smoketest-only=$Only" }
 if ($Biome) { $arguments += "--ua-smoketest-biome=$Biome" }
 if ($Chain) { $arguments += "--ua-smoketest-chain=$Chain" }
+if ($GameArguments) { $arguments += $GameArguments.Split(' ') }
 $launched = Get-Date
 Write-Host "Starting PEAK ($(if ($Clean) { if ($WithTfa) { 'clean profile with True Final Ascent' } else { 'clean profile' } } else { "profile $Profile" }), ascent $Ascent$(if ($Chain) { ", Builder chain $Chain" }))..."
 Start-Process $SteamExe -ArgumentList $arguments

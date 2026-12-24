@@ -54,22 +54,156 @@ internal sealed partial class Runner
         try
         {
             yield return PerfPlace("the Shore");
-            if (Singleton<MapHandler>.Instance.currentSegment != (int)Segment.Tropics)
+            // Then the second part, and the third (the Alpine or the Mesa), where the goats are.
+            for (int part = 1; part <= 2; part++)
             {
-                MapHandler.JumpToSegment(Segment.Tropics);
-                yield return new WaitForSeconds(12f);
+                yield return OnToPart(part);
+                if (reachedPart)
+                {
+                    yield return PerfPlace($"the {Map.CurrentPlace}");
+                }
             }
-            yield return PerfPlace($"the {Map.CurrentPlace}");
-            // The third segment (the Alpine or the Mesa), where the goats are.
-            MapHandler.JumpToSegment(Segment.Alpine);
-            yield return new WaitForSeconds(12f);
-            yield return PerfPlace($"the {Map.CurrentPlace}");
+            Info("perf: how long the mod's laying out held the game up, part by part", LayoutTimes.Report());
         }
         finally
         {
             Application.targetFrameRate = savedRate;
             QualitySettings.vSyncCount = savedSync;
         }
+    }
+
+    private bool reachedPart;
+
+    /// <summary>
+    /// On to the climb's next part, until its creatures are out. In a climb of True Final Ascent's Builder as a scout gets
+    /// there, by lighting the campfire before it: TFA keeps the blocks farther on switched off until then (the game's jump
+    /// for developers ends under the map there); on a regular map by that jump.
+    /// </summary>
+    private IEnumerator OnToPart(int part)
+    {
+        reachedPart = true;
+        if (UltimateAscent.Compat.Tfa.BuilderActive)
+        {
+            List<UltimateAscent.Compat.Tfa.Stage> stages = UltimateAscent.Compat.Tfa.Stages().ToList();
+            Campfire fire = part < stages.Count && stages[part].Before != null ? stages[part].Before.GetComponentInChildren<Campfire>(true) : null;
+            if (fire == null)
+            {
+                Info("perf: no such block in this climb", $"the {part + 1}. of {stages.Count}");
+                reachedPart = false;
+                yield break;
+            }
+            // (It is the climb's current block at once, its ground is shown some seconds later.)
+            bool There() => UltimateAscent.Compat.Tfa.CurrentStage != null && UltimateAscent.Compat.Tfa.CurrentStage.Terrain == stages[part].Terrain
+                && stages[part].Terrain != null && stages[part].Terrain.activeInHierarchy;
+            Protect(true);
+            yield return WarpOnto(fire.transform.position + Vector3.back * 1.6f + Vector3.up * 1.2f);
+            yield return new WaitForSeconds(3f);
+            Step($"light the campfire before block {part + 1}", () => fire.Interact_CastFinished(Local));
+            for (float until = Time.time + 25f; Time.time < until && !There();)
+            {
+                yield return new WaitForSeconds(0.5f);
+            }
+            reachedPart = There();
+            Check($"block {part + 1} is there once the campfire before it is lit", reachedPart, $"{stages[part].Kind}; the scout at {Local.Center:F0}");
+        }
+        else if (Singleton<MapHandler>.Instance.currentSegment != part)
+        {
+            MapHandler.JumpToSegment((Segment)part);
+        }
+        yield return new WaitForSeconds(12f);
+        for (float until = Time.time + 60f; Time.time < until && Piecemeal.Busy;)
+        {
+            yield return new WaitForSeconds(0.5f);
+        }
+    }
+
+    /// <summary>
+    /// "-Only perfmobs" (with -Chain): what the creatures a larger block has more of cost, in each of the climb's first three
+    /// parts: a frame's length with all of them there, with half (as many as in a block of the normal size) and with none.
+    /// </summary>
+    private IEnumerator PerfMobs()
+    {
+        int savedRate = Application.targetFrameRate;
+        int savedSync = QualitySettings.vSyncCount;
+        Application.targetFrameRate = -1;
+        QualitySettings.vSyncCount = 0;
+        try
+        {
+            for (int part = 0; part <= 2; part++)
+            {
+                if (part > 0)
+                {
+                    yield return OnToPart(part);
+                }
+                switch (reachedPart || part == 0 ? Map.CurrentPlace : Place.Unknown)
+                {
+                    case Place.Shore:
+                        yield return PerfMobsHere("crabs", () => BeachCrabs().Select(crab => crab.gameObject));
+                        break;
+                    case Place.Tropics:
+                        yield return PerfMobsHere("snakes", () => Snakes.All.Where(s => s != null).Select(s => s.gameObject));
+                        break;
+                    case Place.Alpine:
+                        yield return PerfMobsHere("goats", () => Goats.All.Where(g => g != null).Select(g => g.gameObject));
+                        break;
+                }
+            }
+        }
+        finally
+        {
+            Application.targetFrameRate = savedRate;
+            QualitySettings.vSyncCount = savedSync;
+        }
+    }
+
+    /// <summary>In turns, six times over (so that whatever else the computer does meets all three alike): all, half and none of them, 3 s each.</summary>
+    private IEnumerator PerfMobsHere(string kind, Func<IEnumerable<GameObject>> here)
+    {
+        Local.data.lookValues = new Vector2(0f, 0f);
+        yield return new WaitForSecondsRealtime(5f);
+        System.Random random = new System.Random(4711);
+        List<GameObject> mobs = here().OrderBy(_ => random.Next()).ToList();
+        int[] there = { mobs.Count, mobs.Count / 2, 0 };
+        List<float>[] mean = { new List<float>(), new List<float>(), new List<float>() };
+        for (int round = 0; round < 6; round++)
+        {
+            for (int turn = 0; turn < 3; turn++)
+            {
+                int state = (round + turn) % 3;
+                for (int i = 0; i < mobs.Count; i++)
+                {
+                    if (mobs[i] != null && mobs[i].activeSelf != i < there[state])
+                    {
+                        mobs[i].SetActive(i < there[state]);
+                    }
+                }
+                yield return new WaitForSecondsRealtime(1.5f);
+                List<float> frames = new List<float>();
+                for (float until = Time.realtimeSinceStartup + 3f; Time.realtimeSinceStartup < until;)
+                {
+                    yield return null;
+                    frames.Add(Time.unscaledDeltaTime * 1000f);
+                }
+                // (Without the slowest twentieth: a cleaned-up memory or another program's moment is not theirs.)
+                mean[state].Add(frames.OrderBy(f => f).Take(Mathf.Max(1, frames.Count * 19 / 20)).Average());
+            }
+        }
+        foreach (GameObject mob in mobs)
+        {
+            if (mob != null)
+            {
+                mob.SetActive(true);
+            }
+        }
+        string Cost(int more, int less)
+        {
+            List<float> costs = Enumerable.Range(0, 6).Select(i => mean[more][i] - mean[less][i]).ToList();
+            float average = costs.Average();
+            return $"{average:0.00} ms (give or take {Mathf.Sqrt(costs.Sum(c => (c - average) * (c - average)) / 30f):0.00}; {string.Join("/", costs.Select(c => c.ToString("0.0")))})";
+        }
+        Info($"perf: what the {kind} of a larger block cost ({Map.CurrentPlace})", $"{there[0]}: {mean[0].Average():0.00} ms a frame ({1000f / mean[0].Average():0.0} FPS); {there[1]}: {mean[1].Average():0.00} ms ({1000f / mean[1].Average():0.0} FPS); "
+            + $"none: {mean[2].Average():0.00} ms ({1000f / mean[2].Average():0.0} FPS); the second half costs {Cost(0, 1)}, all of them {Cost(0, 2)}");
+        Check($"{Map.CurrentPlace}: the {kind} a larger block has more of cost at most a twentieth of the frame rate", mean[0].Average() <= mean[1].Average() * 1.053f, $"{mean[1].Average():0.00} ms a frame with {there[1]}, {mean[0].Average():0.00} with {there[0]}");
     }
 
     private IEnumerator PerfPlace(string place)
@@ -259,14 +393,94 @@ internal static class PerfMeter
         internal string name;
         internal long ticks;
         internal long calls;
+        // Within one frame: this one so far, and the longest.
+        internal int frame = -1;
+        internal long inFrame;
+        internal int callsInFrame;
+        internal long worst;
+        internal int worstCalls;
+        internal int worstFrame;
+        internal int collections;
+        internal bool collected;
+        // The frames it took over 5 ms in.
+        internal bool slow;
+        internal int slowFrames;
+        internal double slowMs;
+        // The new memory it asked for, in bytes (only while <see cref="CountMemory"/>).
+        internal long asked;
+    }
+
+    /// <summary>The timers count the new memory each method asks for, too (dearer: not while times are taken).</summary>
+    internal static bool CountMemory;
+
+    /// <summary>
+    /// The memory the game has asked for so far: every byte, if its runtime counts them; otherwise what is in use, which
+    /// grows a few KB at a time (right on average, over many calls).
+    /// </summary>
+    private static readonly Func<long> AskedFor = FindAskedFor();
+
+    private static bool everyByte;
+
+    internal static long Asked() => AskedFor();
+
+    private static Func<long> FindAskedFor()
+    {
+        try
+        {
+            MethodInfo exact = typeof(GC).GetMethod("GetAllocatedBytesForCurrentThread", BindingFlags.Static | BindingFlags.Public, null, Type.EmptyTypes, null);
+            if (exact != null)
+            {
+                Func<long> count = (Func<long>)Delegate.CreateDelegate(typeof(Func<long>), exact);
+                long before = count();
+                byte[] some = new byte[100000];
+                if (count() - before >= some.Length)
+                {
+                    everyByte = true;
+                    return count;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Not in this runtime.
+        }
+        return UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong;
+    }
+
+    /// <summary>Which methods ask for the most new memory (calls inside each other count for both).</summary>
+    internal static string Askers(float seconds, int top)
+    {
+        List<Entry> asking = entries.Values.Where(e => e.asked > 0).OrderByDescending(e => e.asked).ToList();
+        return $"({(everyByte ? "every byte counted" : "counted in steps of a few KB")}) " + (asking.Count == 0 ? "none" : string.Join("; ", asking.Take(top).Select(e => $"{e.name} {e.asked / 1024.0 / seconds:0.0} KB ({e.calls / seconds:0} calls)")));
     }
 
     private static readonly Dictionary<MethodBase, Entry> entries = new Dictionary<MethodBase, Entry>();
+
+    /// <summary>Classes of which every method is timed (set before <see cref="Install"/>).</summary>
+    internal static readonly List<Type> Whole = new List<Type>();
+
+    /// <summary>How much memory the game has asked for: what it uses, frame by frame, wherever that grew.</summary>
+    internal sealed class Memory
+    {
+        private long used = AskedFor();
+        private readonly float since = Time.realtimeSinceStartup;
+        private long asked;
+
+        internal void Frame()
+        {
+            long now = AskedFor();
+            asked += Math.Max(0, now - used);
+            used = now;
+        }
+
+        internal string Said => $"{asked / 1048576.0:0} MB asked for in {Time.realtimeSinceStartup - since:0} s ({asked / 1048576.0 / (Time.realtimeSinceStartup - since):0.0} MB a second)";
+    }
     private static Harmony harmony;
 
     private static readonly string[] Messages = { "Update", "LateUpdate", "FixedUpdate", "OnGUI", "OnTriggerStay", "OnCollisionStay", "OnRenderObject", "OnWillRenderObject", "OnAnimatorMove", "OnAnimatorIK" };
 
-    internal static void Install(Assembly mod, out int timed, out int failed)
+    /// <summary>Times all the mod's patches, components and per-frame rules; on asking also the coroutines of some of the game's classes.</summary>
+    internal static void Install(Assembly mod, out int timed, out int failed, params Type[] coroutinesOf)
     {
         harmony ??= new Harmony(Id);
         entries.Clear();
@@ -314,6 +528,17 @@ internal static class PerfMeter
                 }
             }
         }
+        // Every method of the classes asked for.
+        foreach (Type whole in Whole.Concat(Whole.SelectMany(t => t.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))))
+        {
+            foreach (MethodInfo method in whole.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+            {
+                if (!method.IsAbstract && !whole.ContainsGenericParameters && !method.ContainsGenericParameters && !targets.ContainsKey(method))
+                {
+                    targets[method] = $"{Short(whole)}.{method.Name}";
+                }
+            }
+        }
         // Every method of the new creatures, for where their time goes.
         foreach (Type creature in new[] { typeof(Snake), typeof(BeachCrab), typeof(CrabLook), typeof(Goat) })
         {
@@ -323,6 +548,14 @@ internal static class PerfMeter
                 {
                     targets[method] = $"{Short(creature)}.{method.Name}";
                 }
+            }
+        }
+        foreach (Type running in coroutinesOf.SelectMany(t => t.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)).Where(t => typeof(IEnumerator).IsAssignableFrom(t) && !t.ContainsGenericParameters))
+        {
+            MethodInfo next = running.GetMethod("MoveNext", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+            if (next != null)
+            {
+                targets[next] = $"the game's {running.DeclaringType?.Name}.{running.Name} (all of it)";
             }
         }
         // The per-frame rules.
@@ -372,6 +605,13 @@ internal static class PerfMeter
         {
             entry.ticks = 0;
             entry.calls = 0;
+            entry.worst = 0;
+            entry.inFrame = 0;
+            entry.frame = -1;
+            entry.slowFrames = 0;
+            entry.slowMs = 0;
+            entry.slow = false;
+            entry.asked = 0;
         }
     }
 
@@ -385,18 +625,81 @@ internal static class PerfMeter
         return name.Replace("UltimateAscent.Features.", "").Replace("UltimateAscent.Core.", "").Replace("UltimateAscent.Compat.", "").Replace("UltimateAscent.", "").Replace('+', '.');
     }
 
-    private static void Before(out long __state)
+    private static int countedIn = -1;
+    private static int framesCollections;
+
+    internal struct Stamp
     {
-        __state = Stopwatch.GetTimestamp();
+        internal long ticks;
+        internal long asked;
     }
 
-    private static void After(long __state, MethodBase __originalMethod)
+    private static void Before(out Stamp __state)
     {
+        if (countedIn != Time.frameCount)
+        {
+            countedIn = Time.frameCount;
+            framesCollections = GC.CollectionCount(0);
+        }
+        __state = new Stamp { asked = CountMemory ? AskedFor() : 0L, ticks = Stopwatch.GetTimestamp() };
+    }
+
+    private static void After(Stamp __state, MethodBase __originalMethod)
+    {
+        long took = Stopwatch.GetTimestamp() - __state.ticks;
+        long asked = CountMemory && __state.asked > 0L ? Math.Max(0L, AskedFor() - __state.asked) : 0L;
         if (__originalMethod != null && entries.TryGetValue(__originalMethod, out Entry entry))
         {
-            entry.ticks += Stopwatch.GetTimestamp() - __state;
+            entry.asked += asked;
+            entry.ticks += took;
             entry.calls++;
+            if (entry.frame != Time.frameCount)
+            {
+                entry.frame = Time.frameCount;
+                entry.inFrame = 0;
+                entry.callsInFrame = 0;
+                entry.collections = framesCollections;
+                entry.slow = false;
+            }
+            entry.inFrame += took;
+            double soFar = entry.inFrame * 1000.0 / Stopwatch.Frequency;
+            if (soFar >= 5.0)
+            {
+                entry.slowMs += entry.slow ? took * 1000.0 / Stopwatch.Frequency : soFar;
+                entry.slowFrames += entry.slow ? 0 : 1;
+                entry.slow = true;
+            }
+            entry.callsInFrame++;
+            if (entry.inFrame > entry.worst)
+            {
+                entry.worst = entry.inFrame;
+                entry.worstCalls = entry.callsInFrame;
+                entry.worstFrame = entry.frame;
+                entry.collected = GC.CollectionCount(0) != entry.collections;
+            }
         }
+    }
+
+    /// <summary>What took longest within one single frame (calls inside each other count for both).</summary>
+    internal static readonly Dictionary<string, double> LastWorst = new Dictionary<string, double>();
+
+    internal static string Worst(int top, Func<int, string> when)
+    {
+        double toMs = 1000.0 / Stopwatch.Frequency;
+        LastWorst.Clear();
+        foreach (Entry entry in entries.Values)
+        {
+            LastWorst[entry.name] = entry.worst * toMs;
+        }
+        return string.Join("; ", entries.Values.Where(e => e.worst * toMs >= 2.0).OrderByDescending(e => e.worst).Take(top)
+            .Select(e => $"{e.name} {e.worst * toMs:0} ms ({e.worstCalls} calls, {when(e.worstFrame)}{(e.collected ? ", memory cleaned up" : "")})"));
+    }
+
+    /// <summary>What took over 5 ms in one frame three times or more.</summary>
+    internal static string Often()
+    {
+        List<Entry> often = entries.Values.Where(e => e.slowFrames >= 3).OrderByDescending(e => e.slowMs).ToList();
+        return often.Count == 0 ? "nothing" : string.Join("; ", often.Take(25).Select(e => $"{e.name} in {e.slowFrames} frames, {e.slowMs / e.slowFrames:0} ms each"));
     }
 
     internal static string Report(int frames, int top)

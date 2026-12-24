@@ -17,7 +17,7 @@ namespace UltimateAscent.Features;
 /// haze clears within half a second and the smoke and flakes around fade. Each scout sees it around themselves: dark smoke
 /// billowing and ash flakes drifting down (the game's cooking smoke, made big and dark), and the air grown
 /// hazy from 3 m on (the game's fog sphere, the rising fog's, ash grey; while True Final Ascent's Ice Fog has
-/// the sphere, the smoke and the flakes still show).
+/// the sphere, the smoke and the flakes still show). While its Flash Freeze holds, there is no ash.
 /// </summary>
 internal static class KilnAsh
 {
@@ -55,6 +55,7 @@ internal static class KilnAsh
     private static float stonesSearched = float.NegativeInfinity;
     private static readonly Collider[] nearby = new Collider[128];
     private static float shelterFade;
+    private static float freezeFade;
     private static ParticleSystem.Particle[] fading;
 
     /// <summary>The local scout is within 3 m of a petrifying stone, where the ash neither shows nor burns.</summary>
@@ -105,6 +106,7 @@ internal static class KilnAsh
         stoneSet.Clear();
         stonesSearched = float.NegativeInfinity;
         shelterFade = 0f;
+        freezeFade = 0f;
         Sheltered = false;
     }
 
@@ -183,8 +185,8 @@ internal static class KilnAsh
             if ((stones == null || stones.Length == 0 || stones[0] == null) && Time.time - stonesSearched >= 5f)
             {
                 stonesSearched = Time.time;
-                IEnumerable<Component> parts = UnityEngine.Object.FindObjectsByType<CollisionModifier>(FindObjectsSortMode.None).Where(m => m.applyPetrify).Cast<Component>()
-                    .Concat(UnityEngine.Object.FindObjectsByType<ClimbModifierSurface>(FindObjectsSortMode.None).Where(m => m.applyPetrify).Cast<Component>());
+                IEnumerable<Component> parts = WholeMap.All<CollisionModifier>().Where(m => m != null && m.applyPetrify).Cast<Component>()
+                    .Concat(WholeMap.All<ClimbModifierSurface>().Where(m => m != null && m.applyPetrify).Cast<Component>()).Where(m => m.gameObject.activeInHierarchy);
                 stones = parts.SelectMany(part => part.GetComponentsInChildren<Collider>()).Where(c => !c.isTrigger).Distinct().ToArray();
                 stoneSet.Clear();
                 stoneSet.UnionWith(stones);
@@ -256,7 +258,7 @@ internal static class KilnAsh
     internal static float Phase => On ? ClockPhase : -1f;
 
     /// <summary>The ash burns right now (its 15 s at the end of each minute).</summary>
-    internal static bool Burning => Phase >= Period - Seconds;
+    internal static bool Burning => Phase >= Period - Seconds && !Compat.Tfa.FreezeHolds;
 
     private static float Thickness(float phase)
     {
@@ -283,13 +285,15 @@ internal static class KilnAsh
         bool here = local != null && !local.data.dead && phase >= 0f && InKiln(local.Center);
         Sheltered = here && NearStone(local);
         shelterFade = Mathf.MoveTowards(shelterFade, Sheltered ? 1f : 0f, Time.deltaTime / ShelterFadeSeconds);
-        Drawn = here ? Thickness(phase) * (1f - shelterFade) : 0f;
-        if (here && lastPhase >= 0f && lastPhase < Period - Seconds - WarningSeconds && phase >= Period - Seconds - WarningSeconds)
+        bool frozen = Compat.Tfa.FreezeHolds;
+        freezeFade = Mathf.MoveTowards(freezeFade, frozen ? 1f : 0f, Time.deltaTime / ClearingSeconds);
+        Drawn = here ? Thickness(phase) * (1f - shelterFade) * (1f - freezeFade) : 0f;
+        if (here && !frozen && lastPhase >= 0f && lastPhase < Period - Seconds - WarningSeconds && phase >= Period - Seconds - WarningSeconds)
         {
             Rumble(local);
         }
         lastPhase = phase;
-        if (here && phase >= Period - Seconds && !Sheltered && !AtTop(local.Center))
+        if (here && Burning && !Sheltered && !AtTop(local.Center))
         {
             CharacterAfflictions.STATUSTYPE hot = CharacterAfflictions.STATUSTYPE.Hot;
             ExactStatus.Add(local.refs.afflictions, hot, A15_StrongerAilments.FromAscent15(hot, Heat) * Time.deltaTime, HeatSource);
@@ -439,7 +443,7 @@ internal static class KilnAsh
         {
             GamefeelHandler.instance.AddPerlinShake(4f, WarningSeconds, 10f);
         }
-        EruptionSpawner spawner = UnityEngine.Object.FindAnyObjectByType<EruptionSpawner>(FindObjectsInactive.Include);
+        EruptionSpawner spawner = WholeMap.Any<EruptionSpawner>();
         SFX_PlayOneShot sound = spawner != null && spawner.eruption != null ? spawner.eruption.GetComponentInChildren<SFX_PlayOneShot>(true) : null;
         SFX_Instance rumble = sound != null && sound.sfxs != null && sound.sfxs.Length > 0 ? sound.sfxs[UnityEngine.Random.Range(0, sound.sfxs.Length)] : null;
         if (rumble != null)
@@ -455,7 +459,7 @@ internal static class KilnAsh
         {
             if (sphere == null)
             {
-                sphere = UnityEngine.Object.FindAnyObjectByType<FogSphere>(FindObjectsInactive.Include);
+                sphere = WholeMap.Any<FogSphere>();
             }
             if (sphere != null && saved == null)
             {

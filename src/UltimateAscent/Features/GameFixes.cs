@@ -7,16 +7,19 @@ using UnityEngine;
 namespace UltimateAscent.Features;
 
 /// <summary>
-/// Game bugs, fixed from ascent 9 on.
+/// Game bugs, fixed on every ascent.
 /// <list type="bullet">
 /// <item>A fire that is lit from the start (the Portable Stove) gave the scouts present when it was
-/// placed no Gloom protection while it burned, and a permanent 7 m safe zone once it burned out: its
+/// placed no Gloom protection while it burned, and everyone a permanent 7 m safe zone once it burned out: its
 /// <see cref="Campfire.Awake"/> sets the fire lit before it finds its safe zone, and
-/// <see cref="Campfire.Extinguish_Rpc"/> updates the zone while the fire still counts as lit. Late
-/// joiners already got it right. Both now bring the safe zone in line with the fire.</item>
-/// <item>A sugar rush without a crash (the Looker's, a Shroomberry's, the Bugle of Friendship's)
-/// arriving during a lollipop's threw an error: the game adds the newcomer's crash time to the running
-/// rush's without checking that it has one. It now adds nothing.</item>
+/// <see cref="Campfire.Extinguish_Rpc"/> updates the zone while the fire still counts as lit. Both now bring the
+/// safe zone in line with the fire, on every ascent.</item>
+/// <item>For the same reason a burned-out Portable Stove went on warming whoever stood beside it (5 cold a second
+/// within 2 m, for good): <see cref="Campfire.Extinguish_Rpc"/> switches off what is on while the fire is lit, its
+/// warmth with it, while the fire still counts as lit. It now goes off with the fire, on every ascent.</item>
+/// <item>A sugar rush without a crash (a cooked lollipop's, a Shroomberry's, the Looker's, the Bugle of
+/// Friendship's) arriving during a lollipop's threw an error: the game adds the newcomer's crash time to the running
+/// rush's without checking that it has one. It now adds nothing, on every ascent.</item>
 /// <item>An arrow trap fired at the Citadel's swinging spike balls: it shoots at any loose body crossing its
 /// line, and a spike ball swinging through it is one. A spike ball crossing it no longer sets it off, on every
 /// ascent.</item>
@@ -30,18 +33,28 @@ namespace UltimateAscent.Features;
 /// </summary>
 internal static class GameFixes
 {
-    private static bool On => Rules.InExtraAscent;
-
-    /// <summary>The trap's own look along its line (what it would shoot at): a swinging spike ball first is left alone.</summary>
+    /// <summary>
+    /// The trap's own look along its line (what it would shoot at): a swinging spike ball first is left alone. So is the game's
+    /// own look where there is nothing it would shoot at (it shoots at scouts and at loose things of the default layer): the
+    /// Citadel's traps looked twice in every physics step, for nearly nothing.
+    /// </summary>
     [HarmonyPatch(typeof(ArrowShooter), nameof(ArrowShooter.FixedUpdate))]
     private static class ArrowsIgnoreSpikeBalls
     {
         private static bool Prefix(ArrowShooter __instance)
         {
-            if (!(Plugin.Ready && Rules.InRun) || __instance.empty || __instance.reloading
-                || !UnityEngine.Physics.Raycast(__instance.pos, __instance.forward, out UnityEngine.RaycastHit hit, __instance.range, HelperFunctions.AllPhysical, UnityEngine.QueryTriggerInteraction.Ignore))
+            if (!(Plugin.Ready && Rules.InRun) || __instance.empty || __instance.reloading)
             {
                 return true;
+            }
+            if (!UnityEngine.Physics.Raycast(__instance.pos, __instance.forward, out UnityEngine.RaycastHit hit, __instance.range, HelperFunctions.AllPhysical, UnityEngine.QueryTriggerInteraction.Ignore))
+            {
+                return false;
+            }
+            int layer = hit.collider.gameObject.layer;
+            if (layer != __instance.characterLayer && layer != __instance.defaultLayer)
+            {
+                return false;
             }
             return hit.rigidbody == null || hit.rigidbody.GetComponentInParent<SwingingAxe>() == null;
         }
@@ -50,8 +63,10 @@ internal static class GameFixes
     /// <summary>How far past the trap's muzzle something else may begin and still count as the wall it is set in.</summary>
     private const float SetInWall = 0.05f;
 
-    /// <summary>How often a trap's line is looked along again.</summary>
+    /// <summary>How often a trap's line is looked along again, give or take a fifth: each trap at its own pace, not all in one frame.</summary>
     private const float BoreSeconds = 1f;
+
+    private static readonly RaycastHit[] backs = new RaycastHit[32];
 
     /// <summary>Each arrow trap's line as last looked along: until when it holds, its mouth, and whether it starts inside something.</summary>
     private static readonly Dictionary<ArrowShooter, (float until, float mouth, bool buried)> bores = new Dictionary<ArrowShooter, (float, float, bool)>();
@@ -77,8 +92,16 @@ internal static class GameFixes
         float entry = Physics.Raycast(trap.pos, trap.forward, out RaycastHit ahead, trap.range, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore) ? ahead.distance : trap.range;
         float mouth = 0f;
         bool buried = false;
-        foreach (RaycastHit back in Physics.RaycastAll(trap.pos + trap.forward * entry, -trap.forward, entry, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore))
+        RaycastHit[] faces = backs;
+        int count = Physics.RaycastNonAlloc(trap.pos + trap.forward * entry, -trap.forward, faces, entry, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore);
+        if (count == faces.Length)
         {
+            faces = Physics.RaycastAll(trap.pos + trap.forward * entry, -trap.forward, entry, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore);
+            count = faces.Length;
+        }
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit back = faces[i];
             float along = entry - back.distance;
             if (along <= 0f || along >= entry - 0.001f)
             {
@@ -93,11 +116,11 @@ internal static class GameFixes
                 buried = true;
             }
         }
-        if (bores.Count > 256)
+        if (bores.Count > 1024)
         {
             bores.Clear();
         }
-        bores[trap] = (Time.time + BoreSeconds, mouth, buried);
+        bores[trap] = (Time.time + BoreSeconds * (0.8f + (trap.GetInstanceID() & 63) / 160f), mouth, buried);
         return (mouth, buried);
     }
 
@@ -133,7 +156,7 @@ internal static class GameFixes
     {
         private static void Postfix(Campfire __instance)
         {
-            if (On)
+            if (Plugin.Ready && Rules.InRun)
             {
                 __instance.UpdateSafeZone();
             }
@@ -145,8 +168,9 @@ internal static class GameFixes
     {
         private static void Postfix(Campfire __instance)
         {
-            if (On)
+            if (Plugin.Ready && Rules.InRun)
             {
+                __instance.UpdateLit();
                 __instance.UpdateSafeZone();
             }
         }
@@ -158,7 +182,7 @@ internal static class GameFixes
     {
         private static void Prefix(Affliction_InfiniteStamina __instance, Affliction incomingAffliction)
         {
-            if (On && __instance.drowsyAffliction != null && incomingAffliction is Affliction_InfiniteStamina incoming && incoming.drowsyAffliction == null)
+            if (__instance.drowsyAffliction != null && incomingAffliction is Affliction_InfiniteStamina incoming && incoming.drowsyAffliction == null)
             {
                 incoming.drowsyAffliction = new Affliction_AdjustDrowsyOverTime(0f, 0f);
             }

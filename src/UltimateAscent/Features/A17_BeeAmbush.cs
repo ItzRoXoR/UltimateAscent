@@ -16,10 +16,10 @@ namespace UltimateAscent.Features;
 /// alone. A scout the bees set upon after the day's first roll gets no second roll that day: nobody is
 /// ambushed more than once a day (a day and the night after it). Once the Tropics' campfire is lit (the climb counts as
 /// the next place from then on) the bees leave everyone alone, also those still on Tropics ground by that campfire, and the
-/// swarms still out disperse. The swarm appears right next to its scout.
-/// Escaping works like with a stolen beehive: the swarm is tied to the spot it appeared at (it
-/// follows you up to 120 m from there), so you have to outrun it or run far away from it; once it
-/// loses you, it disperses. It stays angry for 50 s. Bees only ambush in the Tropics:
+/// swarms still out disperse. The swarm appears 5 m from its scout.
+/// It loses its scout only once they are both more than 150 m from where it appeared and more than 12 m from the bees
+/// (8 m when it has calmed down), or pass out. It stays angry for 50 s; after 30 s in all without a scout to go for it
+/// disperses. Bees only ambush in the Tropics:
 /// a scout standing anywhere else (also one lagging behind on the shore) is left alone.
 /// </summary>
 internal static class A17_BeeAmbush
@@ -29,13 +29,26 @@ internal static class A17_BeeAmbush
     private const float ChancePerMoment = 0.5f;
     internal const float AngrySeconds = A17_Hazards.BeeAngerSeconds;
 
-    /// <summary>An ambush swarm follows its scout up to 120 m from where it appeared, like a hive's bees from their hive.</summary>
-    private const float Leash = A17_Hazards.BeeChaseDistance;
-    private const string FallbackPrefab = "BeeSwarm";
-    internal const float MinSpawnDistance = 3f;
-    internal const float MaxSpawnDistance = 3.5f;
+    /// <summary>An ambush swarm never loses a scout who is within this distance of where it appeared.</summary>
+    internal const float ChaseDistance = 150f;
 
-    /// <summary>An ambush swarm chases its scout at least this long, however far they run (then the usual leash applies).</summary>
+    /// <summary>Beyond it the scout gets away by being this far from the bees: angry ones, and calmed down ones.</summary>
+    internal const float LoseAngry = 12f;
+    internal const float LoseCalm = 8f;
+
+    /// <summary>How long in all an ambush swarm goes without a scout before it disperses.</summary>
+    internal const float AloneSeconds = 30f;
+
+    private const string FallbackPrefab = "BeeSwarm";
+    internal const float SpawnDistance = 5f;
+
+    /// <summary>In a tight spot it appears this far above the scout's head.</summary>
+    internal const float SpawnAboveHead = 4f;
+
+    /// <summary>The room a swarm's body needs (it is solid to the land: put above a low ceiling it would stay there).</summary>
+    private const float BodyRadius = 0.5f;
+
+    /// <summary>An ambush swarm chases its scout at least this long, wherever they get to (warped away, say).</summary>
     internal const float MinChaseSeconds = 12f;
 
     private sealed class Chase
@@ -176,7 +189,26 @@ internal static class A17_BeeAmbush
         return moment > from || moment <= to;
     }
 
-    /// <summary>An ambush swarm, or one of the swarms waiting around the map (<see cref="ScatteredBees"/>): no hive, the same leash.</summary>
+    /// <summary>A swarm sent after a scout here, not one of the waiting ones.</summary>
+    internal static bool IsSent(BeeSwarm swarm)
+    {
+        object[] data = swarm.photonView != null ? swarm.photonView.InstantiationData : null;
+        return data != null && data.Length > 0 && data[0] as string == Marker;
+    }
+
+    /// <summary>The scout an ambush swarm was sent after (every player's game knows it from the swarm's making), or null.</summary>
+    internal static Character SentAfter(BeeSwarm swarm)
+    {
+        object[] data = IsSent(swarm) ? swarm.photonView.InstantiationData : null;
+        return data != null && data.Length > 1 && data[1] is int view && Character.GetCharacterWithPhotonID(view, out Character scout) ? scout : null;
+    }
+
+    /// <summary>The scout got away from an ambush swarm: far from where it appeared, and far enough from the bees there.</summary>
+    internal static bool Lost(BeeSwarm swarm, Character scout) =>
+        Vector3.Distance(scout.Center, swarm.lastSawBeehivePosition) > ChaseDistance
+        && Vector3.Distance(scout.Center, swarm.transform.position) > (swarm.beesAngry ? LoseAngry : LoseCalm);
+
+    /// <summary>An ambush swarm, or one of the swarms waiting around the map (<see cref="ScatteredBees"/>): no hive.</summary>
     internal static bool IsAmbush(BeeSwarm swarm)
     {
         object[] data = swarm.photonView != null ? swarm.photonView.InstantiationData : null;
@@ -381,14 +413,15 @@ internal static class A17_BeeAmbush
     private static bool Spawn(Character target)
     {
         string prefab = PrefabName();
-        GameObject spawned = PhotonNetwork.Instantiate(prefab, SpawnPoint(target), Quaternion.identity, 0, new object[] { Marker });
+        GameObject spawned = PhotonNetwork.Instantiate(prefab, SpawnPoint(target), Quaternion.identity, 0, new object[] { Marker, target.photonView.ViewID });
         BeeSwarm swarm = spawned != null ? spawned.GetComponent<BeeSwarm>() : null;
         if (swarm == null)
         {
             return false;
         }
         swarm.beehiveID = -1;
-        swarm.maxHiveDistance = Leash;
+        swarm.maxHiveDistance = ChaseDistance;
+        swarm.beesDispersalTime = AloneSeconds;
         swarm.currentAggroCharacter = target;
         swarm.GetAngry(AngrySeconds);
         chases.AddOrUpdate(swarm, new Chase { until = Time.time + MinChaseSeconds });
@@ -399,22 +432,25 @@ internal static class A17_BeeAmbush
     }
 
     /// <summary>
-    /// 3-3.5 m from the scout (level distance), in open air; it chases them from there (<see cref="ChasesItsScout"/>).
+    /// 5 m from the scout (level distance), in open air; where there is no room for that, 4 m above their head, or right
+    /// under a ceiling lower than that. It chases
+    /// them from there (<see cref="KeepsItsScout"/>).
     /// </summary>
     private static Vector3 SpawnPoint(Character target)
     {
-        float distance = Random.Range(MinSpawnDistance, MaxSpawnDistance);
         Vector3 center = target.Center;
         for (int attempt = 0; attempt < 8; attempt++)
         {
             Vector2 flat = Random.insideUnitCircle.normalized;
-            Vector3 candidate = center + new Vector3(flat.x, 0f, flat.y) * distance + Vector3.up;
+            Vector3 candidate = center + new Vector3(flat.x, 0f, flat.y) * SpawnDistance + Vector3.up;
             if (HelperFunctions.LineCheck(center, candidate, HelperFunctions.LayerType.TerrainMap).transform == null)
             {
                 return candidate;
             }
         }
-        return center + Vector3.up * 2f;
+        Vector3 head = target.Head;
+        RaycastHit ceiling = HelperFunctions.LineCheck(head, head + Vector3.up * SpawnAboveHead, HelperFunctions.LayerType.TerrainMap, BodyRadius);
+        return head + Vector3.up * (ceiling.transform != null ? ceiling.distance : SpawnAboveHead);
     }
 
     /// <summary>The swarm prefab the game's beehives use.</summary>
@@ -460,16 +496,24 @@ internal static class A17_BeeAmbush
     }
 
     /// <summary>
-    /// For its first 12 s an ambush swarm keeps after its scout however far they run or however far from where it
-    /// appeared (the game drops a target beyond its aggro range or leash); only a scout who passes out loses it.
+    /// An ambush swarm keeps after its scout until they got away (<see cref="Lost"/>; not in its first 12 s) or pass out
+    /// (the game drops a target beyond its aggro range or leash).
     /// </summary>
     [HarmonyPatch(typeof(BeeSwarm), nameof(BeeSwarm.TryDeAggro))]
-    private static class ChasesItsScout
+    private static class KeepsItsScout
     {
         private static bool Prefix(BeeSwarm __instance)
         {
+            if (!IsSent(__instance))
+            {
+                return true;
+            }
             Character target = __instance.currentAggroCharacter;
-            return !(StillChasing(__instance) && target != null && target.data.fullyConscious);
+            if (target != null && (!target.data.fullyConscious || (!StillChasing(__instance) && Lost(__instance, target))))
+            {
+                __instance.currentAggroCharacter = null;
+            }
+            return false;
         }
     }
 
@@ -486,7 +530,12 @@ internal static class A17_BeeAmbush
             {
                 return true;
             }
-            __instance.maxHiveDistance = Leash;
+            bool sent = IsSent(__instance);
+            __instance.maxHiveDistance = sent ? ChaseDistance : A17_Hazards.BeeChaseDistance;
+            if (sent)
+            {
+                __instance.beesDispersalTime = AloneSeconds;
+            }
             __instance.TryDeAggro();
             return __instance.currentAggroCharacter != null || __instance.currentLastSawHiveDistance <= __instance.maxHiveDistance - __instance.hiveAggroDistance;
         }

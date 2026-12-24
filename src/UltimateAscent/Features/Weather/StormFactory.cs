@@ -68,7 +68,7 @@ internal static class StormFactory
                     BuildSnow(root, zone);
                     break;
             }
-            zone.windZoneBounds = new Bounds(root.transform.position, Vector3.one * 10000f);
+            zone.windZoneBounds = new Bounds(root.transform.position, Vector3.one * A25_AllWeather.ZoneSize);
             return zone;
         }
         catch

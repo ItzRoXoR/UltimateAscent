@@ -1,5 +1,110 @@
 # Changelog
 
+## 1.7.0
+
+* The sun no longer burns you while you're still waking up (ascent 23+ and Hot Mode).
+* Start a custom run partway up the mountain and the host gets the gems from the parts you skipped.
+* Scout statues only revive the dead. If someone is just knocked out, you get the item.
+* Skeletons (Book of Bones) now get knocked out when their stamina runs out instead of dying on the spot, so picking
+  something up can't kill you anymore. Their death timer runs twice as fast, and if an injury is what emptied the bar,
+  they still die right away.
+* Ghosts now see the debris flying at the player they're watching.
+* Wind debris no longer comes flying through walls, even ones far away from you.
+* The wind doesn't set off mines and bombs anymore. It used to throw dropped items and loose branches into them.
+* Mines and bombs in the Roots' caves work now. They never went off before, so you could just walk over them.
+* If you join mid-climb, mines, bombs and flash plants that already went off no longer look fresh to you. And if someone
+  has opened the temple's exit in the Mesa, it's open for you too.
+* Outside the Roots on ascent 25, only a quarter of the wind's needles fly at you (was 35%).
+* The Scoutmaster now really gives up when someone else is within 35 m, or when you're the last one standing. He also
+  no longer goes after you because a teammate just spawned or got revived.
+* If the Scoutmaster's Bugle or a Looker called him, he ignores all that and stays on his target no matter who's around.
+* The Scoutmaster can jump now, climbs after you onto small trees and rocks, and walks around obstacles instead of
+  pushing into them (ascent 17+).
+* Ticks are much easier to pull off, both your own and a teammate's. Look down to reach the ones on you.
+* Bee ambushes (17+): the swarm appears 5 m away, or 4 m above your head in tight spots. It only loses you once you're
+  over 150 m from where it appeared and over 12 m from the bees (8 m once they calm down). With nobody to chase, it's
+  gone after 30 seconds.
+* Everyone can hear bees buzzing now, not just the host.
+* The narrow corridor into the Citadel now has thirteen arrow traps in its walls, in different spots every climb
+  (ascent 17+).
+* Some of the Citadel's swinging spike balls used to vanish because they swing faster from ascent 17. They stay now.
+* Get within 10 m of the gem statue on the peak and every zombie up there wakes up and comes for you. They also notice
+  you from 30 m now (was 20 m) and last 5 minutes (was 2), like the zombies in the Roots (ascent 17+).
+* New weather in the Gloom: every minute, thick light blue fog fills everything above the sleepy fog for 25 seconds.
+  You only see 4 m around you, or 9 m near a lit lamp or a burning Portable Stove (ascent 18+).
+* The Gloom's little spirits aren't just for show anymore. While the big ghost is away, every 15–20 seconds in the lower
+  fog there's a 35% chance that one swoops in, circles you, chills you (2.5 cold a second), spins you around and flings
+  you through the air. You land somewhere else, unhurt, but stuck in white fog where you only see 2 m until 6 seconds
+  after it's gone (ascent 17+).
+* Once you're on the stairs up to the Citadel, the spirits and the new fog leave you alone, unless you go back down into
+  the lower fog.
+* You can't shoot your way out of the Gloom's sleepy fog anymore: the Rescue Claw, the rope cannons, the Chain
+  Launcher, the Anti-Zooka and the Blowgun don't reach past its surface (ascent 15+). A teammate above the fog can
+  still pull you out.
+* Anyone can put a lit Lantern, Faerie Lantern or Torch in a backpack now and it keeps burning. Before, only the
+  host's stayed lit.
+* Snakes notice you from further away: 10 m on the ground (was 7 m) and 8 m in the trees (was 5 m).
+* Ground snakes and goats are now spread out over the whole mountain instead of crowding at its foot and near the top.
+* Goats no longer get stuck in front of a scout who stands still.
+* With Helping Hand set to Kick, you can kick crabs now, and they go flying. Kicks also hit snakes right at your feet
+  or while you're looking up a little.
+* Crabs no longer fall through the beach once everyone has moved on from it.
+* Crabs have new, louder claw clicks, three of them, so they don't repeat.
+* Item Stats no longer shows hunger on a live crab. It can't be eaten until it's cooked. And it now shows how much
+  drowsiness the Toxic Drink takes off.
+* The Glider now opens when you press C, not by itself. Until then you just fall; press C again or land to fold it.
+  You can turn this off in the settings, and there's the same option for the Auto-Parachute (off by default).
+* You now pick up an unconscious player with X instead of E, and put them down with X too. That way E is free to pull
+  the needles out of them. This can be turned off in the settings as well.
+* From ascent 8 there are no more Flares in luggage. They can't call the helicopter there anyway.
+* A coconut nobody has picked up yet now breaks in two when you hit it hard. Before, you got one half and the coconut
+  stayed whole.
+* A Portable Stove no longer keeps you warm once its fire has gone out. In the Gloom it now protects you while it burns
+  and not afterwards, on every ascent (until now only from 9).
+* If the host loses connection, the others don't lose their items anymore. A backpack taken off at the wrong moment
+  used to vanish with everything in it. And if you lit a campfire right then, the next biome had no items at all.
+* When a backpack burns, everything inside burns with it: in the hot sun, and from ascent 17 at a campfire, in lava or in
+  an explosion too. Lanterns, dynamite and the like go off in there.
+* A backpack, Glider or parasol about to burn up in the sun now puts out thick dark smoke. If you were the one holding
+  it, you could barely see it before.
+* Charred items stay ruined now (ascent 17+). They used to work again once you put them away and took them back out.
+  You can still eat charred food, but it poisons you and fills no hunger.
+* When you're knocked out, your items now drop right beside you. Your own body could launch them meters away.
+* The mushroom effect that hides your stamina bar now ends when you die, so you can see the bars of the players you're
+  watching. The screen effects of Sunscreen, Energy Drinks, Heat Packs, lollipops and banana peels go away too.
+* The Climbing Chalk's dust (and a shattered Stone's) no longer sometimes turns into a Sunscreen spray, with its
+  sound and sun protection.
+* Pandora's Lunchbox gives at most 35 curse at a time, on every ascent (it used to be able to fill your whole bar).
+  From ascent 15 its crab is capped at 20.
+* From ascent 15, what Scout's Tenacity (the blue gem) costs now depends on what it heals. 1 petrification gets rid of
+  2 drowsiness, 1.5 cold or heat, 1 poison or spores, or 0.5 injury. A use costs at most 50 (was 60).
+* Have a second drink, lollipop or mushroom while the first one still works and its effect starts over. Before, the
+  second one's speed boost (or the Weird Shroom's glow) was wasted. With two Toxic Drinks, the first one's poison
+  starts as you drink the second.
+* The Toxic Drink gives 35 poison from ascent 15 (was 40) and always weighs 2.5 (was 5 from ascent 3).
+* The Cherry Lollipop lasts 5 s from ascent 15 (was 4 s). Like the Big Lollipop, its timer now waits a moment before
+  it starts, 1 s instead of 3 s.
+* The Gloom ghost's explosion now reaches 8 m instead of 10, on every ascent. But from ascent 17 you have less time to
+  stop it by getting away: only the first 0.9 s of its countdown (was 1.1 s).
+* Climbing a tree or a vine no longer saves you from snakes: they find a way up to you instead of shrinking into a dot
+  right below you.
+* A lit Faerie Lantern and most poison cures now stop the poison from a snake bite, like any other poison.
+* When a scout dies, the others now get 7.5 curse with up to 2 players, 5 with 3–4 and 2.5 with more. Dead scouts get
+  it too (ascent 11+).
+* True Final Ascent 3.4: its Builder entry on the boarding pass can be picked again (the arrows used to skip it). The
+  mod's rules now also know its climbs down the mountain, its giant blocks and its lagoon, and they leave what its new
+  extreme weathers send at you alone. Its Spike Boots keep you on your feet with our rules too, its Flash Freeze also
+  freezes our creatures, lava and fog, and warping as a Cactus Ball no longer throws you off the map. An extreme
+  Sandstorm no longer leaves you unable to climb for the rest of the run (ascent 22+). Giant blocks now have twice as many
+  crabs, snakes and goats, and more Alpine loot to match their extra suitcases.
+* Far fewer freezes. Lighting a campfire, walking into a new biome or hearing something for the first time could stop the
+  game for up to 0.4 seconds, and over a second at a campfire if you were the host. Maps also load about two seconds faster.
+  You can turn this off in the settings (Smoother Game).
+* Map Biomes shows the right biomes again (PEAK 3.2 came with new maps).
+* PeakOptimizer works again. It has crashed on startup since PEAK 3.1 and did nothing at all; if you have it installed,
+  Ultimate Ascent now gets it running.
+* The mod's settings can only be changed in the main menu or at the airport now, not during a run.
+
 ## 1.6.8
 
 * Citadel arrow traps (17): their green warning line reaches 5 m out of the opening (was 1 m), and for 3 s in every

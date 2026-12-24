@@ -81,7 +81,7 @@ internal static class ClownFlyTrap
     {
         if (source == null)
         {
-            source = Resources.FindObjectsOfTypeAll<VenusFlyTrap>().FirstOrDefault(t => t != null && t.gameObject.scene.IsValid());
+            source = WholeMap.Any<VenusFlyTrap>();
         }
         return source;
     }

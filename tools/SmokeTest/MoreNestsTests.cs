@@ -122,6 +122,7 @@ internal sealed partial class Runner
             Check($"the new {biome} nests look like nests", report.added.All(n => n.GetComponentInChildren<MeshRenderer>(true) != null && n.GetComponentInChildren<Collider>(true) != null),
                 string.Join(", ", report.added.Take(3).Select(n => string.Join("/", n.GetComponentsInChildren<MeshRenderer>(true).Select(r => r.name)))));
         }
+        NeverHeldUp("the new nests");
         string room = Net.GetRoom(MoreNests.RoomKey) as string;
         int inRoom = room == null ? 0 : room.Split(';').Length - 1;
         Check("the new nests' places are in the room for the other players", inRoom == MoreNests.Reports.Sum(r => r.added.Count), $"{inRoom} places in the room");

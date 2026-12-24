@@ -78,7 +78,7 @@ internal sealed partial class Runner
         }
         Character local = Local;
         bool drivesBefore = A25_AllWeather.DrivesVanillaWeather;
-        Protect(false);
+        Protect(false, sky: true);
         ClearStatuses(Afflictions);
         HeatSources.Clear();
         HeatSources.On = true;

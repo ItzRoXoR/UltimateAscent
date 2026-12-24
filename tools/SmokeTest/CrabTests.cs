@@ -690,6 +690,215 @@ internal sealed partial class Runner
         }
     }
 
+    /// <summary>
+    /// A crab's claw clicks, made to click nine times by a scout 2-3 m off: three clicks from the user's recording, picked
+    /// at random and never the same twice running by the same crab (how loud over the beach's waves is told).
+    /// </summary>
+    private IEnumerator CrabClickCheck()
+    {
+        Character local = Local;
+        BeachCrab crab = BeachCrabs().OrderBy(c => Vector3.Distance(c.transform.position, local.Center)).FirstOrDefault();
+        Vector3? spot = crab != null ? StandNear(crab.transform.position, 2f, 3f) ?? StandNear(crab.transform.position, 2f, 3.5f, firm: false) : null;
+        if (crab == null || !spot.HasValue)
+        {
+            Fail("a crab on the beach with ground 2-3 m from it, for its claw clicks");
+            yield break;
+        }
+        CrabLook look = crab.GetComponent<CrabLook>();
+        crab.Unaware = crab.Still = true;
+        local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, spot.Value + Vector3.up * 1.2f, false);
+        yield return new WaitForSeconds(1.5f);
+        List<string> played = new List<string>();
+        List<string> loudness = new List<string>();
+        int audible = 0;
+        try
+        {
+            for (int i = 0; i < 9; i++)
+            {
+                int before = look.ClicksHeard;
+                SoundWatch heard = new SoundWatch();
+                for (float until = Time.time + 0.6f; Time.time < until;)
+                {
+                    heard.Before();
+                    yield return null;
+                }
+                look.nextClick = 0f;
+                for (float until = Time.time + 1f; Time.time < until && look.ClicksHeard == before;)
+                {
+                    yield return null;
+                }
+                if (look.ClicksHeard == before)
+                {
+                    played.Add("none");
+                    continue;
+                }
+                yield return heard.After();
+                played.Add(look.LastClick != null ? look.LastClick.name : "?");
+                loudness.Add(heard.ToString().Replace("the snap at ", ""));
+                audible += heard.Audible ? 1 : 0;
+                yield return new WaitForSeconds(0.3f);
+            }
+        }
+        finally
+        {
+            crab.Unaware = crab.Still = false;
+        }
+        crab.Unaware = crab.Still = true;
+        try
+        {
+            yield return ClickLoudness(look);
+        }
+        finally
+        {
+            crab.Unaware = crab.Still = false;
+        }
+        string[] names = { "Crab_click_1", "Crab_click_2", "Crab_click_3" };
+        bool repeats = played.Zip(played.Skip(1), (a, b) => a == b).Any(same => same);
+        int last = -1;
+        string formats = string.Join(", ", Enumerable.Range(0, 30).Select(_ => Crabs.ClickClip(ref last)).Where(c => c != null).GroupBy(c => c.name).OrderBy(g => g.Key)
+            .Select(g => $"{g.Key} {g.First().length * 1000f:0} ms, {g.First().channels} ch, {g.First().frequency} Hz"));
+        Check("a crab's claw clicks are the three from the recording, picked at random and never the same twice running (17)",
+            played.Count == 9 && played.All(names.Contains) && names.All(played.Contains) && !repeats,
+            $"played {string.Join(" ", played.Select(p => p.Replace("Crab_click_", "")))}; the clips: {formats}");
+        Info("a crab's claw clicks heard 2-3 m off, over the beach's waves", $"{audible} of {loudness.Count} 6 dB or more over what played before: {string.Join("; ", loudness)}");
+    }
+
+    /// <summary>
+    /// Each click recorded where the scout hears it, everything else muted: as loud as the first ones were (the user had them
+    /// made 2.5 times as loud, then twice as loud again) and as it is now.
+    /// </summary>
+    private IEnumerator ClickLoudness(CrabLook look)
+    {
+        ListenerRecorder recorder = ListenerRecorder.Attach();
+        AudioSource voice = look.voice;
+        if (recorder == null || voice == null || Crabs.clicks == null)
+        {
+            Fail("the claw clicks can be recorded", $"a listener {recorder != null}, the crab's voice {voice != null}, the clicks {Crabs.clicks != null}");
+            yield break;
+        }
+        const float Louder = 5f;
+        List<AudioSource> muted = new List<AudioSource>();
+        List<string> heard = new List<string>();
+        List<float> gained = new List<float>();
+        try
+        {
+            for (int i = 0; i < Crabs.clicks.Length; i++)
+            {
+                float[] peaks = new float[2];
+                for (int now = 0; now < 2; now++)
+                {
+                    foreach (AudioSource other in FindObjectsByType<AudioSource>(FindObjectsSortMode.None).Where(a => a != voice && !a.mute))
+                    {
+                        other.mute = true;
+                        muted.Add(other);
+                    }
+                    look.nextClick = Time.time + 30f;
+                    voice.pitch = 1f;
+                    recorder.Begin();
+                    yield return new WaitForSeconds(0.4f);
+                    voice.PlayOneShot(Crabs.clicks[i], now == 1 ? Crabs.ClickVolume : Crabs.ClickVolume / Louder);
+                    yield return new WaitForSeconds(0.4f);
+                    string path = System.IO.Path.Combine(BepInEx.Paths.BepInExRootPath, $"UltimateAscent.SmokeTest.loudness-crab-click-{i + 1}-{(now == 1 ? "now" : "before")}.wav");
+                    recorder.End(path);
+                    float[] levels = Levels(path);
+                    peaks[now] = levels[0];
+                    if (now == 1)
+                    {
+                        heard.Add($"click {i + 1}: {peaks[0]:0.0} -> {peaks[1]:0.0} dB (silence {levels[2]:0.0})");
+                    }
+                }
+                gained.Add(peaks[1] - peaks[0]);
+            }
+        }
+        finally
+        {
+            foreach (AudioSource other in muted.Where(a => a != null))
+            {
+                other.mute = false;
+            }
+        }
+        float[] data = new float[Crabs.clicks.Max(c => c.samples * c.channels)];
+        float highest = Crabs.clicks.Max(c => c.GetData(data, 0) ? data.Take(c.samples * c.channels).Max(v => Mathf.Abs(v)) : 0f) * Crabs.ClickVolume;
+        Check("a crab's claw clicks reach the scout five times as loud as they first did (14 dB), and are not cut off (17)",
+            gained.All(db => Mathf.Abs(db - 20f * Mathf.Log10(Louder)) < 1f) && highest < 0.99f,
+            $"{string.Join("; ", heard)}; {Vector3.Distance(MainCamera.instance.transform.position, voice.transform.position):0.0} m off; at the crab at most {highest * 100f:0}% of full scale");
+    }
+
+    /// <summary>
+    /// Item Stats on a live crab in the hand: no food numbers (it cannot be eaten until cooked; its own hunger number is
+    /// left as it was); cooked, the leg shows its hunger.
+    /// </summary>
+    private IEnumerator CrabItemStatsCheck()
+    {
+        if (!UltimateAscent.Compat.ItemStats.Present)
+        {
+            Info("the check of Item Stats on a crab needs Item Stats", "run with -Clean -WithMods boxofbiscuits97-ItemStats");
+            yield break;
+        }
+        Character local = Local;
+        // The crabs about leave the scout alone meanwhile (a pinch would knock the crab out of their hands).
+        List<BeachCrab> about = BeachCrabs();
+        about.ForEach(c => c.Unaware = true);
+        try
+        {
+            yield return ItemStatsOnCrab(local);
+        }
+        finally
+        {
+            about.Where(c => c != null).ToList().ForEach(c => c.Unaware = false);
+        }
+    }
+
+    private IEnumerator ItemStatsOnCrab(Character local)
+    {
+        NoCrabsInPockets(local);
+        yield return new WaitForSeconds(0.3f);
+        yield return SpawnIntoHand(Crabs.Template);
+        Item crab = held;
+        if (crab == null)
+        {
+            Fail("a live crab in the hand for Item Stats");
+            yield break;
+        }
+        crab.GetComponent<BeachCrab>().Unaware = true;
+        Unlocked(() => Afflictions.SetStatus(CharacterAfflictions.STATUSTYPE.Hunger, 0.3f));
+        yield return new WaitForSeconds(1.5f);
+        // (The hand's item may have been made anew meanwhile.)
+        crab = local.data.currentItem;
+        if (!Crabs.IsCrab(crab))
+        {
+            Fail("a live crab still in the hand for Item Stats", $"in the hand: {(crab != null ? crab.gameObject.name : "nothing")}");
+            yield break;
+        }
+        string Shown() => string.Join("; ", GUIManager.instance.items.Append(GUIManager.instance.temporaryItem).Where(ui => ui != null)
+            .SelectMany(ui => SlotStats(ui).Where(s => s.active).Select(s => $"{s.name} '{s.text}'")));
+        bool Hunger() => GUIManager.instance.items.Append(GUIManager.instance.temporaryItem).Where(ui => ui != null)
+            .Any(ui => SlotStats(ui).Any(s => s.active && s.name == "hungerStat"));
+        string live = Shown();
+        bool liveHunger = Hunger();
+        float own = crab.GetComponent<Action_RestoreHunger>() is Action_RestoreHunger food ? food.restorationAmount : -1f;
+        Screenshot("crab-itemstats-live");
+        yield return new WaitForSeconds(0.3f);
+        crab = local.data.currentItem;
+        if (!Crabs.IsCrab(crab))
+        {
+            Fail("a live crab still in the hand to cook for Item Stats", $"in the hand: {(crab != null ? crab.gameObject.name : "nothing")}");
+            yield break;
+        }
+        crab.GetComponent<BeachCrab>().Unaware = true;
+        crab.cooking.FinishCooking();
+        yield return new WaitForSeconds(1.5f);
+        Item leg = local.data.currentItem;
+        string cooked = Shown();
+        bool cookedHunger = Hunger();
+        Screenshot("crab-itemstats-cooked");
+        Check("Item Stats shows a live crab in the hand without hunger (it cannot be eaten raw); cooked, the leg shows its hunger (17)",
+            !liveHunger && cookedHunger && Mathf.Abs(own - Crabs.RawHunger) < 0.0001f,
+            $"live: {(live.Length > 0 ? live : "no numbers")}, its own hunger number left at {own * 100f:0.#}; cooked ({(leg != null ? $"{leg.GetItemName()} in the hand" : "nothing in the hand")}): {(cooked.Length > 0 ? cooked : "no numbers")}");
+        NoCrabsInPockets(local);
+        yield return new WaitForSeconds(0.5f);
+    }
+
     /// <summary>Empties the scout's slots of crabs and crab legs (so the next one put in the hand is the only one).</summary>
     private static void NoCrabsInPockets(Character local)
     {

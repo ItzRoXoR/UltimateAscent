@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
+using Photon.Pun;
 using UnityEngine;
 using Zorro.Core;
 
@@ -44,6 +46,33 @@ internal static class Map
             MapHandler map = Singleton<MapHandler>.Instance;
             return map.segments != null && map.currentSegment >= 0 && map.currentSegment < map.segments.Length && map.segments[map.currentSegment] != null;
         }
+    }
+
+    private static readonly List<WaterZone> water = new List<WaterZone>();
+
+    /// <summary>The map's water that is there now, told as it wakes (looking through the whole map for it takes 15-30 ms, in True Final Ascent's giant blocks 100).</summary>
+    internal static WaterZone[] Water()
+    {
+        water.RemoveAll(zone => zone == null);
+        return water.ToArray();
+    }
+
+    [HarmonyPatch(typeof(WaterZone), nameof(WaterZone.OnEnable))]
+    private static class WaterWakes
+    {
+        private static void Postfix(WaterZone __instance)
+        {
+            if (!water.Contains(__instance))
+            {
+                water.Add(__instance);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(WaterZone), nameof(WaterZone.OnDisable))]
+    private static class WaterSleeps
+    {
+        private static void Postfix(WaterZone __instance) => water.Remove(__instance);
     }
 
     internal static Segment CurrentSegment => Ready ? Singleton<MapHandler>.Instance.GetCurrentSegment() : Segment.Beach;
@@ -127,7 +156,8 @@ internal static class Map
         {
             return false;
         }
-        if (Ready)
+        // (With True Final Ascent's Builder that segment can come to be a Gloom after a Citadel: there the name tells.)
+        if (Ready && !Compat.Tfa.BuilderActive)
         {
             MapHandler map = Singleton<MapHandler>.Instance;
             int kiln = (int)Segment.TheKiln;
@@ -184,11 +214,20 @@ internal static class Map
         holder.AddComponent<T>();
     }
 
+    /// <summary>Spawned later than the game's own in this part of the map (host): gone with those once the scouts have gone on.</summary>
+    internal static void LeaveWithThisPart(params PhotonView[] spawned)
+    {
+        if (MapHandler.ExistsAndInitialized)
+        {
+            Singleton<MapHandler>.Instance.viewsToDestoryIfNotAlreadyWhenSwitchingSegments.AddRange(spawned.Where(view => view != null));
+        }
+    }
+
     /// <summary>
     /// The way through a part of the map: from where the scouts come into it (the campfire before it, or where they wake for
     /// the first part) to its own campfire. The part is a segment's ground (<paramref name="segment"/> on a regular map),
-    /// or with True Final Ascent's Builder the block it belongs to (repeated biomes each have their own; the last one ends
-    /// at the peak).
+    /// or in True Final Ascent's climbs the part of its own it belongs to (repeated biomes each have their own; the Builder's
+    /// last one ends at the peak).
     /// </summary>
     internal static bool WayThrough(Transform part, int segment, out Vector3 start, out Vector3 end)
     {

@@ -121,8 +121,15 @@ internal static class ClimbingChalkModel
         }
     }
 
+    /// <summary>Reads the model ahead (see <see cref="WarmUp"/>): as the first bag came out of a chest it held the game up for a thirtieth of a second.</summary>
+    internal static void Prepare() => Load();
+
     private static bool Load()
     {
+        if (failed)
+        {
+            return false;
+        }
         if (mesh != null && material != null)
         {
             return true;

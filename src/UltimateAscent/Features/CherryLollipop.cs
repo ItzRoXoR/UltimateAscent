@@ -10,8 +10,8 @@ namespace UltimateAscent.Features;
 /// <summary>
 /// The Cherry Lollipop: the game's Big Lollipop in pink and white stripes (the player's own texture), under
 /// a name of its own. Eaten, it gives the Big Lollipop's infinite stamina and the Energy Drink's speed boost
-/// at once, for 6 s (4 s with ascent 15's rule), from the first lick (neither holds its clock while you don't
-/// climb, as the game's do for 3 s). Then the Big Lollipop's drowsiness follows, 20 more than its own on every
+/// at once, for 6 s (5 s with ascent 15's rule). Like the Big Lollipop's, its clock first waits while you don't climb,
+/// 1 s (the Big Lollipop's: 3 s; the user's). Then the Big Lollipop's drowsiness follows, 20 more than its own on every
 /// ascent, with the ascents' changes on the 20 too (from 15 the Big Lollipop's of that ascent and 20 more, 26 more
 /// from 14 with its boost); the Energy Drink's crash does not. Cooked, like the Big Lollipop, no
 /// drowsiness follows. It takes half of the Big Lollipop's spawns: on every ascent (the config's "New Items"
@@ -32,7 +32,10 @@ internal static class CherryLollipop
 
     /// <summary>How long its infinite stamina and speed boost last, and with ascent 15's rule.</summary>
     internal const float Seconds = 6f;
-    internal const float SecondsWorse = 4f;
+    internal const float SecondsWorse = 5f;
+
+    /// <summary>How long its clock first waits while you don't climb (the Big Lollipop's: 3 s): both effects run meanwhile.</summary>
+    internal const float ClimbDelay = 1f;
 
     /// <summary>
     /// The drowsiness it brings on top of the Big Lollipop's, on every ascent, with the ascents' changes on it too (from
@@ -95,7 +98,7 @@ internal static class CherryLollipop
             cherry.UIData.icon = icon;
         }
         // Its rush (raw: with the Big Lollipop's drowsiness after it; cooked: without) comes with the Energy Drink's
-        // speed boost, both for 6 s and without the 3 s hold. New effects: the Big Lollipop keeps its own.
+        // speed boost, both for 6 s after a 1 s hold (the game's 3 s, shorter). New effects: the Big Lollipop keeps its own.
         Affliction_FasterBoi energy = ItemDatabase.TryGetItem(EnergyDrinkPrefab, out Item drink) && drink != null
             ? drink.GetComponents<Action_ApplyAffliction>().Select(a => a.affliction).OfType<Affliction_FasterBoi>().FirstOrDefault()
             : null;
@@ -109,7 +112,7 @@ internal static class CherryLollipop
             apply.affliction = new Affliction_InfiniteStamina
             {
                 totalTime = Seconds,
-                climbDelay = 0f,
+                climbDelay = ClimbDelay,
                 drowsyAffliction = crash != null ? new Affliction_AdjustDrowsyOverTime { statusPerSecond = crash.statusPerSecond, totalTime = crash.totalTime } : null,
             };
             apply.extraAfflictions = new Affliction[]
@@ -120,7 +123,7 @@ internal static class CherryLollipop
                     climbSpeedMod = energy != null ? energy.climbSpeedMod : 1.5f,
                     totalTime = Seconds,
                     drowsyOnEnd = 0f,
-                    climbDelay = 0f,
+                    climbDelay = ClimbDelay,
                 },
             };
         }
@@ -136,15 +139,16 @@ internal static class CherryLollipop
     }
 
     /// <summary>
-    /// With ascent 15's rule its rush and boost last 4 s. Its drowsiness is the Big Lollipop's and 20 more, over the same
+    /// With ascent 15's rule its rush and boost last 5 s. Its drowsiness is the Big Lollipop's and 20 more, over the same
     /// time, on every ascent: without ascent 15's rule the game's crash and 20 (from ascent 14 the boost lands on both);
     /// with it, ascent 15's crash and 20 in the same terms (it lands as 20 more at 15, 26 more from 14). After ascent
-    /// 14's own change to the crash (A14_Items), so the 20 go on top of it.
+    /// 14's own change to the crash (A14_Items), so the 20 go on top of it, and before True Final Ascent's extreme Food
+    /// Frenzy gives the effects itself.
     /// </summary>
     [HarmonyPatch(typeof(Action_ApplyAffliction), nameof(Action_ApplyAffliction.RunAction))]
-    [HarmonyPriority(Priority.Low)]
     private static class ShorterWithAscent14
     {
+        [HarmonyPriority(Priority.High)]
         private static void Prefix(Action_ApplyAffliction __instance, out float[] __state)
         {
             __state = null;

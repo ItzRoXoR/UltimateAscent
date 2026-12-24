@@ -118,6 +118,12 @@ internal static class A25_AllWeather
         return true;
     }
 
+    /// <summary>
+    /// How big a storm's zone is, so that it covers the whole mountain (13DDA grew the zones by 3000 units). True Final
+    /// Ascent's Builder stacks climbs of up to 50 km, some 31,000 units, and the zone lies at their foot.
+    /// </summary>
+    internal const float ZoneSize = 200000f;
+
     private static void Cover(WindChillZone zone)
     {
         if (!DrivesVanillaWeather || zone == null || Double(zone) || covered.TryGetValue(zone, out _))
@@ -126,8 +132,7 @@ internal static class A25_AllWeather
         }
         covered.Add(zone, new Marker());
         Bounds bounds = zone.windZoneBounds;
-        // 13DDA grew the zones by 3 km; FINAL ASCENT maps are taller, so never less than 10 km.
-        bounds.size = Vector3.Max(bounds.size + Vector3.one * 3000f, Vector3.one * 10000f);
+        bounds.size = Vector3.Max(bounds.size + Vector3.one * 3000f, Vector3.one * ZoneSize);
         Overrides.Set(zone, nameof(WindChillZone.windZoneBounds), bounds);
         Overrides.Set(zone, nameof(WindChillZone.setSlippy), true);
         if (zone.name == "WindStorm" || zone.name == "SnowStorm")

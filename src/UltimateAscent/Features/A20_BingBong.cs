@@ -166,7 +166,7 @@ internal static class A20_BingBong
     }
 
     /// <summary>The part a Mini Run starts in, as the game jumps there.</summary>
-    private static Segment MiniRunStart() => RunSettings.GetValue(RunSettings.SETTINGTYPE.MiniRunBiome) switch
+    internal static Segment MiniRunStart() => RunSettings.GetValue(RunSettings.SETTINGTYPE.MiniRunBiome) switch
     {
         1 => Segment.Tropics,
         2 => Segment.Alpine,

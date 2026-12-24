@@ -41,7 +41,8 @@ internal sealed partial class Runner
     /// <summary>With "-Only minirun" the climb is a custom Mini Run in the Tropics on the tested ascent (in memory).</summary>
     private bool miniRunClimb;
 
-    private static bool MiniRunAsked(IEnumerable<string> words) => words != null && words.Any(w => w.Equals("minirun", StringComparison.OrdinalIgnoreCase));
+    private static bool MiniRunAsked(IEnumerable<string> words) => words != null && words.Any(w => w.Equals("minirun", StringComparison.OrdinalIgnoreCase) || w.Equals(MesaWake, StringComparison.OrdinalIgnoreCase)
+        || w.Equals(MiniGems, StringComparison.OrdinalIgnoreCase));
 
     private static bool IsBingBong(Item item) => item != null && (item.itemTags & Item.ItemTags.BingBong) != 0;
 
@@ -64,7 +65,7 @@ internal sealed partial class Runner
             RunSettings.SetValue(RunSettings.SETTINGTYPE.MiniRun, savedMiniRun);
             RunSettings.SetValue(RunSettings.SETTINGTYPE.MiniRunBiome, savedBiome);
         };
-        Step($"a custom Mini Run in the Tropics on ascent {target} (in memory)", () =>
+        Step($"a custom Mini Run from part {MiniRunPart + 1} on ascent {target} (in memory)", () =>
         {
             if (!pass.isOpen)
             {
@@ -76,7 +77,7 @@ internal sealed partial class Runner
             }
             RunSettings.SetValue(CustomRunAscent.Setting, CustomRunAscent.ValueOf(target));
             RunSettings.SetValue(RunSettings.SETTINGTYPE.MiniRun, 1);
-            RunSettings.SetValue(RunSettings.SETTINGTYPE.MiniRunBiome, 1);
+            RunSettings.SetValue(RunSettings.SETTINGTYPE.MiniRunBiome, MiniRunPart);
             pass.UpdateAscent();
         });
         yield return new WaitForSecondsRealtime(1f);
@@ -363,7 +364,7 @@ internal sealed partial class Runner
             }
             if (snowCold < 0f && realSnow != null && realSnow.windActive && realSnow.windPlayerFactor > 0.1f && realSnow.hasBeenActiveFor > 5f)
             {
-                Protect(false);
+                Protect(false, sky: true);
                 Afflictions.SetStatus(Status.Cold, 0f);
                 Afflictions.SetStatus(Status.Hot, 0f);
                 Meter cold = new Meter(Status.Cold);

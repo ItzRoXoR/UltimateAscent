@@ -784,8 +784,20 @@ internal sealed partial class Runner
                 yield break;
             }
             Vector2 look = local.data.lookValues;
-            local.data.lookValues = new Vector2(look.x, -60f);
-            yield return new WaitForSeconds(0.6f);
+            // Round about, until there is ground that takes a flag.
+            Constructable planting = flagItem.GetComponent<Constructable>();
+            List<string> seen = new List<string>();
+            for (int turned = 0; turned < 8; turned++)
+            {
+                local.data.lookValues = new Vector2(look.x + 45f * turned, -60f);
+                yield return new WaitForSeconds(0.6f);
+                if (planting == null || planting.valid)
+                {
+                    break;
+                }
+                RaycastHit there = planting.currentConstructHit;
+                seen.Add(there.collider == null ? "nothing" : $"{there.collider.name} {Vector3.Angle(there.normal, Vector3.up):0} degrees off level, {there.distance:0.0} m off");
+            }
             flagItem.StartUsePrimary();
             for (float end = Time.realtimeSinceStartup + 5f; Time.realtimeSinceStartup < end && flagItem != null && flagItem.gameObject.activeInHierarchy && !flagItem.finishedCast;)
             {
@@ -797,7 +809,7 @@ internal sealed partial class Runner
             CheckpointFlag flag = local.data.checkpointFlags.LastOrDefault(f => f != null);
             if (flag == null)
             {
-                Fail("plant a checkpoint flag");
+                Fail("plant a checkpoint flag", $"none planted by the scout at {local.Center:F1} ({Map.CurrentPlace}); looked at: {string.Join("; ", seen)}");
                 yield break;
             }
             float[] saved = (float[])flag.currentStatuses.Clone();

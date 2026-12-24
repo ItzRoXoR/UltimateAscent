@@ -73,7 +73,7 @@ internal static class Progress
             int next = Earned;
             if (ascent >= next)
             {
-                Plugin.ExtendedProgress.Value = Mathf.Min(ascent + 1, Lvl.Last + 1);
+                ConfigLock.Write(Plugin.ExtendedProgress, Mathf.Min(ascent + 1, Lvl.Last + 1));
                 Plugin.Instance.Config.Save();
                 Plugin.Log.LogInfo($"Ascent {ascent} beaten; ascent {Mathf.Min(ascent + 1, Lvl.Last)} is unlocked.");
             }

@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -45,19 +46,24 @@ internal static class GroundItems
                 return;
             }
             Placed.Clear();
-            for (int i = 0; i < 2; i++)
+            // In True Final Ascent's climbs every Shore, Tropics and Roots, whichever of the game's segments it is in (copies
+            // made before this call carry theirs). The Builder can have any biome in the first two.
+            List<GameObject> grounds = Compat.Tfa.Grounds("Shore", "Tropics", "Roots");
+            if (grounds.Count == 0 && !Compat.Tfa.BuilderActive)
             {
-                Map.AddSpawner<GroundItemSpawner>(map.segments[i].segmentParent, SpawnerName);
+                grounds.AddRange(map.segments.Take(2).Select(segment => segment.segmentParent));
             }
-            // True Final Ascent's Builder: every Shore, Tropics and Roots block (copies made before this call carry theirs).
-            foreach (Compat.Tfa.Stage stage in Compat.Tfa.Stages().Where(s => s.Kind == "Shore" || s.Kind == "Tropics" || s.Kind == "Roots"))
+            foreach (GameObject ground in grounds)
             {
-                Map.AddSpawner<GroundItemSpawner>(stage.Terrain, SpawnerName);
+                Map.AddSpawner<GroundItemSpawner>(ground, SpawnerName);
             }
         }
     }
 
-    /// <summary>The host lays out this part of the map's stones and sticks (none if they are switched off).</summary>
+    /// <summary>
+    /// The host lays out this part of the map's stones and sticks (none if they are switched off): at once behind the
+    /// loading screen (those are handed back), later a little every frame (see <see cref="Piecemeal"/>).
+    /// </summary>
     internal static List<PhotonView> Spawn(Transform segment)
     {
         List<PhotonView> spawned = new List<PhotonView>();
@@ -65,18 +71,47 @@ internal static class GroundItems
         {
             return spawned;
         }
+        if (Piecemeal.Unseen)
+        {
+            Piecemeal.AtOnce(LayOut(segment, spawned.Add));
+        }
+        else
+        {
+            Piecemeal.Begin("the stones and sticks", LayOut(segment, view => Map.LeaveWithThisPart(view)), () => segment != null && segment.gameObject.activeInHierarchy);
+        }
+        return spawned;
+    }
+
+    private static IEnumerator LayOut(Transform segment, System.Action<PhotonView> laid)
+    {
         Physics.SyncTransforms();
-        List<Vector3> anchors = Anchors(segment);
+        // The ground under the game's mushroom patches and berry bushes of this part of the map.
+        List<Vector3> anchors = new List<Vector3>();
+        int inRoots = 0;
+        List<Vector3> plants = Plants(segment);
+        yield return null;
+        foreach (Vector3 plant in plants)
+        {
+            if (Piecemeal.FrameUsedUp)
+            {
+                yield return null;
+            }
+            if (Physics.Raycast(plant + Vector3.up * 0.5f, Vector3.down, out RaycastHit under, 20f, HelperFunctions.terrainMapMask))
+            {
+                anchors.Add(under.point);
+                inRoots += Map.TryGetGroundBiome(under.point + Vector3.up * 0.5f, out Biome.BiomeType biome) && biome == Biome.BiomeType.Roots ? 1 : 0;
+            }
+        }
         if (anchors.Count == 0)
         {
             Plugin.Log.LogWarning($"No mushroom patches or berry bushes in {segment.name}; no stones or sticks there.");
-            return spawned;
+            yield break;
         }
-        WaterZone[] water = Object.FindObjectsByType<WaterZone>(FindObjectsSortMode.None);
+        WaterZone[] water = Map.Water();
         List<Vector3> taken = new List<Vector3>();
         List<Item> placed = new List<Item>();
         // In the Roots (most of the ground the game's patches and bushes stand on is the Roots'), branches for sticks.
-        bool roots = anchors.Count(a => Map.TryGetGroundBiome(a + Vector3.up * 0.5f, out Biome.BiomeType biome) && biome == Biome.BiomeType.Roots) * 2 > anchors.Count;
+        bool roots = inRoots * 2 > anchors.Count;
         Item stick = roots && SpruceBranch.Template != null ? SpruceBranch.Template : StickItem.Template;
         foreach (Item template in new[] { StoneItem.Template, stick })
         {
@@ -87,6 +122,10 @@ internal static class GroundItems
             int count = 0;
             for (int attempt = 0; attempt < PerBiome * AttemptsPerItem && count < PerBiome; attempt++)
             {
+                if (Piecemeal.FrameUsedUp)
+                {
+                    yield return null;
+                }
                 if (!TryFindSpot(anchors, taken, water, out RaycastHit ground))
                 {
                     continue;
@@ -98,7 +137,7 @@ internal static class GroundItems
                 }
                 taken.Add(ground.point);
                 placed.Add(item);
-                spawned.Add(item.photonView);
+                laid(item.photonView);
                 count++;
             }
             if (count < PerBiome)
@@ -108,23 +147,14 @@ internal static class GroundItems
         }
         Placed[segment.name] = placed;
         Plugin.Debug($"Laid out {placed.Count} stones and sticks in {segment.name}.");
-        return spawned;
     }
 
-    /// <summary>The ground under the game's mushroom patches and berry bushes of this part of the map.</summary>
-    internal static List<Vector3> Anchors(Transform segment)
+    /// <summary>Where the game's mushroom patches and berry bushes of this part of the map are.</summary>
+    private static List<Vector3> Plants(Transform segment)
     {
-        List<Vector3> anchors = new List<Vector3>();
         const SpawnPool bushes = SpawnPool.BerryBushBeach | SpawnPool.BerryBushJungle;
-        foreach (Spawner spawner in segment.GetComponentsInChildren<Spawner>(true))
-        {
-            bool onGround = spawner is GroundPlaceSpawner || (spawner is BerryBush bush && (bush.spawnPool & bushes) != 0);
-            if (onGround && Physics.Raycast(spawner.transform.position + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 20f, HelperFunctions.terrainMapMask))
-            {
-                anchors.Add(hit.point);
-            }
-        }
-        return anchors;
+        return WholeMap.Under<Spawner>(segment).Where(spawner => spawner is GroundPlaceSpawner || (spawner is BerryBush bush && (bush.spawnPool & bushes) != 0))
+            .Select(spawner => spawner.transform.position).ToList();
     }
 
     internal static bool TryFindSpot(List<Vector3> anchors, List<Vector3> taken, WaterZone[] water, out RaycastHit ground)
@@ -145,10 +175,13 @@ internal static class GroundItems
         return !InWater(spot, water) && !taken.Any(t => (t - spot).sqrMagnitude < Spacing * Spacing);
     }
 
+    /// <summary>No dry land: under the map's own water (<see cref="Submerged"/>), or lower than the high tide of True Final Ascent's lagoon.</summary>
+    internal static bool InWater(Vector3 spot, WaterZone[] water = null) => Submerged(spot, water) || Compat.Tfa.InLagoon(spot);
+
     /// <summary>Under water: inside one of the map's water zones, or below a water surface.</summary>
-    internal static bool InWater(Vector3 spot, WaterZone[] water = null)
+    internal static bool Submerged(Vector3 spot, WaterZone[] water = null)
     {
-        water ??= Object.FindObjectsByType<WaterZone>(FindObjectsSortMode.None);
+        water ??= Map.Water();
         if (Physics.Raycast(spot + Vector3.up * OpenAbove, Vector3.down, out RaycastHit wet, OpenAbove + 0.3f, WaterMask, QueryTriggerInteraction.Collide) && wet.point.y > spot.y - 0.05f)
         {
             return true;

@@ -2,6 +2,7 @@ using HarmonyLib;
 using Peak;
 using Peak.Afflictions;
 using UltimateAscent.Core;
+using UnityEngine;
 
 namespace UltimateAscent.Features;
 
@@ -13,7 +14,8 @@ namespace UltimateAscent.Features;
 /// <item>Scout's Ambition (yellow): 6 s of infinite stamina for the scouts around you (8 s), 35
 /// petrification per use (30).</item>
 /// <item>Scout's Tenacity (blue): heals up to 40 (60) and gives 8 s of invincibility (10 s); it costs
-/// 1.5 petrification per point it heals, 20 to 60 (the game: half a point, 10 to 30).</item>
+/// 20 to 50 petrification by what it heals (<see cref="HealedPerPetrification"/>; the game: half a point for
+/// each point of anything, 10 to 30).</item>
 /// <item>Scout's Generosity (green): cloning costs 35 petrification (25), 60 for a mystical item (45).</item>
 /// </list>
 /// </summary>
@@ -150,10 +152,49 @@ internal static class A14_Gems
         {
             Overrides.Set(gem.invincibilityAffliction, nameof(Affliction.totalTime), TenacitySeconds);
         }
-        // Full healing (40) costs the maximum (60).
-        Overrides.Set(gem, nameof(Action_HealingGem.healingToPetrifyRatio), 1.5f);
+        // What it is multiplied with is the price already (see TenacityPrice).
+        Overrides.Set(gem, nameof(Action_HealingGem.healingToPetrifyRatio), 1f);
         Overrides.Set(gem, nameof(Action_HealingGem.minPetrify), Points(20));
-        Overrides.Set(gem, nameof(Action_HealingGem.maxPetrify), Points(60));
+        Overrides.Set(gem, nameof(Action_HealingGem.maxPetrify), Points(50));
+    }
+
+    /// <summary>How much of an ailment Scout's Tenacity heals for 1 petrification.</summary>
+    internal static float HealedPerPetrification(CharacterAfflictions.STATUSTYPE ailment) => ailment switch
+    {
+        CharacterAfflictions.STATUSTYPE.Drowsy => 2f,
+        CharacterAfflictions.STATUSTYPE.Cold => 1.5f,
+        CharacterAfflictions.STATUSTYPE.Hot => 1.5f,
+        CharacterAfflictions.STATUSTYPE.Injury => 0.5f,
+        // Spores and poison.
+        _ => 1f,
+    };
+
+    /// <summary>
+    /// The game charges one rate for everything the gem will heal. This sum is all it (and Effect Preview's picture of
+    /// it) reckons the price from, so here each ailment goes into it at its own price, in the order the gem heals them.
+    /// </summary>
+    [HarmonyPatch(typeof(Affliction_HealAll), nameof(Affliction_HealAll.GetTotalPotentialHeal))]
+    private static class TenacityPrice
+    {
+        private static void Postfix(Character targetCharacter, float maxHealing, ref float __result)
+        {
+            if (!On || __result <= 0f)
+            {
+                return;
+            }
+            float left = maxHealing, price = 0f;
+            foreach (CharacterAfflictions.STATUSTYPE ailment in Affliction_HealAll.statusesToHeal)
+            {
+                float healed = Mathf.Min(targetCharacter.refs.afflictions.GetCurrentStatus(ailment), left);
+                if (healed > 0f)
+                {
+                    left -= healed;
+                    price += healed / HealedPerPetrification(ailment);
+                }
+            }
+            // (Whole points are charged, rounded down: an exact one stays whole.)
+            __result = price + 0.0001f;
+        }
     }
 
     [HarmonyPatch(typeof(Action_CloneSelectedItem), nameof(Action_CloneSelectedItem.RunAction))]

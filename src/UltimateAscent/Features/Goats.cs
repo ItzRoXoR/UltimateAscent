@@ -11,7 +11,7 @@ namespace UltimateAscent.Features;
 
 /// <summary>
 /// Mountain goats in the Alps, at most 15, alone or in pairs, spread from where the Alps begin to the top of their climb,
-/// seven in ten on the climb itself; on every ascent, their ram half as strong below 17 (see <see cref="NewMobs"/>).
+/// seven in ten on the mountain itself; on every ascent, their ram half as strong below 17 (see <see cref="NewMobs"/>).
 /// <list type="bullet">
 /// <item>They graze, look about and roam the mountainside up to 150 m from their spot, on the move most of the time
 /// (grazing 2-5 s where they stop, and half the time walking straight on) and keeping about the way they go from one
@@ -37,7 +37,7 @@ internal static class Goats
     internal const string PrefabName = "UA_Goat";
     private const string SpawnerName = "UltimateAscent Goat Spawner";
 
-    /// <summary>At most this many goats in the Alps, alone or in pairs.</summary>
+    /// <summary>At most this many goats in the Alps, alone or in pairs (more where True Final Ascent's Builder made them larger, see <see cref="NewMobs.More"/>).</summary>
     internal const int MaxGoats = 15;
 
     // The charge.
@@ -99,6 +99,12 @@ internal static class Goats
     /// on its way (a wall, a drop it cannot take) it turns 60-120 degrees to one side, to go on round it.
     /// </summary>
     internal const float HeadingSpread = 40f;
+    /// <summary>
+    /// The second of a pair, stopped on its way to the first (a wall or a drop between them), goes its own way for this
+    /// long (seconds) before it makes for the first again: straight at it once more, it would only be stopped again.
+    /// </summary>
+    internal const float OwnWayMin = 10f;
+    internal const float OwnWayMax = 20f;
     /// <summary>
     /// It walks on slopes up to this steep (the Roots' beetles crawl on surfaces up to 70 degrees, but never leap), rests
     /// and grazes on ground up to this steep, lands from a leap on ground up to this steep, and leaps up to these heights
@@ -168,8 +174,13 @@ internal static class Goats
     /// <summary>For the tests: the spots found for the goats when they spawned, and how many places were looked at.</summary>
     internal static int SpotsFound;
     internal static int SpotsTried;
-    /// <summary>For the tests: how many of the goats were put on the climb itself.</summary>
+    /// <summary>For the tests: how many of the goats were put on the mountain.</summary>
     internal static int OnClimb;
+
+    /// <summary>From which height to which the mountain goes, as the goats last spawned (see <see cref="NewMobs.MountainBetween"/>).</summary>
+    internal static (float foot, float top) Mountain = NewMobs.NoMountain;
+
+    internal static bool OnTheMountain(Vector3 spot) => spot.y >= Mountain.foot;
 
     /// <summary>For the tests: the heights of the lowest and the highest spot found on the climb when they spawned.</summary>
     internal static (float low, float high) ClimbHeights;
@@ -214,36 +225,52 @@ internal static class Goats
         }
     }
 
-    /// <summary>The host's spawn of the Alps' goats (when they live in this climb): groups of one or two up to 15, spread along the Alps.</summary>
-    internal static List<PhotonView> Spawn(Transform segment)
+    /// <summary>
+    /// The host's spawn of the Alps' goats (when they live in this climb): groups of one or two up to so many, spread along the
+    /// Alps. Their places are looked for a little every frame (see <see cref="Piecemeal"/>), so they come a few seconds
+    /// after the Alps begin.
+    /// </summary>
+    internal static void Spawn(Transform segment)
+    {
+        if (segment != null && PhotonNetwork.IsMasterClient && On && Register())
+        {
+            Piecemeal.Begin("the goats", Spawning(segment), () => segment != null && segment.gameObject.activeInHierarchy);
+        }
+    }
+
+    private static IEnumerator Spawning(Transform segment)
     {
         List<PhotonView> spawned = new List<PhotonView>();
-        if (segment == null || !PhotonNetwork.IsMasterClient || !On || !Register())
-        {
-            return spawned;
-        }
         Physics.SyncTransforms();
         List<int> groups = new List<int>();
-        for (int count = 0; count < MaxGoats;)
+        int more = NewMobs.More(MaxGoats, segment);
+        for (int count = 0; count < MaxGoats + more;)
         {
-            int size = Random.value < 0.5f && count + 2 <= MaxGoats ? 2 : 1;
+            int size = Random.value < 0.5f && count + 2 <= MaxGoats + more ? 2 : 1;
             groups.Add(size);
             count += size;
         }
-        List<Vector3[]> places = Places(groups, segment);
+        List<Vector3[]> places = new List<Vector3[]>();
+        yield return Places(places, groups, segment, more);
+        yield return null;
         int pair = 0;
         foreach (Vector3[] place in places)
         {
+            if (Piecemeal.FrameUsedUp)
+            {
+                yield return null;
+            }
             pair++;
             for (int i = 0; i < place.Length; i++)
             {
-                spawned.Add(Make(place[i], place.Length > 1 ? pair : 0, i > 0));
+                PhotonView goat = Make(place[i], place.Length > 1 ? pair : 0, i > 0);
+                Map.LeaveWithThisPart(goat);
+                spawned.Add(goat);
             }
         }
         spawned.RemoveAll(v => v == null);
         Plugin.Log.LogInfo($"New mobs: {spawned.Count} mountain goats in {segment.name} ({places.Count(p => p.Length == 1)} alone, {places.Count(p => p.Length == 2)} pairs; "
-            + $"{OnClimb} on the climb itself, {spawned.Count - OnClimb} on the way to it; {SpotsFound} spots found in {SpotsTried} places looked at).");
-        return spawned;
+            + $"{OnClimb} on the mountain, {spawned.Count - OnClimb} on the way to it; {SpotsFound} spots found in {SpotsTried} places looked at).");
     }
 
     private static PhotonView Make(Vector3 at, int pair, bool follower)
@@ -256,76 +283,87 @@ internal static class Goats
     /// <summary>
     /// Where the groups live: open ground in the Alps (no steeper than 30 degrees, room to stand, not in water), away from
     /// the campfires, found along the way from the Alps' first campfire to their last; seven in ten of the goats on the
-    /// climb itself (the Alps' two walls up to their campfire), the rest on the snowfield before it, each part's groups
-    /// spread along its stretch, 25 m or more from the others, the second of a pair a couple of metres from the first.
+    /// mountain, spread up its height (on its ledges under other rock too), the rest on the snowfield before it, spread
+    /// along it, 25 m or more from the others, the second of a pair a couple of metres from the first. So many of them are
+    /// what a larger block has more of (see <see cref="NewMobs.More"/>).
     /// </summary>
-    private static List<Vector3[]> Places(List<int> groups, Transform segment)
+    private static IEnumerator Places(List<Vector3[]> places, List<int> groups, Transform segment, int more = 0)
     {
-        List<Vector3[]> places = new List<Vector3[]>();
+        int onClimb = NewMobs.OnClimb(groups.Sum() - more, more, segment);
         if (!Map.WayThrough(segment, (int)Segment.Alpine, out Vector3 a, out Vector3 b))
         {
             Plugin.Log.LogWarning("Goats: the Alps' campfires were not found; no goats.");
-            return places;
+            yield break;
         }
-        Vector3 along = b - a;
-        along.y = 0f;
-        float length = along.magnitude;
-        if (length < 1f)
+        if (Flat(a, b) < 1f)
         {
-            return places;
+            yield break;
         }
-        along /= length;
-        Vector3 across = Vector3.Cross(Vector3.up, along);
-        float top = Mathf.Max(a.y, b.y) + 250f;
-        float depth = top - Mathf.Min(a.y, b.y) + 150f;
-        WaterZone[] water = Object.FindObjectsByType<WaterZone>(FindObjectsSortMode.None);
+        yield return null;
+        Mountain = NewMobs.MountainBetween(a, b);
+        WaterZone[] water = Map.Water();
+        yield return null;
         List<(Vector3 spot, float share)> found = new List<(Vector3, float)>();
-        SpotsTried = SpotTries;
-        for (int i = 0; i < SpotTries; i++)
+        yield return NewMobs.LookAlong(a, b, SpotSpread, 250f, SpotTries, Mountain, onClimb, (hit, share, first) =>
         {
-            float share = Random.value;
-            Vector3 probe = a + along * (share * length) + across * Random.Range(-SpotSpread, SpotSpread);
-            if (!Physics.Raycast(new Vector3(probe.x, top, probe.z), Vector3.down, out RaycastHit hit, depth, HelperFunctions.terrainMapMask)
+            // Under other rock only on the mountain, whose ledges are: on the snowfield they live in the open.
+            if (!first && !OnTheMountain(hit.point)
                 || Vector3.Angle(hit.normal, Vector3.up) > SpotSlope
                 || !Map.TryGetBiome(hit.collider, out Biome.BiomeType biome) || biome != Biome.BiomeType.Alpine
                 || Flat(hit.point, a) < AwayFromCampfires || Flat(hit.point, b) < AwayFromCampfires
-                || !Goat.RoomAt(hit.point) || !LevelAround(hit.point) || GroundItems.InWater(hit.point, water))
+                || !Goat.RoomAt(hit.point) || !LevelAround(hit.point) || GroundItems.InWater(hit.point, water)
+                || OnTheMountain(hit.point) && !NewMobs.InTheOpen(hit.point))
             {
-                continue;
+                return false;
             }
             found.Add((hit.point, share));
-        }
+            return true;
+        }, looked => SpotsTried = looked);
         SpotsFound = found.Count;
-        NewMobs.Split(found, out List<(Vector3 spot, float share)> climb, out List<(Vector3 spot, float share)> way);
+        NewMobs.Split(found, OnTheMountain, out List<(Vector3 spot, float share)> climb, out List<(Vector3 spot, float share)> way);
         ClimbHeights = NewMobs.LastClimb;
         ClimbSpots = NewMobs.LastClimbSpots;
-        // The climb's share of the goats on the climb itself, as whole groups (as many as fit), the others on the way to it;
-        // where one part has too little room, its groups go to the other.
-        int onClimb = NewMobs.OnClimb(groups.Sum());
+        // The mountain's share of the goats on it, as whole groups (as many as fit), the others on the way to it; where one
+        // part has too little room, its groups go to the other.
         List<int> high = new List<int>();
         List<int> low = new List<int>();
         foreach (int size in groups)
         {
             (high.Sum() + size <= onClimb ? high : low).Add(size);
         }
+        yield return null;
         List<Vector3> taken = new List<Vector3>();
-        List<int> left = Settle(climb, high, taken, places);
-        left = Settle(way, low.Concat(left).ToList(), taken, places);
-        Settle(climb, left, taken, places);
-        OnClimb = places.SelectMany(p => p).Count(NewMobs.OnTheClimb);
-        ClimbPlaced = places.SelectMany(p => p).Where(NewMobs.OnTheClimb).Select(p => p.y).ToList();
-        return places;
+        List<int> left = Fill(climb, high);
+        yield return null;
+        left = Fill(way, low.Concat(left).ToList());
+        yield return null;
+        Fill(climb, left);
+        OnClimb = places.SelectMany(p => p).Count(OnTheMountain);
+        ClimbPlaced = places.SelectMany(p => p).Where(OnTheMountain).Select(p => p.y).ToList();
+
+        // Twice: a goat with no room beside the first of its pair (a narrow ledge) gets a spot of its own.
+        List<int> Fill(List<(Vector3 spot, float share)> stretch, List<int> sizes) => Settle(stretch, Settle(stretch, sizes, taken, places), taken, places);
     }
 
-    /// <summary>Groups of these sizes put on spots out of those found, spread along their stretch (the second of a pair beside the first); the sizes of those that found no room.</summary>
+    /// <summary>Groups of these sizes put on spots out of those found, spread along their stretch (the second of a pair beside the first); the sizes of those that found no room, and one for each second with none.</summary>
     private static List<int> Settle(List<(Vector3 spot, float share)> found, List<int> sizes, List<Vector3> taken, List<Vector3[]> places)
     {
         List<Vector3> spots = NewMobs.Spread(found, sizes.Count, GroupsApart, taken);
+        List<int> left = sizes.Skip(spots.Count).ToList();
         for (int i = 0; i < spots.Count; i++)
         {
-            places.Add(sizes[i] == 2 && Beside(spots[i], out Vector3 second) ? new[] { spots[i], second } : new[] { spots[i] });
+            if (sizes[i] == 2 && Beside(spots[i], out Vector3 second))
+            {
+                places.Add(new[] { spots[i], second });
+                continue;
+            }
+            places.Add(new[] { spots[i] });
+            if (sizes[i] == 2)
+            {
+                left.Add(1);
+            }
         }
-        return sizes.Skip(spots.Count).ToList();
+        return left;
     }
 
     /// <summary>Ground about level a little way round a spot (not a pinnacle to fall from).</summary>
@@ -345,14 +383,14 @@ internal static class Goats
     /// <summary>A spot for the second of a pair, 1.5-3 m from the first, about as level, not under the map.</summary>
     private static bool Beside(Vector3 at, out Vector3 second)
     {
-        // Where the first lives (the climb itself or the way to it), the second too, if there is room for it there.
-        bool climb = NewMobs.OnTheClimb(at);
+        // Where the first lives (the mountain or the way to it), the second too, if there is room for it there.
+        bool mountain = OnTheMountain(at);
         for (int attempt = 0; attempt < 32; attempt++)
         {
             Vector3 probe = at + Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * Random.Range(1.5f, 3f);
             if (Physics.Raycast(probe + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 4f, HelperFunctions.terrainMapMask)
                 && Vector3.Angle(hit.normal, Vector3.up) <= SpotSlope + 10f && Mathf.Abs(hit.point.y - at.y) <= 1f && Goat.RoomAt(hit.point)
-                && (attempt >= 16 || NewMobs.OnTheClimb(hit.point) == climb) && !NewMobs.UnderTheMap(hit.point))
+                && (attempt >= 16 || OnTheMountain(hit.point) == mountain) && (OnTheMountain(hit.point) ? NewMobs.InTheOpen(hit.point) : !NewMobs.UnderTheMap(hit.point)))
             {
                 second = hit.point;
                 return true;
@@ -426,6 +464,29 @@ internal static class Goats
         {
             Plugin.Log.LogError("Goats: their sounds could not be loaded: " + ex.Message);
         }
+    }
+
+    /// <summary>
+    /// What the goats are made of (their sounds, colours and shapes), made ahead behind the loading screen, a piece each step
+    /// (see <see cref="WarmUp"/>): the first one to be born took 50 ms over it.
+    /// </summary>
+    internal static IEnumerator Prepare()
+    {
+        LoadSounds();
+        yield return null;
+        _ = GoatBody.Materials;
+        yield return null;
+        _ = GoatBody.BodyMesh;
+        yield return null;
+        _ = GoatBody.TailMesh;
+        _ = GoatBody.NeckMesh;
+        yield return null;
+        _ = GoatBody.HeadMesh;
+        yield return null;
+        _ = GoatBody.Upper(0);
+        yield return null;
+        _ = GoatBody.Lower(0);
+        _ = GoatBody.HoofMesh;
     }
 
     internal static AudioClip Bleat(int which)
@@ -1286,6 +1347,12 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
     private const float SkidBrake = 12f;
     /// <summary>With no living scout this near, it stands still (nobody would see it).</summary>
     private const float AwakeDistance = 120f;
+    /// <summary>
+    /// Standing still with nobody that near, it is posed only so often (seconds), not every frame: nothing moves of it but
+    /// its head and tail, far too little to see from there, and a mountain has up to thirty of them.
+    /// </summary>
+    private const float AlonePoseEvery = 0.2f;
+    private float unposed = AlonePoseEvery;
     /// <summary>How often the host looks whether it has got under the map (fallen through a gap between the map's pieces).</summary>
     private const float MapCheckEvery = 2f;
     private float nextMapCheck;
@@ -1468,7 +1535,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         netYaw = yaw;
         posedAt = feet;
         seed = Random.Range(0f, 100f);
-        nextBleat = Time.time + Random.Range(5f, Goats.BleatEveryMax);
+        nextBleat = Now + Random.Range(5f, Goats.BleatEveryMax);
         Begin(State.Grazing, Random.Range(3f, 12f));
         BuildBody();
         voice = Source(null, Goats.BleatReach, false);
@@ -1539,25 +1606,53 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
     private void Begin(State next, float seconds)
     {
         state = next;
-        stateSince = Time.time;
-        stateUntil = Time.time + seconds;
+        stateSince = Now;
+        stateUntil = Now + seconds;
     }
+
+    /// <summary>
+    /// Frozen solid by True Final Ascent's Flash Freeze: it stands as it stood, silent, doing nothing (one in the air comes
+    /// down first; on the other players' games it gets to where the host has it).
+    /// </summary>
+    internal bool Frozen { get; private set; }
+
+    private bool AtRest => !leaping && state != State.Leaping && state != State.Falling && (photonView.IsMine || (netFeet - feet).sqrMagnitude < 0.0025f);
+
+    /// <summary>Its own clock, which stands still while it is frozen: thawed, it goes on just where it was.</summary>
+    private float Now => Time.time - frozenFor;
+    private float frozenFor;
 
     private void Update()
     {
+        Frozen = Compat.Tfa.FrozenAt(feet) && AtRest;
+        if (Frozen)
+        {
+            frozenFor += Time.deltaTime;
+            Silence();
+            return;
+        }
         if (partner == null && pair > 0)
         {
             partner = Goats.All.FirstOrDefault(g => g != null && g != this && g.pair == pair);
         }
+        bool alone = !Puppet && !Goats.AllAwake && !SomeoneWithin(AwakeDistance);
         if (photonView.IsMine)
         {
-            Think();
+            Think(alone);
         }
         else
         {
             Follow();
         }
-        Pose();
+        unposed += Time.deltaTime;
+        if (!alone || !AtRest || pace > 0.01f)
+        {
+            Pose(Time.deltaTime);
+        }
+        else if (unposed >= AlonePoseEvery)
+        {
+            Pose(unposed);
+        }
     }
 
     /// <summary>The others' games: it goes where the host says (a leap along the arc the host sent).</summary>
@@ -1565,7 +1660,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
     {
         if (leaping)
         {
-            float since = Time.time - leapStart;
+            float since = Now - leapStart;
             feet = LeapNow(since);
             if (since >= Crouch + leapSeconds + Landing)
             {
@@ -1589,9 +1684,9 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
     }
 
     /// <summary>The host's goat.</summary>
-    private void Think()
+    private void Think(bool alone)
     {
-        float now = Time.time;
+        float now = Now;
         if (state == State.Leaping)
         {
             Fly(now);
@@ -1613,7 +1708,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
                 return;
             }
         }
-        if (!SomeoneWithin(AwakeDistance) && !Puppet && !Goats.AllAwake)
+        if (alone)
         {
             speedNow = 0f;
             return;
@@ -1636,7 +1731,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
             case State.Grazing:
             case State.Standing:
                 speedNow = 0f;
-                if (!Puppet && (now >= stateUntil || (state == State.Grazing && follower && partner != null && Goats.Flat(feet, partner.feet) > 10f)))
+                if (!Puppet && (now >= stateUntil || (state == State.Grazing && Following && Goats.Flat(feet, partner.feet) > 10f)))
                 {
                     NextActivity();
                 }
@@ -1667,7 +1762,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
     internal void RPC_Bleat(int which, float pitch)
     {
         AudioClip clip = Goats.Bleat(which);
-        bleatedAt = Time.time;
+        bleatedAt = Now;
         if (voice == null || clip == null)
         {
             return;
@@ -1779,7 +1874,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
             Begin(State.Standing, Random.Range(Goats.LookMin, Goats.LookMax));
             return;
         }
-        if (follower && partner != null && Goats.Flat(feet, partner.feet) > 6f && PickNear(partner.feet, 1.5f, 4f, out Vector3 near))
+        if (Following && Goats.Flat(feet, partner.feet) > 6f && PickNear(partner.feet, 1.5f, 4f, out Vector3 near))
         {
             StartRoam(near);
             return;
@@ -1804,7 +1899,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
             heading = Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg;
         }
         bestLeft = Distance3(feet, roamTo);
-        bestSince = Time.time;
+        bestSince = Now;
         Begin(State.Roaming, 25f);
     }
 
@@ -1815,7 +1910,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
     /// </summary>
     private bool PickRoam(out Vector3 to)
     {
-        if (follower && partner != null)
+        if (Following)
         {
             return PickNear(partner.feet, 2f, 5f, out to);
         }
@@ -1945,8 +2040,16 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         }
         if (ScoutNear(feet + Forward * 0.9f, 0.9f))
         {
+            // Facing a scout it turns to its way first (or it would never get away from one standing there); with the scout
+            // on its way it turns aside, as at a wall.
+            FaceTowards(roamTo, RoamTurn);
+            if (Vector3.Angle(Forward, Vector3.ProjectOnPlane(roamTo - feet, Vector3.up)) > 5f)
+            {
+                speedNow = 0f;
+                return;
+            }
             LastStop = "a scout in the way";
-            Begin(State.Standing, Random.Range(1f, 2.5f));
+            GiveUpRoam();
             return;
         }
         if (Walk(roamTo, Goats.WalkSpeed, RoamTurn, false))
@@ -1968,6 +2071,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
     /// </summary>
     private void GiveUpRoam()
     {
+        ownWayUntil = Now + Random.Range(Goats.OwnWayMin, Goats.OwnWayMax);
         if (!backingUp && groundUp.y < RestNormal && hasRest && Distance3(feet, lastRest) > 0.5f)
         {
             Vector3 back = lastRest;
@@ -1981,6 +2085,10 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         heading += (Random.value < 0.5f ? -1f : 1f) * Random.Range(60f, 120f);
         Begin(State.Standing, Random.Range(1f, 2.5f));
     }
+
+    /// <summary>The second of a pair keeping to the first (not just after it was stopped on its way there, see <see cref="Goats.OwnWayMin"/>).</summary>
+    private bool Following => follower && partner != null && Now >= ownWayUntil;
+    private float ownWayUntil;
 
     /// <summary>For the tests: how often it went back up a face it could not get down.</summary>
     internal int BackedUp { get; private set; }
@@ -2350,7 +2458,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         leapTo = to;
         leapPeak = peak;
         leapSeconds = Mathf.Max(seconds, 0.05f);
-        leapStart = Time.time;
+        leapStart = Now;
         leaping = true;
         Vector3 flat = to - from;
         flat.y = 0f;
@@ -2566,7 +2674,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
     {
         PhotonView view = PhotonView.Find(targetView);
         Character scout = view != null ? view.GetComponent<Character>() : null;
-        rammedAt = Time.time;
+        rammedAt = Now;
         if (thud != null && Goats.RamClip != null)
         {
             thud.PlayOneShot(Goats.RamClip, Goats.RamVolume);
@@ -2628,10 +2736,10 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
     /// lowered with the horns forward to charge, lifted a little as it bleats; its tail flicks now and then. Its hooves
     /// are heard while it moves.
     /// </summary>
-    private void Pose()
+    private void Pose(float dt)
     {
-        float dt = Time.deltaTime;
-        float now = Time.time;
+        unposed = 0f;
+        float now = Now;
         float sinceLeap = now - leapStart;
         bool inLeap = leaping || state == State.Leaping;
         bool flying = inLeap && sinceLeap >= Crouch && sinceLeap < Crouch + leapSeconds;
@@ -2914,7 +3022,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         Fade(gallopLoop, moving && galloping ? Goats.GallopVolume * Mathf.Clamp01(pace / 3f) : 0f, 6f, Mathf.Clamp(0.85f + 0.15f * pace / Goats.ChargeSpeed, 0.9f, 1.1f));
         if (inLeap && sinceLeap >= Crouch + leapSeconds && landedAt < leapStart)
         {
-            landedAt = Time.time;
+            landedAt = Now;
             if (thud != null && Goats.LandClip != null)
             {
                 thud.PlayOneShot(Goats.LandClip, Goats.LandVolume);
@@ -2923,9 +3031,21 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         }
     }
 
+    /// <summary>Frozen, it falls silent at once.</summary>
+    private void Silence()
+    {
+        if (voice != null && voice.isPlaying)
+        {
+            voice.Stop();
+        }
+        Fade(walkLoop, 0f, 8f, 1f);
+        Fade(gallopLoop, 0f, 8f, 1f);
+    }
+
     private static void Fade(AudioSource source, float to, float speed, float pitch)
     {
-        if (source == null || source.clip == null)
+        // (Silent, and to stay so: nothing to tell the sound engine, which stops for every word.)
+        if (source == null || source.clip == null || (to <= 0f && source.volume <= 0f))
         {
             return;
         }
@@ -3038,7 +3158,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
             State received = (State)(byte)stream.ReceiveNext();
             if (received != state)
             {
-                stateSince = Time.time;
+                stateSince = Now;
             }
             state = received;
             netTarget = (int)stream.ReceiveNext();
@@ -3058,6 +3178,7 @@ internal sealed class GoatSpawner : MonoBehaviour, ISpawner
             return new List<PhotonView>();
         }
         done = PhotonNetwork.IsMasterClient;
-        return Goats.Spawn(transform.parent);
+        Goats.Spawn(transform.parent);
+        return new List<PhotonView>();
     }
 }

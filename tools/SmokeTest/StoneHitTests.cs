@@ -119,7 +119,7 @@ internal sealed partial class Runner
             Info("the Stone-on-snake checks are skipped", $"no Tropics here ({Map.CurrentPlace}); run with -Biome and a map number that has the Tropics");
             yield break;
         }
-        for (float until = Time.time + 10f; Time.time < until && Snakes.All.Count == 0;)
+        for (float until = Time.time + 10f; Time.time < until && (Piecemeal.Busy || Snakes.All.Count == 0);)
         {
             yield return null;
         }

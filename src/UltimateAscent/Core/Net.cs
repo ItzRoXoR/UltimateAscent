@@ -12,7 +12,7 @@ internal static class Net
 {
     internal const string Prefix = "UA.";
 
-    /// <summary>The Photon event this mod's messages travel in (the game uses 18, True Final Ascent 180-184).</summary>
+    /// <summary>The Photon event this mod's messages travel in (the game uses 18, True Final Ascent 3.4.2 146, 150, 152, 163, 174, 178, 180-186 and 197).</summary>
     internal const byte EventCode = 171;
 
     /// <summary>The player (actor number) whose message is being handled now.</summary>
@@ -100,7 +100,10 @@ internal static class Net
 
     internal static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
 
-    /// <summary>Identifies the current climb; changes on every new run and survives campfire saves.</summary>
+    private static Guid run = Guid.Empty;
+    private static string runKey;
+
+    /// <summary>Identifies the current climb; changes on every new run and survives campfire saves. (Made once: the weather asks for it hundreds of times a second.)</summary>
     internal static string RunKey
     {
         get
@@ -110,7 +113,12 @@ internal static class Net
                 return null;
             }
             Guid id = RunManager.Instance.RunId;
-            return id == Guid.Empty ? null : id.ToString("N");
+            if (id != run)
+            {
+                run = id;
+                runKey = id == Guid.Empty ? null : id.ToString("N");
+            }
+            return runKey;
         }
     }
 
@@ -128,6 +136,22 @@ internal static class Net
     {
         if (!PhotonNetwork.InRoom || PhotonNetwork.CurrentRoom == null || !PhotonNetwork.IsMasterClient)
         {
+            return;
+        }
+        if (PhotonNetwork.OfflineMode)
+        {
+            // Alone there is nobody to tell. Telling would first bring the library's list of listeners up to date, and every thing that
+            // lies in a part of the map is one: up to a fifth of a second as the first storm of a new part gathers, and far more in
+            // True Final Ascent's giant blocks (each thing gone is looked for among all of them).
+            Hashtable properties = PhotonNetwork.CurrentRoom.CustomProperties;
+            if (value != null)
+            {
+                properties[key] = value;
+            }
+            else
+            {
+                properties.Remove(key);
+            }
             return;
         }
         PhotonNetwork.CurrentRoom.SetCustomProperties(new Hashtable { [key] = value });

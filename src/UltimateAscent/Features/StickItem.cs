@@ -104,9 +104,10 @@ internal static class StickItem
     [HarmonyPatch(typeof(Item), nameof(Item.StartUsePrimary))]
     private static class SwingOnUse
     {
-        private static void Postfix(Item __instance)
+        private static void Postfix(Item __instance, bool __runOriginal)
         {
-            if (IsStick(__instance))
+            // (Not when another mod has refused the use, as True Final Ascent's Deep Freeze does.)
+            if (__runOriginal && IsStick(__instance))
             {
                 TrySwing(__instance, (target, zombie) => Knockdown);
             }

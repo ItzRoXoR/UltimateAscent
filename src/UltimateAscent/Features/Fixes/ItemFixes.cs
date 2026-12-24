@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using Peak;
+using Peak.Afflictions;
 using Photon.Pun;
 using UltimateAscent.Core;
 using UnityEngine;
@@ -26,6 +27,22 @@ namespace UltimateAscent.Features.Fixes;
 /// off. The flag's statuses and thorns now come back; the invincibility goes on after.</item>
 /// <item>Tied balloons now pop when they touch lava (a lava river, a lava pillar, or under the lava's surface) and in
 /// an explosion that reaches them (the user's).</item>
+/// <item>A lit Lantern, Faerie Lantern or Torch put in a backpack burns on there, but only the host's did: lighting one
+/// changes only its holder's copy of its data, and the host, who fills the backpack and makes what shows in it, used
+/// their own copy, still unlit, so a guest's went out. The guest's game now sends its copy just before the stash, ahead
+/// of the stash's own message, so every game has it lit when the backpack takes it (the user's).</item>
+/// <item>Numbness (a Shroomberry, a Mandrake, ascent 22's spores) hides the stamina bar on its scout's screen. The game
+/// ended it only when it ran out or the scout was revived, and a dead player's bar shows the scout they watch, so they
+/// saw nobody's for up to two minutes. A dead scout is no longer numb, nor does a Shroomberry numb one who died in the
+/// 3 s before it works (the user's; the game's blindness leaves a dead player's screen by itself).</item>
+/// <item>The looks of Sunscreen, an Energy Drink, a Heat Pack and infinite stamina (with its rainbow on the stamina bar)
+/// stayed on a dead player's screen the same way, over the scout they watch. They leave it with the scout's death (the
+/// user's).</item>
+/// <item>A coconut nobody has touched yet broke halfway when something hit it hard: the game puts an item that lies or
+/// hangs still to sleep before its Start, which is what gives an item its data, and the break stops at reading how cooked
+/// the coconut is. One half came out and the coconut stayed, whole. It has its data now before it breaks. (That is every
+/// coconut on the beach, which the game fills in its Update; later parts it fills after it, where Start comes first. The
+/// eggs of the mod's new nests are filled in an Update too.)</item>
 /// </list>
 /// </summary>
 internal static class ItemFixes
@@ -48,13 +65,59 @@ internal static class ItemFixes
     internal static int BalloonsPopped;
     internal static string LastPop = "";
 
+    /// <summary>For the tests: lit lanterns whose data a guest's game sent ahead of putting them in a backpack.</summary>
+    internal static int LanternsSentAhead;
+
+    /// <summary>For the tests: a dead scout's own effects stay on its player's screen, as in the game (and the banana peel's darkness).</summary>
+    internal static bool ShownPastDeath;
+
+    /// <summary>The dead scout's effects whose looks have been taken off the screen.</summary>
+    private static readonly HashSet<Affliction> offScreen = new HashSet<Affliction>();
+
     private static readonly HashSet<string> exploded = new HashSet<string>();
+
+    /// <summary>
+    /// Every frame: this game's scout, once dead, is not numb, and the looks of its other effects go off the screen. Those
+    /// effects themselves run on: the game gives a scout revived before they are over the drowsiness that follows an
+    /// Energy Drink or a lollipop, and ended here it would be gone.
+    /// </summary>
+    internal static void Tick()
+    {
+        Character local = Character.localCharacter;
+        GUIManager screen = GUIManager.instance;
+        if (local == null || !local.data.dead || screen == null || ShownPastDeath)
+        {
+            offScreen.Clear();
+            return;
+        }
+        local.refs.afflictions.RemoveAffliction(Affliction.AfflictionType.Numb);
+        foreach (Affliction effect in local.refs.afflictions.afflictionList)
+        {
+            if (!offScreen.Add(effect))
+            {
+                continue;
+            }
+            switch (effect)
+            {
+                case Affliction_Sunscreen _:
+                    screen.EndSunscreen();
+                    break;
+                case Affliction_FasterBoi _:
+                    screen.EndEnergyDrink();
+                    break;
+                case Affliction_AdjustColdOverTime _:
+                    screen.EndHeat();
+                    break;
+                case Affliction_InfiniteStamina _:
+                    screen.EndSugarRush();
+                    break;
+            }
+        }
+    }
 
     internal static void Reset()
     {
         exploded.Clear();
-        lavas.Clear();
-        lavasFound = float.NegativeInfinity;
     }
 
     private static readonly RaycastHit[] dropHits = new RaycastHit[16];
@@ -62,13 +125,10 @@ internal static class ItemFixes
     private static int DropMask => HelperFunctions.AllPhysicalExceptCharacter | LayerMask.GetMask("InvisWall");
 
     /// <summary>Where an item dropped at this spot appears: there, or just short of the first thing solid between the dropper's middle and there.</summary>
-    internal static Vector3 ClearDrop(Character dropper, Vector3 spot)
+    private static Vector3 ClearDrop(Character dropper, Vector3 spot) => dropper == null ? spot : ClearDrop(dropper.Center, spot, dropper.data.currentItem);
+
+    internal static Vector3 ClearDrop(Vector3 from, Vector3 spot, Item held)
     {
-        if (dropper == null)
-        {
-            return spot;
-        }
-        Vector3 from = dropper.Center;
         Vector3 way = spot - from;
         float length = way.magnitude;
         if (length < DropShort)
@@ -76,7 +136,6 @@ internal static class ItemFixes
             return spot;
         }
         Vector3 direction = way / length;
-        Item held = dropper.data.currentItem;
         float nearest = float.PositiveInfinity;
         int count = Physics.SphereCastNonAlloc(from, DropRadius, direction, dropHits, length, DropMask, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < count; i++)
@@ -265,20 +324,12 @@ internal static class ItemFixes
         }
     }
 
-    private static readonly List<Lava> lavas = new List<Lava>();
-    private static float lavasFound = float.NegativeInfinity;
     private static readonly AccessTools.FieldRef<Lava, Bounds> LavaBounds = AccessTools.FieldRefAccess<Lava, Bounds>("bounds");
 
     /// <summary>Whether a spot is under a lava's surface, inside its area (as the game takes a scout to be in it).</summary>
     internal static bool InLava(Vector3 spot)
     {
-        if (Time.time - lavasFound > 2f)
-        {
-            lavasFound = Time.time;
-            lavas.Clear();
-            lavas.AddRange(UnityEngine.Object.FindObjectsByType<Lava>(FindObjectsSortMode.None));
-        }
-        foreach (Lava lava in lavas)
+        foreach (Lava lava in WholeMap.All<Lava>())
         {
             if (lava == null || !lava.isActiveAndEnabled)
             {
@@ -330,5 +381,53 @@ internal static class ItemFixes
                 }
             }
         }
+    }
+
+    /// <summary>An item the game put to sleep before its Start has no data yet: it gets it here, as in Item.GetData, and the break goes on to its end.</summary>
+    [HarmonyPatch(typeof(Breakable), nameof(Breakable.Break))]
+    private static class UntouchedBreaks
+    {
+        private static void Prefix(Breakable __instance)
+        {
+            Item item = __instance.item;
+            if (item != null && item.data == null)
+            {
+                item.data = new ItemInstanceData(Guid.NewGuid());
+                ItemInstanceDataHandler.AddInstanceData(item.data);
+            }
+        }
+    }
+
+    /// <summary>Into a backpack on the ground (or held by someone).</summary>
+    [HarmonyPatch(typeof(Backpack), nameof(Backpack.Stash))]
+    private static class LitIntoBackpack
+    {
+        private static void Prefix(Character interactor) => SendLanternAhead(interactor);
+    }
+
+    /// <summary>Into a backpack on someone's back.</summary>
+    [HarmonyPatch(typeof(CharacterBackpackHandler), nameof(CharacterBackpackHandler.StashInBackpack))]
+    private static class LitIntoWornBackpack
+    {
+        private static void Prefix(Character interactor) => SendLanternAhead(interactor);
+    }
+
+    /// <summary>
+    /// A guest about to put the lantern in their hands in a backpack: their copy of its data (lit or not, its fuel) goes
+    /// to every other game first, by the game's own message, which the host then fills the backpack from.
+    /// </summary>
+    private static void SendLanternAhead(Character interactor)
+    {
+        if (!PhotonNetwork.InRoom || PhotonNetwork.IsMasterClient || interactor == null || !interactor.IsLocal)
+        {
+            return;
+        }
+        Item item = interactor.data.currentItem;
+        if (item == null || item.data == null || item.photonView == null || !item.TryGetComponent(out Lantern _))
+        {
+            return;
+        }
+        item.photonView.RPC(nameof(Item.SetItemInstanceDataRPC), RpcTarget.Others, item.data);
+        LanternsSentAhead++;
     }
 }

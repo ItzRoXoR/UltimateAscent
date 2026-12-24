@@ -381,6 +381,9 @@ internal static class SnakeParalysis
         return text;
     }
 
+    /// <summary>The icon, ahead of the first bite (see <see cref="WarmUp"/>).</summary>
+    internal static void Prepare() => IconSprite();
+
     private static Sprite IconSprite()
     {
         if (sprite != null || spriteFailed)

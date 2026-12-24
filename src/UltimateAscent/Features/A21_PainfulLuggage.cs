@@ -24,9 +24,11 @@ internal static class A21_PainfulLuggage
     /// <summary>For the tests: the next clown chest's trick (see <see cref="PickTrick"/>), once.</summary>
     internal static int? NextTrick;
 
-    private static void Prefix(Luggage __instance, Character interactor)
+    // Last: a suitcase another mod keeps shut does not hurt (True Final Ascent: too heavy for a Mini scout alone).
+    [HarmonyPriority(Priority.Last)]
+    private static void Prefix(Luggage __instance, Character interactor, bool __runOriginal)
     {
-        if (!Rules.Enabled(Lvl.PainfulLuggage) || !Rules.Owns(interactor) || __instance.state != Luggage.LuggageState.Closed || Compat.Tfa.Spawned(__instance))
+        if (!__runOriginal || !Rules.Enabled(Lvl.PainfulLuggage) || !Rules.Owns(interactor) || __instance.state != Luggage.LuggageState.Closed || Compat.Tfa.Spawned(__instance))
         {
             return;
         }

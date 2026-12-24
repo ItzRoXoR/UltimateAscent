@@ -10,16 +10,19 @@ using Zorro.Core;
 namespace UltimateAscent.Features;
 
 /// <summary>
-/// Snakes in the Tropics: 25 on the ground, seven in ten of them on the climb itself (spread all the way up it), and 9
+/// Snakes in the Tropics: 25 on the ground, eight in ten of them on the mountain (spread evenly all the way up it), and 9
 /// in the giant trees; on every ascent, below 17 half as strong and a third slower to chase (see <see cref="NewMobs"/>).
 /// <list type="bullet">
-/// <item>Ground snakes (about 1.4 m long, 11 cm thick) never sleep: they slither around, and once they see a scout (as near as a
-/// scorpion notices one) they chase them. A bite: 10 injury, then 40 poison over 10 s. Each lives where a scout can stand,
-/// on the map's ground or one of its rocks (never a tree, its crown or a vine) with plants or the game's grass near; they crawl up and down the cliffs too, winding
+/// <item>Ground snakes (about 1.4 m long, 11 cm thick) never sleep: they slither around, and once they see a scout within
+/// 10 m they chase them. A bite: 10 injury, then 40 poison over 10 s (what stops the game's
+/// own poison over time stops it: most cures, a lit Faerie Lantern). Each lives where a scout can stand,
+/// on the map's ground or one of its rocks (never a tree, its crown or a vine), by plants or the game's grass where there are any; they crawl up and down the cliffs too, winding
 /// along the rock (at most 1.5 m/s there), to wherever they wander within 10 m above or below their spot, and after a
 /// scout above or below them (they strike only once off the cliff).</item>
+/// <item>After a scout it cannot crawl straight at (up a tree, on a vine, on a ledge), either kind looks for a way there over
+/// rock, trunks, branches and vines and follows it; with none it slithers round beneath them (see SnakePaths.cs).</item>
 /// <item>Snakes never leave the Tropics: they stop where the Tropics' ground ends, and give up a scout who goes beyond it.</item>
-/// <item>Tree snakes (about 3.6 m long, 28 cm thick) sleep curled up in a ball on a branch of the giant trees (the Tropics' 90-110 m tall ones; where there are none, they live on the ground); when a scout comes within 5 m they hiss for 2 s, still curled up where they are, then uncoil, raising the head towards them, jump at them and
+/// <item>Tree snakes (about 3.6 m long, 28 cm thick) sleep curled up in a ball on a branch of the giant trees (the Tropics' 90-110 m tall ones; where there are none, they live on the ground); when a scout comes within 8 m they hiss for 2 s, still curled up where they are, then uncoil, raising the head towards them, jump at them and
 /// chase; once the scout is 15 m away they crawl back to the foot of their tree and climb it as snakes do, winding up the
 /// trunk and along the branches, back to their spot to sleep. A bite: 30 injury, then for 2 minutes the scout
 /// collapses (the game's knock-down, as from the Roots' mushrooms) for 4 s every 15-30 s (another bite meanwhile starts the
@@ -61,7 +64,12 @@ internal static class Snakes
     internal const float FirstCollapseMax = 15f;
 
     // Hunting.
-    internal const float TreeWakeDistance = 5f;
+    /// <summary>A ground snake goes for a scout it sees this near.</summary>
+    internal const float GroundNoticeDistance = 10f;
+    /// <summary>A tree snake wakes for a scout this near...</summary>
+    internal const float TreeWakeDistance = 8f;
+    /// <summary>...and sleeps on if they are gone beyond this before it has hissed and uncoiled (so it never leaps further).</summary>
+    internal const float TreeLosesDistance = 10f;
     /// <summary>A tree snake that notices a scout hisses this long first, curled up where it is (it does not move).</summary>
     internal const float HissSeconds = 2f;
     /// <summary>A tree snake takes this long to uncoil, raising its head towards the scout, before it strikes.</summary>
@@ -100,23 +108,43 @@ internal static class Snakes
     internal static float ChaseSpeed(bool tree) => (tree ? TreeChaseSpeed : GroundChaseSpeed) * NewMobs.SnakeChase;
     /// <summary>Calm, a snake wanders within this distance of its spot.</summary>
     internal const float WanderRange = 40f;
-    internal const float FallbackSight = 8f;
 
-    /// <summary>The ground snakes, and the tree snakes (a tree snake with no tree to live in lives on the ground).</summary>
+    /// <summary>
+    /// The ground snakes, and the tree snakes (a tree snake with no tree to live in lives on the ground). Those there are
+    /// more of in a Tropics that True Final Ascent's Builder made larger (see <see cref="NewMobs.More"/>) live on the ground:
+    /// it has no more giant trees.
+    /// </summary>
     internal const int GroundCount = 25;
     internal const int TreeCount = 9;
 
     // Where the ground snakes live: the Tropics' ground (no steeper than 30 degrees, about level round it, not in water)
-    // along the way from their first campfire to their last, 15 m or more from both, 4 m or more apart; where a scout
+    // along the way from their first campfire to their last, 15 m or more from both, 25 m or more apart where there is
+    // room for it (never under 4 m); where a scout
     // can stand (room for one standing there), on the map's own ground or one of its rocks (halfway up the Tropics'
-    // cliff its ledges are rocks), never a giant tree, its crown, a vine or a log; with plants growing near (a bush, weed,
-    // monstera, ivy, palm or small tree within 6 m), or among the game's grass blades (this many within about a metre),
-    // which grow almost only on the jungle floor.
+    // cliff its ledges are rocks), never a giant tree, its crown, a vine or a log; rather with plants growing near (a bush,
+    // weed, monstera, ivy, palm or small tree within 6 m), or among the game's grass blades (this many within about a
+    // metre), than without, but much of the mountain is bare.
     private const int SpotTries = 3000;
     private const float SpotSpread = 70f;
     private const float SpotSlope = 30f;
     private const float AwayFromCampfires = 15f;
-    private const float SnakesApart = 4f;
+    /// <summary>How far apart they live: the furthest of these there is room for.</summary>
+    private static readonly float[] SnakesApart = { 25f, 18f, 12f, 8f, 4f };
+
+    /// <summary>
+    /// Of the ground snakes this share lives on the mountain (see <see cref="NewMobs.MountainBetween"/>; where there is
+    /// none, they live all along the way), the rest on the way to it. Its height is split into as many bands as snakes
+    /// live on it.
+    /// </summary>
+    internal const float MountainShare = 0.8f;
+
+    /// <summary>How many of so many ground snakes live on the mountain (and of those more there, see <see cref="NewMobs.OnClimb(int, int, Transform, float)"/>).</summary>
+    internal static int OnMountain(int count, int more = 0, Transform part = null) => NewMobs.OnClimb(count, more, part, MountainShare);
+
+    /// <summary>From which height to which the mountain goes, as the ground snakes last spawned (none: an endless foot).</summary>
+    internal static (float foot, float top) Mountain = NewMobs.NoMountain;
+
+    internal static bool OnTheMountain(Vector3 spot) => spot.y >= Mountain.foot;
     private const float ScoutRadius = 0.3f;
     private const float ScoutHeight = 1.7f;
     internal const int GrassBlades = 6;
@@ -125,27 +153,27 @@ internal static class Snakes
     /// <summary>The map's groups of plants the snakes keep near: its bushes (and berry bushes), weeds, monsteras, ivy, berry vines, palms and small trees.</summary>
     private static readonly string[] PlantGroups = { "Bushes", "Weed", "Monsteras", "Ivy", "ClusterBerries", "Palms", "Trees", "Trees_Tall", "Trees_RockOnly" };
 
-    /// <summary>For the tests: the ground snakes' spots found when they spawned, how many places were looked at, how many were put on the climb itself.</summary>
+    /// <summary>For the tests: the ground snakes' spots found when they spawned, how many places were looked at, how many were put on the mountain.</summary>
     internal static int SpotsFound;
     internal static int SpotsTried;
     internal static int OnClimb;
 
-    /// <summary>For the tests: the heights of the lowest and the highest spot found on the climb when they spawned.</summary>
+    /// <summary>For the tests: the mountain's foot and top as they spawned, how many spots were found in each tenth of its height, and the heights of those taken.</summary>
     internal static (float low, float high) ClimbHeights;
     internal static string ClimbSpots = "";
     internal static List<float> ClimbPlaced = new List<float>();
 
-    /// <summary>For the tests: of the places looked at, those passed over for want of room for a scout, of the map's ground or rock, of plants near; the spots among the game's grass blades.</summary>
+    /// <summary>For the tests: of the places looked at, those passed over for want of room for a scout, of the map's ground or rock; the spots with no plants near, and those among the game's grass blades.</summary>
     internal static int NoRoom;
     internal static int NoGround;
     internal static int NoPlants;
     internal static int WithBlades;
 
-    /// <summary>For the log: of the places otherwise fit, those on the climb itself, and those of them with plants or grass.</summary>
+    /// <summary>For the log: the spots found on the mountain, and those of them with plants or grass.</summary>
     internal static int ClimbLooked;
     internal static int ClimbGreen;
 
-    /// <summary>For the tests: the places on the climb otherwise fit: their height, the nearest plant (level distance, within 16 m), grass blades there.</summary>
+    /// <summary>For the tests: the spots found on the mountain: their height, the nearest plant (level distance, within 16 m), grass blades there.</summary>
     internal static readonly List<(float height, float plant, bool blades)> ClimbCandidates = new List<(float, float, bool)>();
 
     /// <summary>The Tropics' grass and plants, gathered when the ground snakes spawn (for the tests too).</summary>
@@ -163,9 +191,12 @@ internal static class Snakes
         internal int Plants;
         private const float PlantCell = 4f;
 
-        internal Greenery(Transform segment)
+        /// <summary>The game's grass blades, all over the map.</summary>
+        internal IEnumerator GatherGrass()
         {
-            foreach (GrassChunk chunk in Object.FindObjectsByType<GrassChunk>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            GrassChunk[] chunks = WholeMap.All<GrassChunk>();
+            yield return null;
+            foreach (GrassChunk chunk in chunks)
             {
                 if (chunk == null || chunk.GrassPoints == null)
                 {
@@ -175,24 +206,23 @@ internal static class Snakes
                 {
                     long key = Key(blade.worldPos.x, blade.worldPos.y, blade.worldPos.z, 1f);
                     grass[key] = grass.TryGetValue(key, out int n) ? n + 1 : 1;
-                    Blades++;
+                    if (++Blades % 1024 == 0 && Piecemeal.FrameUsedUp)
+                    {
+                        yield return null;
+                    }
                 }
             }
-            foreach (Transform part in segment.GetComponentsInChildren<Transform>(false))
+        }
+
+        internal void AddPlant(Vector3 at)
+        {
+            long key = Key(at.x, at.y, at.z, PlantCell);
+            if (!plants.TryGetValue(key, out List<Vector3> here))
             {
-                Transform group = part.parent;
-                if (group == null || System.Array.IndexOf(PlantGroups, group.name) < 0)
-                {
-                    continue;
-                }
-                long key = Key(part.position.x, part.position.y, part.position.z, PlantCell);
-                if (!plants.TryGetValue(key, out List<Vector3> here))
-                {
-                    plants[key] = here = new List<Vector3>();
-                }
-                here.Add(part.position);
-                Plants++;
+                plants[key] = here = new List<Vector3>();
             }
+            here.Add(at);
+            Plants++;
         }
 
         private static long Key(float x, float y, float z, float cell) => Key(Mathf.FloorToInt(x / cell), Mathf.FloorToInt(y / cell), Mathf.FloorToInt(z / cell));
@@ -317,6 +347,7 @@ internal static class Snakes
 
     private static Item scorpionPrefab;
     private static bool scorpionLooked;
+    private static readonly Dictionary<string, ParticleSystem> scorpionParts = new Dictionary<string, ParticleSystem>();
 
     /// <summary>A copy of one of the scorpion's sting effects on a snake's head, sized for it (none if the scorpion is not found).</summary>
     internal static ParticleSystem ScorpionEffect(string name, Transform parent, Vector3 at, float radius)
@@ -326,8 +357,11 @@ internal static class Snakes
             scorpionLooked = true;
             scorpionPrefab = SingletonAsset<ItemDatabase>.Instance.Objects.FirstOrDefault(i => i != null && i.GetComponentInChildren<Scorpion>(true) != null);
         }
-        Transform source = scorpionPrefab != null ? scorpionPrefab.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name) : null;
-        ParticleSystem template = source != null ? source.GetComponent<ParticleSystem>() : null;
+        if (!scorpionParts.TryGetValue(name, out ParticleSystem template))
+        {
+            Transform source = scorpionPrefab != null ? scorpionPrefab.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name) : null;
+            scorpionParts[name] = template = source != null ? source.GetComponent<ParticleSystem>() : null;
+        }
         if (template == null)
         {
             return null;
@@ -410,99 +444,115 @@ internal static class Snakes
         }
     }
 
-    /// <summary>The host's spawn of the Tropics' snakes (when they live in this climb).</summary>
-    internal static List<PhotonView> Spawn(Transform segment)
+    /// <summary>
+    /// The host's spawn of the Tropics' snakes (when they live in this climb). Their places are looked for a little every
+    /// frame (see <see cref="Piecemeal"/>), so they come a few seconds after the Tropics begin.
+    /// </summary>
+    internal static void Spawn(Transform segment)
+    {
+        if (segment != null && PhotonNetwork.IsMasterClient && On && Register())
+        {
+            Piecemeal.Begin("the snakes", Spawning(segment), () => segment != null && segment.gameObject.activeInHierarchy);
+        }
+    }
+
+    private static IEnumerator Spawning(Transform segment)
     {
         List<PhotonView> spawned = new List<PhotonView>();
-        if (segment == null || !PhotonNetwork.IsMasterClient || !On || !Register())
-        {
-            return spawned;
-        }
         Physics.SyncTransforms();
         int inTrees = TreeCount;
-        List<TreeHome> branches = TreeHomes(segment, inTrees);
+        List<Transform> giants = new List<Transform>();
+        Greenery green = new Greenery();
+        yield return LookThrough(segment, giants, green);
+        List<TreeHome> branches = new List<TreeHome>();
+        yield return TreeHomes(branches, giants, inTrees);
         if (branches.Count < inTrees)
         {
             Plugin.Debug($"Snakes: {branches.Count} of {inTrees} tree snakes found a way up the giant trees; the rest live on the ground.");
         }
         int grounded = GroundCount + inTrees - branches.Count;
-        foreach (TreeHome tree in branches)
-        {
-            spawned.Add(Make(Kind.Tree, tree.spot, tree.way, tree.facesOut));
-        }
         ClimbingWays = branches.Count(b => b.way != null);
-        List<Vector3> grounds = GroundSpots(segment, grounded);
-        foreach (Vector3 spot in grounds)
+        List<Vector3> grounds = new List<Vector3>();
+        yield return GroundSpots(grounds, segment, grounded, NewMobs.More(GroundCount + TreeCount, segment), green);
+        yield return null;
+        for (int i = 0; i < branches.Count + grounds.Count; i++)
         {
-            spawned.Add(Make(Kind.Ground, spot));
+            if (Piecemeal.FrameUsedUp)
+            {
+                yield return null;
+            }
+            PhotonView snake = i < branches.Count ? Make(Kind.Tree, branches[i].spot, branches[i].way, branches[i].facesOut) : Make(Kind.Ground, grounds[i - branches.Count]);
+            Map.LeaveWithThisPart(snake);
+            spawned.Add(snake);
         }
         spawned.RemoveAll(v => v == null);
         Spawned += spawned.Count;
-        Plugin.Log.LogInfo($"New mobs: {spawned.Count} snakes in {segment.name} ({branches.Count} in trees, {grounds.Count} on the ground: {OnClimb} on the climb itself, "
-            + $"{grounds.Count - OnClimb} on the way to it; {SpotsFound} spots found in {SpotsTried} places looked at ({WithBlades} among the game's grass blades), passed over for want of room "
-            + $"for a scout {NoRoom}, of the map's ground or rock {NoGround}, of plants near {NoPlants} (on the climb {ClimbGreen} of {ClimbLooked} green); "
+        Plugin.Log.LogInfo($"New mobs: {spawned.Count} snakes in {segment.name} ({branches.Count} in trees, {grounds.Count} on the ground: {OnClimb} on the mountain, "
+            + $"{grounds.Count - OnClimb} on the way to it; {SpotsFound} spots found in {SpotsTried} places looked at ({WithBlades} among the game's grass blades, {NoPlants} with no plants near), passed over for want of room "
+            + $"for a scout {NoRoom}, of the map's ground or rock {NoGround} (on the mountain {ClimbGreen} of {ClimbLooked} green); "
             + $"{Green?.Blades ?? 0} grass blades and {Green?.Plants ?? 0} plants in the map).");
-        return spawned;
+    }
+
+    /// <summary>A place for a ground snake: how far along the way between the campfires it lies, and whether plants or grass grow there.</summary>
+    private struct Place
+    {
+        internal Vector3 At;
+        internal float Share;
+        internal bool Green;
     }
 
     /// <summary>
     /// The ground snakes' spots: the Tropics' own ground (no steeper than 30 degrees, about level round it, not in water,
-    /// never on a giant tree or its crown), where a scout can stand, on the map's ground or a rock of it with a plant
-    /// near, found along the way from their first campfire to their last; seven in ten on the climb itself
-    /// (the Tropics' wall up to their campfire, spread all the way up it), the rest on the jungle floor before it, spread
-    /// along it, 4 m or more apart (see <see cref="NewMobs.Place"/>).
+    /// never on a giant tree or its crown), where a scout can stand, on the map's ground or a rock of it, found along the
+    /// way from their first campfire to their last. Eight in ten on the mountain, one in each band of its height, the rest
+    /// on the way to it, spread along it; far apart, and by plants rather than not (see <see cref="Choose"/>). Those more
+    /// than so many are what a larger block has more of (see <see cref="NewMobs.More"/>). The plants are those found in a
+    /// look through the part of the map (<see cref="LookThrough"/>), done here if there has been none.
     /// </summary>
-    private static List<Vector3> GroundSpots(Transform segment, int count)
+    private static IEnumerator GroundSpots(List<Vector3> placed, Transform segment, int count, int more = 0, Greenery plants = null)
     {
         OnClimb = SpotsFound = SpotsTried = 0;
         if (!Map.WayThrough(segment, (int)Segment.Tropics, out Vector3 a, out Vector3 b))
         {
             Plugin.Log.LogWarning("Snakes: the Tropics' campfires were not found; no ground snakes.");
-            return new List<Vector3>();
+            yield break;
         }
-        Vector3 along = b - a;
-        along.y = 0f;
-        float length = along.magnitude;
-        if (length < 1f)
+        if (Goats.Flat(a, b) < 1f)
         {
-            return new List<Vector3>();
+            yield break;
         }
-        along /= length;
-        Vector3 across = Vector3.Cross(Vector3.up, along);
-        float top = Mathf.Max(a.y, b.y) + 200f;
-        float depth = top - Mathf.Min(a.y, b.y) + 150f;
-        WaterZone[] water = Object.FindObjectsByType<WaterZone>(FindObjectsSortMode.None);
-        Green = new Greenery(segment);
+        // (Each look through the whole scene in a frame of its own.)
+        yield return null;
+        Mountain = NewMobs.MountainBetween(a, b);
+        WaterZone[] water = Map.Water();
+        yield return null;
+        Green = plants;
+        if (Green == null)
+        {
+            Green = new Greenery();
+            yield return LookThrough(segment, new List<Transform>(), Green);
+        }
+        yield return Green.GatherGrass();
+        yield return null;
         NoRoom = NoGround = NoPlants = WithBlades = ClimbLooked = ClimbGreen = 0;
         ClimbCandidates.Clear();
-        List<(Vector3 spot, float share)> found = new List<(Vector3, float)>();
-        SpotsTried = SpotTries;
-        for (int i = 0; i < SpotTries; i++)
+        int bands = Mathf.Max(OnMountain(count, more, segment), 1);
+        List<Place> found = new List<Place>();
+        yield return NewMobs.LookAlong(a, b, SpotSpread, 200f, SpotTries, Mountain, bands, (hit, share, first) =>
         {
-            float share = Random.value;
-            Vector3 probe = a + along * (share * length) + across * Random.Range(-SpotSpread, SpotSpread);
-            // Every surface down the line, not only the first from above: the ledges of the climb under the rock above
-            // them, the ground under a tree's crown (those buried in the map's rock passed over).
-            List<RaycastHit> surfaces = Goat.Surfaces(new Vector3(probe.x, top, probe.z), depth, SurfacesDown);
-            for (int s = 0; s < surfaces.Count; s++)
+            if (!Fit(hit, first, out bool green))
             {
-                RaycastHit hit = surfaces[s];
-                if (!Fit(hit, s == 0))
-                {
-                    continue;
-                }
-                found.Add((hit.point, share));
+                return false;
             }
-        }
+            found.Add(new Place { At = hit.point, Share = share, Green = green });
+            return true;
+        }, looked => SpotsTried = looked);
         SpotsFound = found.Count;
-        List<Vector3> placed = NewMobs.Place(found, count, SnakesApart, out OnClimb);
-        ClimbHeights = NewMobs.LastClimb;
-        ClimbSpots = NewMobs.LastClimbSpots;
-        ClimbPlaced = NewMobs.LastClimbPlaced;
-        return placed;
+        yield return Choose(placed, found, count + more, bands);
 
-        bool Fit(RaycastHit hit, bool first)
+        bool Fit(RaycastHit hit, bool first, out bool green)
         {
+            green = false;
             if (Vector3.Angle(hit.normal, Vector3.up) > SpotSlope || InGiantTree(hit.collider)
                 || !Map.TryGetBiome(hit.collider, out Biome.BiomeType biome) || biome != Biome.BiomeType.Tropics
                 || Goats.Flat(hit.point, a) < AwayFromCampfires || Goats.Flat(hit.point, b) < AwayFromCampfires
@@ -521,30 +571,140 @@ internal static class Snakes
                 NoGround++;
                 return false;
             }
-            if (!first && NewMobs.UnderTheMap(hit.point))
+            if (!first && !NewMobs.InTheOpen(hit.point))
             {
                 return false;
             }
-            bool climb = NewMobs.OnTheClimb(hit.point);
-            ClimbLooked += climb ? 1 : 0;
             bool blades = Green.GrassAt(hit.point) >= GrassBlades;
-            if (climb)
+            green = blades || !float.IsInfinity(Green.PlantNear(hit.point, PlantsNear));
+            NoPlants += green ? 0 : 1;
+            WithBlades += blades ? 1 : 0;
+            if (OnTheMountain(hit.point))
             {
+                ClimbLooked++;
+                ClimbGreen += green ? 1 : 0;
                 ClimbCandidates.Add((hit.point.y, Green.PlantNear(hit.point, 16f), blades));
             }
-            if (!blades && float.IsInfinity(Green.PlantNear(hit.point, PlantsNear)))
-            {
-                NoPlants++;
-                return false;
-            }
-            WithBlades += blades ? 1 : 0;
-            ClimbGreen += climb ? 1 : 0;
             return true;
         }
     }
 
-    /// <summary>How many surfaces down each look for the ground snakes' spots are tried.</summary>
-    private const int SurfacesDown = 6;
+    /// <summary>Which band of the mountain's height (of so many) this height is in.</summary>
+    private static int BandOf(float height, int bands) => NewMobs.BandOf(height, Mountain, bands);
+
+    /// <summary>
+    /// The snakes' spots out of those found: one in each band of the mountain's height (the bands with the fewest to choose
+    /// from first; for a band with none, one where the mountain is emptiest), then the rest along the way to it, one in each
+    /// stretch. Where one part has too little room, the other takes the rest.
+    /// </summary>
+    private static IEnumerator Choose(List<Vector3> placed, List<Place> found, int count, int bands)
+    {
+        List<Place> mountain = found.Where(f => OnTheMountain(f.At)).ToList(), way = found.Where(f => !OnTheMountain(f.At)).ToList();
+        if (mountain.Count > 0)
+        {
+            int without = 0;
+            foreach (List<Place> band in mountain.GroupBy(f => BandOf(f.At.y, bands)).Select(g => g.ToList()).OrderBy(g => g.Count))
+            {
+                if (Piecemeal.FrameUsedUp)
+                {
+                    yield return null;
+                }
+                without += Take(band, placed) ? 0 : 1;
+            }
+            without += bands - mountain.Select(f => BandOf(f.At.y, bands)).Distinct().Count();
+            while (without > 0 && TakeEmptiest(mountain, placed))
+            {
+                without--;
+                if (Piecemeal.FrameUsedUp)
+                {
+                    yield return null;
+                }
+            }
+        }
+        if (way.Count > 0)
+        {
+            int rest = count - placed.Count;
+            float from = way.Min(f => f.Share), stretch = Mathf.Max(way.Max(f => f.Share) - from, 1e-3f) / Mathf.Max(rest, 1);
+            for (int part = 0; part < rest; part++)
+            {
+                if (Piecemeal.FrameUsedUp)
+                {
+                    yield return null;
+                }
+                Take(way.Where(f => Mathf.Min((int)((f.Share - from) / stretch), rest - 1) == part).ToList(), placed);
+            }
+            while (placed.Count < count && TakeEmptiest(way, placed))
+            {
+                if (Piecemeal.FrameUsedUp)
+                {
+                    yield return null;
+                }
+            }
+        }
+        while (placed.Count < count && TakeEmptiest(mountain, placed))
+        {
+            if (Piecemeal.FrameUsedUp)
+            {
+                yield return null;
+            }
+        }
+        OnClimb = placed.Count(OnTheMountain);
+        ClimbHeights = Mountain;
+        int[] tenths = new int[10];
+        foreach (Place place in mountain)
+        {
+            tenths[BandOf(place.At.y, 10)]++;
+        }
+        ClimbSpots = string.Join(" ", tenths);
+        ClimbPlaced = placed.Where(OnTheMountain).Select(p => p.y).ToList();
+    }
+
+    /// <summary>One of these places, as far from those taken as there is room for; of those that far off, one with plants if there is any. None under the map.</summary>
+    private static bool Take(List<Place> places, List<Vector3> placed)
+    {
+        foreach (float apart in SnakesApart)
+        {
+            List<Place> open = places.Where(f => placed.All(p => (p - f.At).sqrMagnitude >= apart * apart)).ToList();
+            if (TakeOne(open, placed))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>One of the places furthest from all those taken.</summary>
+    private static bool TakeEmptiest(List<Place> places, List<Vector3> placed)
+    {
+        float least = SnakesApart[SnakesApart.Length - 1];
+        List<(Place place, float off)> open = places.Select(f => (f, placed.Count == 0 ? float.MaxValue : placed.Min(p => Vector3.Distance(p, f.At)))).Where(f => f.Item2 >= least).OrderByDescending(f => f.Item2).ToList();
+        for (int from = 0; from < open.Count; from += 5)
+        {
+            if (TakeOne(open.Skip(from).Take(5).Select(o => o.place).ToList(), placed))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool TakeOne(List<Place> open, List<Vector3> placed)
+    {
+        while (open.Count > 0)
+        {
+            List<Place> green = open.Where(f => f.Green).ToList();
+            List<Place> from = green.Count > 0 ? green : open;
+            Place chosen = from[Random.Range(0, from.Count)];
+            if (OnTheMountain(chosen.At) ? NewMobs.InTheOpen(chosen.At) : !NewMobs.UnderTheMap(chosen.At))
+            {
+                placed.Add(chosen.At);
+                return true;
+            }
+            NewMobs.UnderMapSpots++;
+            open.Remove(chosen);
+        }
+        return false;
+    }
 
     /// <summary>Ground about level a little way round a spot (not a ledge's edge or a branch).</summary>
     private static bool LevelAround(Vector3 at)
@@ -586,26 +746,47 @@ internal static class Snakes
         return false;
     }
 
-    /// <summary>The giant trees of this part of the map, each as its solid parts (trunk, branches, the clumps of its crown).</summary>
-    private static List<Collider[]> GiantTrees(Transform segment)
+    /// <summary>
+    /// One look through a part of the map, thing by thing (some 60,000; asked for all at once they alone stopped the game
+    /// for a moment): its giant trees, and the plants of its groups of them (see <see cref="PlantGroups"/>).
+    /// </summary>
+    private static IEnumerator LookThrough(Transform segment, List<Transform> giants, Greenery green)
     {
-        List<Collider[]> trees = new List<Collider[]>();
-        foreach (Transform t in segment.GetComponentsInChildren<Transform>(false))
+        Stack<(Transform thing, bool ofTree)> open = new Stack<(Transform, bool)>();
+        open.Push((segment, false));
+        int looked = 0;
+        while (open.Count > 0)
         {
-            bool tree = t.name.IndexOf(GiantTreeName, System.StringComparison.OrdinalIgnoreCase) >= 0
-                && t.name.IndexOf("Crown", System.StringComparison.OrdinalIgnoreCase) < 0;
-            bool inTree = t.parent != null && t.parent.name.IndexOf(GiantTreeName, System.StringComparison.OrdinalIgnoreCase) >= 0;
-            if (!tree || inTree)
+            (Transform thing, bool ofTree) = open.Pop();
+            if (++looked % 64 == 0 && Piecemeal.FrameUsedUp)
+            {
+                yield return null;
+            }
+            if (thing == null)
             {
                 continue;
             }
-            Collider[] parts = t.GetComponentsInChildren<Collider>(false).Where(c => c != null && !c.isTrigger).ToArray();
-            if (parts.Length > 0)
+            string name = thing.name;
+            bool tree = name.IndexOf(GiantTreeName, System.StringComparison.OrdinalIgnoreCase) >= 0;
+            if (tree && !ofTree && name.IndexOf("Crown", System.StringComparison.OrdinalIgnoreCase) < 0)
             {
-                trees.Add(parts);
+                giants.Add(thing);
+            }
+            bool plants = System.Array.IndexOf(PlantGroups, name) >= 0;
+            for (int i = thing.childCount - 1; i >= 0; i--)
+            {
+                Transform child = thing.GetChild(i);
+                if (!child.gameObject.activeSelf)
+                {
+                    continue;
+                }
+                if (plants)
+                {
+                    green.AddPlant(child.position);
+                }
+                open.Push((child, tree));
             }
         }
-        return trees;
     }
 
     /// <summary>A tree snake's spot (the top of a branch, where it sleeps curled up), its way up there, and which way the bark faces at each point of it.</summary>
@@ -630,10 +811,22 @@ internal static class Snakes
     /// <see cref="Snake"/>) to the top of a branch 6 m up or higher, with room to lie curled up. Fewer than wanted if the
     /// trees have no more room (or the map has no giant trees).
     /// </summary>
-    private static List<TreeHome> TreeHomes(Transform segment, int wanted)
+    private static IEnumerator TreeHomes(List<TreeHome> homes, List<Transform> giants, int wanted)
     {
-        List<TreeHome> homes = new List<TreeHome>();
-        List<Collider[]> trees = GiantTrees(segment).OrderBy(_ => Random.value).ToList();
+        // Each tree as its solid parts (trunk, branches, the clumps of its crown).
+        List<Collider[]> trees = new List<Collider[]>();
+        foreach (Transform giant in giants.OrderBy(_ => Random.value).ToList())
+        {
+            if (Piecemeal.FrameUsedUp)
+            {
+                yield return null;
+            }
+            Collider[] solid = giant != null ? giant.GetComponentsInChildren<Collider>(false).Where(c => c != null && !c.isTrigger).ToArray() : new Collider[0];
+            if (solid.Length > 0)
+            {
+                trees.Add(solid);
+            }
+        }
         ClimbsTried = ClimbNoBark = ClimbNoFoot = ClimbLost = ClimbNoTop = 0;
         ClimbBestRise = 0f;
         for (int n = 0; n < wanted && trees.Count > 0; n++)
@@ -651,6 +844,10 @@ internal static class Snakes
             List<(RaycastHit bark, Vector3 foot)> starts = new List<(RaycastHit, Vector3)>();
             for (int attempt = 0; attempt < 120 && starts.Count < 12; attempt++)
             {
+                if (Piecemeal.FrameUsedUp)
+                {
+                    yield return null;
+                }
                 ClimbsTried++;
                 Vector3 inward = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
                 Vector3 from = new Vector3(bounds.center.x, Random.Range(bounds.min.y + 1f, bounds.min.y + bounds.size.y * 0.6f), bounds.center.z) - inward * reach;
@@ -668,6 +865,10 @@ internal static class Snakes
             }
             foreach ((RaycastHit bark, Vector3 foot) in starts.OrderBy(s => s.Item2.y).Take(10))
             {
+                if (Piecemeal.FrameUsedUp)
+                {
+                    yield return null;
+                }
                 if (Climb(bark, foot, Random.value < 0.5f ? -1f : 1f, out TreeHome home)
                     && homes.All(h => (h.spot - home.spot).sqrMagnitude > 64f)
                     && !NewMobs.UnderTheMap(foot) && !NewMobs.UnderTheMap(home.spot))
@@ -682,12 +883,13 @@ internal static class Snakes
         if (homes.Count < wanted)
         {
             // Where no climb works, the old spots: a branch's top found from above, with a straight climb home.
-            foreach (Vector3 spot in BranchTops(trees, wanted - homes.Count, homes.Select(h => h.spot).ToList()))
+            List<Vector3> tops = new List<Vector3>();
+            yield return BranchTops(tops, trees, wanted - homes.Count, homes.Select(h => h.spot).ToList());
+            foreach (Vector3 spot in tops)
             {
                 homes.Add(new TreeHome { spot = spot });
             }
         }
-        return homes;
     }
 
     /// <summary>For the tests: the tree snakes spawned with a way up their tree (the rest climb straight home).</summary>
@@ -698,9 +900,8 @@ internal static class Snakes
     internal static float ClimbBestRise;
 
     /// <summary>Branch tops found from above (6 m up or higher, room to lie curled up), 8 m apart, the trees in turn.</summary>
-    private static List<Vector3> BranchTops(List<Collider[]> trees, int wanted, List<Vector3> taken)
+    private static IEnumerator BranchTops(List<Vector3> spots, List<Collider[]> trees, int wanted, List<Vector3> taken)
     {
-        List<Vector3> spots = new List<Vector3>();
         for (int n = 0; n < wanted && trees.Count > 0; n++)
         {
             Collider[] tree = trees[n % trees.Count];
@@ -712,6 +913,10 @@ internal static class Snakes
             HashSet<Collider> parts = new HashSet<Collider>(tree);
             for (int attempt = 0; attempt < 300; attempt++)
             {
+                if (Piecemeal.FrameUsedUp)
+                {
+                    yield return null;
+                }
                 Vector3 from = new Vector3(Random.Range(bounds.min.x, bounds.max.x), Random.Range(bounds.min.y + 8f, bounds.max.y + 1f), Random.Range(bounds.min.z, bounds.max.z));
                 if (!Physics.Raycast(from, Vector3.down, out RaycastHit hit, 12f, HelperFunctions.terrainMapMask)
                     || !parts.Contains(hit.collider) || hit.normal.y < 0.7f || hit.point.y < bounds.min.y + 6f
@@ -726,7 +931,6 @@ internal static class Snakes
                 break;
             }
         }
-        return spots;
     }
 
     /// <summary>
@@ -797,11 +1001,57 @@ internal static class Snakes
     /// </summary>
     internal static bool StepOnSurface(ref Vector3 at, ref Vector3 normal, Vector3 dir, float step, float radius) => StepOnSurface(ref at, ref normal, dir, step, radius, out _);
 
-    /// <summary>The same, telling what it holds on to after the step.</summary>
-    internal static bool StepOnSurface(ref Vector3 at, ref Vector3 normal, Vector3 dir, float step, float radius, out Collider on)
+    /// <summary>The game's hanging vines and its bridges are on a layer of their own, the vines as triggers.</summary>
+    internal const int VineLayer = 21;
+    private static readonly Dictionary<int, bool> vineParts = new Dictionary<int, bool>();
+
+    /// <summary>Part of one of the game's vines or bridges (that layer has the scouts' ropes too).</summary>
+    internal static bool IsVine(Collider collider)
+    {
+        if (collider == null || collider.gameObject.layer != VineLayer)
+        {
+            return false;
+        }
+        int id = collider.GetInstanceID();
+        if (!vineParts.TryGetValue(id, out bool vine))
+        {
+            if (vineParts.Count > 8192)
+            {
+                vineParts.Clear();
+            }
+            vineParts[id] = vine = collider.GetComponentInParent<JungleVine>() != null;
+        }
+        return vine;
+    }
+
+    /// <summary>What a ray meets first of what a snake can lie on: the map and, if asked, its vines.</summary>
+    internal static bool Meets(Vector3 from, Vector3 dir, out RaycastHit hit, float reach, bool vines)
+    {
+        bool map = Physics.Raycast(from, dir, out hit, reach, HelperFunctions.terrainMapMask);
+        // (The vines are triggers, which the game's rays leave out.)
+        if (vines && Physics.Raycast(from, dir, out RaycastHit vine, map ? hit.distance : reach, 1 << VineLayer, QueryTriggerInteraction.Collide) && IsVine(vine.collider))
+        {
+            hit = vine;
+            return true;
+        }
+        return map;
+    }
+
+    /// <summary>
+    /// Whether the straight line from one place to another ends inside the map's rock: it goes in through a face, and looked
+    /// back along it there is none it came out of (a surface is solid from outside only). Over a bump it goes in and out again.
+    /// </summary>
+    internal static bool IntoRock(Vector3 from, Vector3 to)
+    {
+        return Physics.Linecast(from, to, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore)
+            && !Physics.Linecast(to, from, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore);
+    }
+
+    /// <summary>The same, telling what it holds on to after the step (the game's vines too, if asked).</summary>
+    internal static bool StepOnSurface(ref Vector3 at, ref Vector3 normal, Vector3 dir, float step, float radius, out Collider on, bool vines = false)
     {
         on = null;
-        if (Physics.Raycast(at, dir, out RaycastHit inWay, step + radius, HelperFunctions.terrainMapMask))
+        if (Meets(at, dir, out RaycastHit inWay, step + radius, vines))
         {
             normal = inWay.normal;
             at = inWay.point + inWay.normal * radius;
@@ -809,14 +1059,14 @@ internal static class Snakes
             return true;
         }
         Vector3 next = at + dir * step;
-        if (Physics.Raycast(next + normal * radius * 2f, -normal, out RaycastHit hold, radius * 4f + 0.25f, HelperFunctions.terrainMapMask))
+        if (Meets(next + normal * radius * 2f, -normal, out RaycastHit hold, radius * 4f + 0.25f, vines))
         {
             normal = hold.normal;
             at = hold.point + hold.normal * radius;
             on = hold.collider;
             return true;
         }
-        if (Physics.Raycast(next - normal * (radius * 2f + 0.05f), -dir, out RaycastHit edge, step + radius * 3f + 0.25f, HelperFunctions.terrainMapMask))
+        if (Meets(next - normal * (radius * 2f + 0.05f), -dir, out RaycastHit edge, step + radius * 3f + 0.25f, vines))
         {
             normal = edge.normal;
             at = edge.point + edge.normal * radius;
@@ -996,7 +1246,7 @@ internal static class Snakes
         }
     }
 
-    /// <summary>The snakes a swing or a kick from here reaches (the kick's reach and aim).</summary>
+    /// <summary>The snakes a swing from here reaches (the kick's reach and aim).</summary>
     internal static IEnumerable<Snake> InReach(Vector3 from, Vector3 look, float reach, float aim)
     {
         foreach (Snake snake in All.ToList())
@@ -1069,20 +1319,53 @@ internal static class Snakes
             }
         }
 
-        /// <summary>40 poison over 10 s (20 below ascent 17), landing exactly (4 every second, or 2).</summary>
+        /// <summary>How often the local scout was cured of poison effects: the poison of the bites before it ends.</summary>
+        private static int cures;
+
+        /// <summary>40 poison over 10 s (20 below ascent 17), landing exactly (4 every second, or 2), unless cured.</summary>
         internal static IEnumerator Poison(Character scout, int bite, float strength)
         {
+            int curesBefore = cures;
             float perSecond = GroundPoison * strength / GroundPoisonSeconds;
             for (int second = 0; second < GroundPoisonSeconds; second++)
             {
                 yield return new WaitForSeconds(1f);
-                if (scout == null || scout.data.dead)
+                if (scout == null || scout.data.dead || cures != curesBefore)
                 {
                     yield break;
                 }
                 ExactStatus.Add(scout.refs.afflictions, CharacterAfflictions.STATUSTYPE.Poison, perSecond, "snake bite");
                 PoisonGiven += perSecond;
                 PoisonByBite[bite] += perSecond;
+            }
+        }
+
+        /// <summary>
+        /// What ends the game's own poison over time ends the bites' as well: its poison items, and what heals poison a
+        /// little at a time (a lit Faerie Lantern, a Remedy Fungus's cloud). A Napberry and a Blowgun's dart only take the
+        /// poison off the bar, there as here; natural recovery, which the game has clear it too, is no cure.
+        /// </summary>
+        [HarmonyPatch(typeof(CharacterAfflictions), nameof(CharacterAfflictions.ClearPoisonAfflictions))]
+        private static class Cured
+        {
+            private static void Postfix(CharacterAfflictions __instance)
+            {
+                if (!A15_FoodPoison.Recovering && __instance.character != null && __instance.character.IsLocal)
+                {
+                    cures++;
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(CharacterAfflictions), nameof(CharacterAfflictions.ClearAllAfflictions))]
+        private static class AllCleared
+        {
+            private static void Postfix(CharacterAfflictions __instance)
+            {
+                if (__instance.character != null && __instance.character.IsLocal)
+                {
+                    cures++;
+                }
             }
         }
     }
@@ -1095,33 +1378,10 @@ internal static class Snakes
             Hit(snake, seconds, look, holder);
         }
     }
-
-    /// <summary>A kick (Kick Mode) reaches snakes in front too, when it lands.</summary>
-    [HarmonyPatch(typeof(CharacterGrabbing), nameof(CharacterGrabbing.KickCast))]
-    private static class KickedSnakes
-    {
-        private static void Postfix(CharacterGrabbing __instance)
-        {
-            Character kicker = __instance.character;
-            if (All.Count > 0 && kicker != null && kicker.IsLocal)
-            {
-                __instance.StartCoroutine(Kick(__instance, kicker));
-            }
-        }
-
-        private static IEnumerator Kick(CharacterGrabbing kick, Character kicker)
-        {
-            yield return new WaitForSeconds(kick.kickDelay);
-            foreach (Snake snake in InReach(kicker.Center, kicker.data.lookDirection, kick.kickDistance, kick.kickAngle))
-            {
-                Hit(snake, kick.kickRagdollTime, kicker.data.lookDirection, kicker);
-            }
-        }
-    }
 }
 
 /// <summary>One snake: its hunt (on the host), its body (on every game) and the network between.</summary>
-internal sealed class Snake : MonoBehaviourPun, IPunObservable
+internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
 {
     private enum State : byte
     {
@@ -1235,6 +1495,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
     private float circleSide = 1f;
     private float lostFor;
     private float stuckFor;
+    private bool toFoot;
     private float lungeTime = Snakes.LungeSeconds;
 
     /// <summary>A point of the head's track and how low it can sink: the ground under it (where it was laid, pinned while climbing).</summary>
@@ -1274,7 +1535,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
     private const float HandOverSeconds = 0.15f;
 
     /// <summary>How much of the hand-over from its uncoiling or its S to the strike is still to come (1 as it begins, 0 once it is over).</summary>
-    private float HandOverLeft => 1f - Mathf.SmoothStep(0f, 1f, (Time.time - handOverStart) / HandOverSeconds);
+    private float HandOverLeft => 1f - Mathf.SmoothStep(0f, 1f, (Now - handOverStart) / HandOverSeconds);
 
     /// <summary>For the tests: curled up (asleep, or hit).</summary>
     internal bool Curled => coiled;
@@ -1304,13 +1565,15 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
     private float nextWander;
     private float nextLook;
     private float wave;
-    private float sight = Snakes.FallbackSight;
 
     // Network: where the head should be on the others' games.
     private Vector3 netHead;
     private Vector3 netFacing = Vector3.forward;
 
-    private Mesh mesh;
+    /// <summary>The body and a fang of a ground snake and of a tree snake, made once each (for every snake anew they took 5 ms and almost a megabyte).</summary>
+    private static readonly Mesh[] bodyShapes = new Mesh[2];
+    private static readonly Mesh[] fangShapes = new Mesh[2];
+
     private SkinnedMeshRenderer body;
 
     /// <summary>
@@ -1399,7 +1662,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
                     rest -= twists[i];
                 }
             }
-            float since = state == State.Lunging ? lungeTime - (stateUntil - Time.time) : state == State.Rearing ? Time.time - rearStart : state == State.Waking ? Time.time - wakeStart : 0f;
+            float since = state == State.Lunging ? lungeTime - (stateUntil - Now) : state == State.Rearing ? Now - rearStart : state == State.Waking ? Now - wakeStart : 0f;
             return $"{state} {since:0.00} s; the head's turn {neckRoll:0} (rolling {neckRolling}); " + string.Join(" ", parts);
         }
     }
@@ -1455,7 +1718,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
     private void Awake()
     {
         object[] data = photonView != null ? photonView.InstantiationData : null;
-        kind = data != null && data.Length > 0 && data[0] is byte k ? (Snakes.Kind)k : Snakes.Kind.Ground;
+        Be(data != null && data.Length > 0 && data[0] is byte k ? (Snakes.Kind)k : Snakes.Kind.Ground);
         home = data != null && data.Length > 1 && data[1] is Vector3 h ? h : transform.position;
         float[] numbers = data != null && data.Length > 2 ? data[2] as float[] : null;
         way = numbers != null ? Enumerable.Range(0, numbers.Length / 3).Select(i => new Vector3(numbers[3 * i], numbers[3 * i + 1], numbers[3 * i + 2])).ToArray() : null;
@@ -1477,13 +1740,10 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         {
             way = null;
         }
-        length = IsTree ? 3.6f : 1.4f;
-        radius = IsTree ? 0.14f : 0.055f;
         state = IsTree ? State.Sleeping : State.Wandering;
         head = transform.position;
         netHead = head;
         facing = transform.forward;
-        sight = ScorpionSight();
         BuildBody();
         Reseed();
         // A tree snake starts asleep, curled up.
@@ -1497,24 +1757,6 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
     private void OnDestroy()
     {
         Snakes.All.Remove(this);
-        if (mesh != null)
-        {
-            Destroy(mesh);
-        }
-    }
-
-    /// <summary>How near a scorpion notices a scout (its own data), for the ground snakes.</summary>
-    private static float ScorpionSight()
-    {
-        foreach (Item item in SingletonAsset<ItemDatabase>.Instance.Objects)
-        {
-            Scorpion scorpion = item != null ? item.GetComponent<Scorpion>() : null;
-            if (scorpion != null)
-            {
-                return Mathf.Max(scorpion.aggroDistance, 3f);
-            }
-        }
-        return Snakes.FallbackSight;
     }
 
     /// <summary>
@@ -1559,8 +1801,12 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         bones[Bones] = jaw;
         bindPoses[Bones] = Matrix4x4.Translate(-hinge);
         lastHead = head;
-        mesh = BodyMesh(headLength);
-        mesh.bindposes = bindPoses;
+        ref Mesh shape = ref bodyShapes[IsTree ? 1 : 0];
+        if (shape == null)
+        {
+            shape = BodyMesh(headLength);
+            shape.bindposes = bindPoses;
+        }
         GameObject skin = new GameObject("Body");
         skin.transform.SetParent(transform, false);
         body = skin.AddComponent<SkinnedMeshRenderer>();
@@ -1570,48 +1816,108 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         // Skinned only while something draws it (a camera, or a light for its shadow), culled by a box round the head
         // that the whole body stays within however it lies (no part of it is further from the snout than its length).
         body.updateWhenOffscreen = false;
-        body.sharedMesh = mesh;
+        body.sharedMesh = shape;
         body.localBounds = new Bounds(Vector3.zero, Vector3.one * 2f * (length + radius * 4f));
-        Material material = new Material(Snakes.Skin()) { name = "UA_SnakeSkin_" + kind };
-        material.SetTexture("_BaseTexture", Snakes.Pattern(kind));
-        body.sharedMaterials = new[] { material, Plain("UA_SnakeMouth", new Color(0.62f, 0.2f, 0.26f), 0.55f) };
-
-        Material black = Plain("UA_SnakeEye", new Color(0.03f, 0.03f, 0.03f), 0.9f);
-        Material iris = Plain("UA_SnakeIris", IsTree ? new Color(0.95f, 0.86f, 0.2f) : new Color(0.95f, 0.58f, 0.12f), 0.9f);
+        Paint paint = PaintOf(kind);
+        body.sharedMaterials = paint.Body;
         foreach (float side in new[] { -1f, 1f })
         {
             HeadShape(EyeAt, headLength, out float eyeWidth, out float eyeHeight, out float _);
             Vector3 eyeAt = new Vector3(side * Mathf.Cos(35f * Mathf.Deg2Rad) * eyeWidth * 0.92f, Mathf.Sin(35f * Mathf.Deg2Rad) * eyeHeight * 0.92f, 0f) * radius
                 + new Vector3(0f, 0f, -headLength * EyeAt);
             Vector3 outward = new Vector3(side * Mathf.Cos(35f * Mathf.Deg2Rad), Mathf.Sin(35f * Mathf.Deg2Rad), 0.35f).normalized;
-            Part(PrimitiveType.Sphere, bones[0], eyeAt, Quaternion.identity, Vector3.one * radius * 0.58f, iris);
-            Part(PrimitiveType.Sphere, bones[0], eyeAt + outward * radius * 0.25f, Quaternion.identity, new Vector3(radius * 0.09f, radius * 0.4f, radius * 0.09f), black);
+            Part(PrimitiveType.Sphere, bones[0], eyeAt, Quaternion.identity, Vector3.one * radius * 0.58f, paint.Iris);
+            Part(PrimitiveType.Sphere, bones[0], eyeAt + outward * radius * 0.25f, Quaternion.identity, new Vector3(radius * 0.09f, radius * 0.4f, radius * 0.09f), paint.Pupil);
         }
-        Material red = Plain("UA_SnakeTongue", new Color(0.55f, 0.06f, 0.1f), 0.5f);
         tongue = new GameObject("Tongue").transform;
         tongue.SetParent(bones[0], false);
         tongue.localPosition = new Vector3(0f, -radius * 0.12f, -radius * 0.25f);
         float reach = headLength * 0.85f;
         float thin = radius * 0.09f;
-        Part(PrimitiveType.Cube, tongue, new Vector3(0f, 0f, reach * 0.35f), Quaternion.identity, new Vector3(thin, thin * 0.6f, reach * 0.7f), red);
+        Part(PrimitiveType.Cube, tongue, new Vector3(0f, 0f, reach * 0.35f), Quaternion.identity, new Vector3(thin, thin * 0.6f, reach * 0.7f), paint.Tongue);
         foreach (float side in new[] { -1f, 1f })
         {
             Quaternion fork = Quaternion.Euler(0f, side * 24f, 0f);
-            Part(PrimitiveType.Cube, tongue, new Vector3(0f, 0f, reach * 0.7f) + fork * new Vector3(0f, 0f, reach * 0.15f), fork, new Vector3(thin * 0.8f, thin * 0.5f, reach * 0.3f), red);
+            Part(PrimitiveType.Cube, tongue, new Vector3(0f, 0f, reach * 0.7f) + fork * new Vector3(0f, 0f, reach * 0.15f), fork, new Vector3(thin * 0.8f, thin * 0.5f, reach * 0.3f), paint.Tongue);
         }
         tongue.gameObject.SetActive(false);
-        nextFlick = Time.time + Random.Range(1f, 3f);
-        BuildMouth(headLength, hinge);
+        nextFlick = Now + Random.Range(1f, 3f);
+        BuildMouth(headLength, paint.Fang);
+    }
+
+    /// <summary>The colours of a kind, made once for all of its snakes (each had its own, its skin's pattern painted anew).</summary>
+    private sealed class Paint
+    {
+        internal Material[] Body;
+        internal Material Pupil;
+        internal Material Iris;
+        internal Material Tongue;
+        internal Material Fang;
+    }
+
+    private static readonly Paint[] paints = new Paint[2];
+
+    private static Paint PaintOf(Snakes.Kind kind)
+    {
+        ref Paint paint = ref paints[kind == Snakes.Kind.Tree ? 1 : 0];
+        if (paint == null || paint.Body[0] == null)
+        {
+            Material skin = new Material(Snakes.Skin()) { name = "UA_SnakeSkin_" + kind };
+            skin.SetTexture("_BaseTexture", Snakes.Pattern(kind));
+            paint = new Paint
+            {
+                Body = new[] { skin, Plain("UA_SnakeMouth", new Color(0.62f, 0.2f, 0.26f), 0.55f) },
+                Pupil = Plain("UA_SnakeEye", new Color(0.03f, 0.03f, 0.03f), 0.9f),
+                Iris = Plain("UA_SnakeIris", kind == Snakes.Kind.Tree ? new Color(0.95f, 0.86f, 0.2f) : new Color(0.95f, 0.58f, 0.12f), 0.9f),
+                Tongue = Plain("UA_SnakeTongue", new Color(0.55f, 0.06f, 0.1f), 0.5f),
+                Fang = Plain("UA_SnakeFang", new Color(0.98f, 0.97f, 0.92f), 0.7f),
+            };
+        }
+        return paint;
+    }
+
+    /// <summary>
+    /// What the snakes of a kind are made of (their shape, colours, sounds and effects), made ahead behind the loading screen
+    /// (see <see cref="WarmUp"/>): the first one to be born took 50 ms over it.
+    /// </summary>
+    internal static void Prepare(Snakes.Kind of)
+    {
+        // (Never awake: it is no snake, only built like one.)
+        GameObject made = new GameObject("UltimateAscent Snake To Copy");
+        made.SetActive(false);
+        try
+        {
+            Snake snake = made.AddComponent<Snake>();
+            snake.Be(of);
+            snake.facing = Vector3.forward;
+            snake.BuildBody();
+            _ = Snakes.SlitherClip;
+            _ = Snakes.RattleClip;
+        }
+        finally
+        {
+            Destroy(made);
+        }
+    }
+
+    private void Be(Snakes.Kind of)
+    {
+        kind = of;
+        length = IsTree ? 3.6f : 1.4f;
+        radius = IsTree ? 0.14f : 0.055f;
     }
 
     /// <summary>
     /// Two fangs at the front of the roof of the mouth, folded back flat against it until the mouth opens, then swung down
     /// and forward.
     /// </summary>
-    private void BuildMouth(float headLength, Vector3 hinge)
+    private void BuildMouth(float headLength, Material ivory)
     {
-        Material ivory = Plain("UA_SnakeFang", new Color(0.98f, 0.97f, 0.92f), 0.7f);
-        Mesh cone = Cone(radius * 1.0f, radius * 0.11f);
+        ref Mesh cone = ref fangShapes[IsTree ? 1 : 0];
+        if (cone == null)
+        {
+            cone = Cone(radius * 1.0f, radius * 0.11f);
+        }
         Profile(headLength * 0.22f, headLength, out float front, out float _);
         foreach (float side in new[] { -1f, 1f })
         {
@@ -1909,8 +2215,36 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         look.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
+    /// <summary>
+    /// Frozen solid by True Final Ascent's Flash Freeze: it lies as it lay, silent, doing nothing to anybody, and nothing can
+    /// be done to it. A strike already on its way still lands, and one that is falling falls to the ground first (on the
+    /// other players' games it gets to where the host has it).
+    /// </summary>
+    internal bool Frozen { get; private set; }
+
+    private bool AtRest => state != State.Lunging && (photonView.IsMine ? fallSpeed <= 0f : (netHead - head).sqrMagnitude < 0.0025f);
+
+    /// <summary>Its own clock, which stands still while it is frozen: thawed, it goes on just where it was.</summary>
+    private float Now => Time.time - frozenFor;
+    private float frozenFor;
+
     private void Update()
     {
+        bool before = Frozen;
+        Frozen = Compat.Tfa.FrozenAt(head) && AtRest;
+        if (Frozen)
+        {
+            if (!before)
+            {
+                // Drawn once more as it freezes: out of view it was not (see Drawn), and it may come into view frozen.
+                poseDelta += Time.deltaTime;
+                Pose();
+            }
+            frozenFor += Time.deltaTime;
+            Fade(slither, 0f, StunnedHush, 1f);
+            Fade(rattle, 0f, StunnedHush, 1f);
+            return;
+        }
         if (photonView.IsMine)
         {
             Think();
@@ -1999,7 +2333,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
 
     /// <summary>Curled up: asleep or hissing at its spot, uncoiling, or curled up by a hit (its shove over).</summary>
     private bool CurledUp => ((state == State.Sleeping || state == State.Hissing) && Vector3.Distance(head, home) < 0.3f) || state == State.Waking
-        || (state == State.Stunned && Time.time >= shoveUntil);
+        || (state == State.Stunned && Now >= shoveUntil);
 
     /// <summary>
     /// Unseen, only what the pose keeps from frame to frame is kept: the head's track (so the body lies along the way it
@@ -2022,7 +2356,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
             }
             if (state == State.Waking && lastPosed != State.Waking)
             {
-                wakeStart = Time.time;
+                wakeStart = Now;
                 uncoilTurning = false;
             }
         }
@@ -2097,7 +2431,8 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
 
     private static void Fade(AudioSource source, float to, float speed, float pitch)
     {
-        if (source == null)
+        // (Silent, and to stay so: nothing to tell the sound engine, which stops for every word.)
+        if (source == null || (to <= 0f && source.volume <= 0f))
         {
             return;
         }
@@ -2116,10 +2451,13 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         }
     }
 
+    /// <summary>How far off its head the looks for being under the map start.</summary>
+    internal const float HeadLift = 0.03f;
+
     /// <summary>The host's hunt.</summary>
     private void Think()
     {
-        float now = Time.time;
+        float now = Now;
         if (Puppet && state != State.Lunging && state != State.Waking && state != State.Rearing)
         {
             // Told what to do (the tests' slow look at its moves): between moves it lies where it is.
@@ -2130,11 +2468,18 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         {
             // Under the map (fallen through a gap between the map's pieces): back at its spot.
             nextMapCheck = now + 2f;
-            // On a cliff, looked at from out from its face (straight up from there could start in the rock above).
-            if (NewMobs.UnderTheMap(head, clinging && way == null ? wallNormal : Vector3.up, terrainOnly: true) && !NewMobs.UnderTheMap(home))
+            // Looked at from its head (from further out it could start in the rock right above, in a crack or under an overhang).
+            // Inside a rock for two looks in a row, not on a way that leads through a crack: the same.
+            Vector3 outward = onWall || (clinging && way == null) ? wallNormal : Vector3.up;
+            insideLooks = route == null && !onWay && NewMobs.InsideRock(head, outward) ? insideLooks + 1 : 0;
+            bool under = NewMobs.UnderTheMap(head, outward, terrainOnly: true, lift: HeadLift) && NewMobs.UnderTheMap(head, outward, terrainOnly: true, lift: 0f);
+            if ((insideLooks >= 2 || under) && !NewMobs.UnderTheMap(home))
             {
-                Plugin.Log.LogWarning($"New mobs: a snake was under the map at {head:F1}; put back at its spot.");
+                string where = insideLooks >= 2 ? "inside a rock" : "under the map";
+                insideLooks = 0;
+                Plugin.Log.LogWarning($"New mobs: a snake was {where} at {head:F1} ({state}{(onWall ? ", on a cliff" : route != null ? ", on a way to a scout" : "")}); put back at its spot.");
                 NewMobs.PutBack++;
+                PutBacks++;
                 PlaceAt(home, home + facing);
                 return;
             }
@@ -2155,7 +2500,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
                 }
                 break;
             case State.Hissing:
-                if (target == null || !target.data.fullyConscious || Vector3.Distance(head, target.Center) > Snakes.TreeWakeDistance * 2f || OutOfTropics(target))
+                if (target == null || !target.data.fullyConscious || Vector3.Distance(head, target.Center) > Snakes.TreeLosesDistance || OutOfTropics(target))
                 {
                     // The scout is gone: back to sleep (or on its way home).
                     target = null;
@@ -2173,7 +2518,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
                     {
                         state = State.Chasing;
                         onWay = false;
-                        clinging = false;
+                        clinging = onWall;
                     }
                 }
                 break;
@@ -2211,7 +2556,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
                     }
                     break;
                 }
-                if (target == null || !target.data.fullyConscious || Vector3.Distance(head, target.Center) > Snakes.TreeWakeDistance * 2f || OutOfTropics(target))
+                if (target == null || !target.data.fullyConscious || Vector3.Distance(head, target.Center) > Snakes.TreeLosesDistance || OutOfTropics(target))
                 {
                     // The scout is gone: back to sleep.
                     target = null;
@@ -2229,7 +2574,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
                 }
                 break;
             case State.Wandering:
-                if (nearest != null && distance <= sight && now >= nextLook && Sees(nearest) && !OutOfTropics(nearest))
+                if (nearest != null && distance <= Snakes.GroundNoticeDistance && now >= nextLook && Sees(nearest) && !OutOfTropics(nearest))
                 {
                     GoFor(nearest);
                     state = State.Chasing;
@@ -2259,20 +2604,20 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
                     break;
                 }
                 float away = Vector3.Distance(head, target.Center);
-                if (away > (IsTree ? Snakes.TreeGiveUpDistance : Snakes.GroundGiveUpDistance) && now - chaseStart >= Snakes.MinChaseSeconds)
+                if (LedAway(away) > (IsTree ? Snakes.TreeGiveUpDistance : Snakes.GroundGiveUpDistance) && now - chaseStart >= Snakes.MinChaseSeconds)
                 {
                     target = null;
                     state = IsTree ? State.Returning : State.Wandering;
                     break;
                 }
-                if (away <= Snakes.LungeFrom && !target.warping && !onWall)
+                if (away <= Snakes.LungeFrom && !target.warping && !onWall && InTheOpen())
                 {
                     // On a cliff it does not strike: it crawls on after the scout until it is off it.
                     state = State.Rearing;
                     stateUntil = now + Snakes.RearSeconds;
                     break;
                 }
-                Crawl(target.Center, Snakes.ChaseSpeed(IsTree));
+                Pursue(away);
                 break;
             case State.Lunging:
                 float t = Mathf.Clamp01(1f - (stateUntil - now) / lungeTime);
@@ -2371,16 +2716,18 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         if (state == State.Returning && lastState != State.Returning)
         {
             returningSince = now;
+            toFoot = false;
         }
         // Hissing on its way home, it holds on where it is.
         if (state != State.Returning && state != State.Hissing)
         {
             onWay = false;
         }
-        if (state != State.Returning && state != State.Hissing && !onWall)
+        if (state != State.Returning && state != State.Hissing && !onWall && !onVine && route == null)
         {
             clinging = false;
         }
+        EndPursuit();
         lastState = state;
         if (state != State.Lunging && state != State.Sleeping && !(state == State.Hissing && coiled) && state != State.Waking && !clinging)
         {
@@ -2395,7 +2742,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         {
             // The nearest point of its way (the foot of the tree if it is down there, or on up the tree if it stayed up).
             int nearest = 0;
-            for (int w = 1; w < way.Length; w++)
+            for (int w = 1; w < way.Length && !toFoot; w++)
             {
                 if ((way[w] - head).sqrMagnitude < (way[nearest] - head).sqrMagnitude)
                 {
@@ -2404,20 +2751,28 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
             }
             if (Flat(head, way[nearest]) > 0.8f || Mathf.Abs(head.y - way[nearest].y) > 1.5f)
             {
-                stuckFor = Crawl(way[nearest], Snakes.WanderSpeed * 1.5f) ? 0f : stuckFor + Time.deltaTime;
+                if (Flat(head, way[nearest]) < Beneath)
+                {
+                    // Right beneath it, with no way up to it there: to the foot of its way.
+                    toFoot = true;
+                }
+                // (Right under a foot up on a ledge it crawls nowhere, with nothing in its way: stuck too.)
+                Vector3 from = head;
+                stuckFor = Crawl(way[nearest], Snakes.WanderSpeed * 1.5f) && head != from ? 0f : stuckFor + Time.deltaTime;
                 if (stuckFor < 2f || Vector3.Distance(head, way[nearest]) > 6f)
                 {
                     return;
                 }
-                // Stuck close by (an edge between it and its way): it slithers straight across to it.
-                head = Vector3.MoveTowards(head, way[nearest], ClimbSpeed * Time.deltaTime);
-                clinging = true;
-                if (Vector3.Distance(head, way[nearest]) > 0.1f)
-                {
-                    return;
-                }
+            }
+            // Close by it, or stuck near it (an edge between it and its way): it slithers straight across to it.
+            head = Vector3.MoveTowards(head, way[nearest], ClimbSpeed * Time.deltaTime);
+            clinging = true;
+            if (Vector3.Distance(head, way[nearest]) > 0.1f)
+            {
+                return;
             }
             stuckFor = 0f;
+            toFoot = false;
             onWay = true;
             alongWay = wayAt[nearest];
         }
@@ -2464,7 +2819,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         clinging = true;
         state = State.Returning;
         lastState = State.Returning;
-        returningSince = Time.time;
+        returningSince = Now;
     }
 
     /// <summary>For the tests: back at its spot at once, asleep.</summary>
@@ -2475,6 +2830,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         head = home;
         target = null;
         onWay = false;
+        onWall = false;
         clinging = false;
         fallSpeed = 0f;
         state = State.Sleeping;
@@ -2489,7 +2845,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         target = null;
         state = State.Wandering;
         wanderTo = point;
-        nextWander = Time.time + 60f;
+        nextWander = Now + 60f;
         toldWhere = true;
     }
 
@@ -2549,7 +2905,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
             facing = flat.normalized;
         }
         state = State.Rearing;
-        stateUntil = Time.time + Snakes.RearSeconds;
+        stateUntil = Now + Snakes.RearSeconds;
     }
 
     /// <summary>For the tests: it uncoils towards a point (a tree snake, curled up), then strikes at it.</summary>
@@ -2563,7 +2919,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
             facing = flat.normalized;
         }
         state = State.Waking;
-        stateUntil = Time.time + Snakes.UncoilSeconds;
+        stateUntil = Now + Snakes.UncoilSeconds;
     }
 
     /// <summary>For the tests: climbing (clinging to a steep surface), and the length of its way up.</summary>
@@ -2619,7 +2975,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         head = lungeFrom;
         lungeTo = to;
         lungeTime = Mathf.Max(Snakes.LungeSeconds, Vector3.Distance(lungeFrom, lungeTo) / LungeSpeed);
-        stateUntil = Time.time + lungeTime;
+        stateUntil = Now + lungeTime;
     }
 
     /// <summary>
@@ -2667,7 +3023,8 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         Vector3 next = head + shove * Time.deltaTime;
         if (GroundAt(next, out Vector3 ground, out bool drop, out Collider under) && !LeavesTropics(under, next))
         {
-            head = drop || head.y - ground.y > AirborneHeight ? new Vector3(next.x, head.y, next.z) : ground;
+            Vector3 to = drop || head.y - ground.y > AirborneHeight ? new Vector3(next.x, head.y, next.z) : ground;
+            head = Snakes.IntoRock(head, to) ? head : to;
         }
     }
 
@@ -2695,6 +3052,25 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
     /// edge and down the cliff below it (see <see cref="CrawlOnWall"/>).
     /// </summary>
     private bool Crawl(Vector3 towards, float speed)
+    {
+        Vector3 from = head, normal = wallNormal;
+        bool wasOnWall = onWall, wasClinging = clinging;
+        bool went = CrawlOn(towards, speed);
+        if (!went || !Snakes.IntoRock(from, head))
+        {
+            return went;
+        }
+        // Into a crack lower than it is thick, into a rock beside it: not there.
+        head = from;
+        onWall = wasOnWall;
+        clinging = wasClinging;
+        wallNormal = normal;
+        CrawlStop = "into a rock";
+        nextWander = 0f;
+        return false;
+    }
+
+    private bool CrawlOn(Vector3 towards, float speed)
     {
         if (onWall)
         {
@@ -2745,6 +3121,12 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
             // Rock between it and that ground (ground buried behind a face, under a ledge), or a ledge or a face rising
             // ahead, not a bump: it climbs the face if where it is going is up there, else it does not go there.
             bool between = Physics.Linecast(head + clear, ground + clear, out RaycastHit rock, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore);
+            if (between && head.y - ground.y > StepUp && DropsAfter(towards) && !Physics.Raycast(head + clear, heading, run + radius, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore))
+            {
+                // Only the edge of the tree it is up on is between it and the ground further down there: out over it, and down.
+                head = new Vector3(next.x, head.y, next.z);
+                return true;
+            }
             if (between || ground.y - head.y > Mathf.Max(StepUp, run * 1.2f))
             {
                 if (OntoWall(towards, heading, 0.5f))
@@ -2768,7 +3150,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
             // holding on, rather than dropping off it.
             return true;
         }
-        if (!below || (drop && !Airborne()) || LeavesTropics(under, next))
+        if (!below || (drop && !Airborne() && !DropsAfter(towards)) || LeavesTropics(under, next))
         {
             // A wall, nothing at all below, a high edge (it does not crawl off one) or another biome's ground (it keeps to
             // the Tropics): it does not go there (wandering, it picks somewhere else to go).
@@ -2809,7 +3191,8 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
 
     /// <summary>
     /// A face a ground snake may crawl on: the Tropics' (or no biome's) cliffs and rocks, that is the map's own ground and
-    /// walls and its rocks; not a giant tree (the tree snakes'), a vine or anything else laid on the map.
+    /// walls and its rocks; not a giant tree (the tree snakes'), a vine or anything else laid on the map (those it crawls on
+    /// only along a way to a scout, see <see cref="Pursue"/>).
     /// </summary>
     internal static bool Climbable(Collider surface)
     {
@@ -2822,10 +3205,12 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         {
             return known;
         }
-        bool rock = NewMobs.IsTerrain(surface);
-        for (Transform part = surface.transform; !rock && part != null && part.GetComponent<Biome>() == null; part = part.parent)
+        bool rock = NewMobs.IsTerrain(surface), told = rock;
+        for (Transform part = surface.transform; !told && part != null && part.GetComponent<Biome>() == null; part = part.parent)
         {
+            // The nearest name that tells: trees stand among the rocks of some groups.
             rock = part.name.IndexOf("Rock", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            told = rock || part.name.IndexOf("Tree", System.StringComparison.OrdinalIgnoreCase) >= 0;
         }
         rock &= !Snakes.InGiantTree(surface);
         if (climbable.Count > 8192)
@@ -2868,8 +3253,9 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
     {
         if (!onWall)
         {
-            wallCheckAt = Time.time + WallHoldOn;
+            wallCheckAt = Now + WallHoldOn;
             wallCheckFrom = point;
+            offRock = false;
         }
         onWall = true;
         clinging = true;
@@ -2904,7 +3290,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
             dir = Snakes.UpSlope(wallNormal) * (towards.y >= head.y ? 1f : -1f);
         }
         dir.Normalize();
-        if (Time.time < sideUntil)
+        if (Now < sideUntil)
         {
             // Going round a bulge or a gap in the rock: slanting off to that side for a moment.
             dir = Quaternion.AngleAxis(sideAngle, wallNormal) * dir;
@@ -2915,7 +3301,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         Vector3 heading = Quaternion.AngleAxis(Mathf.Sin(wave) * SerpentDegrees * 0.5f, wallNormal) * dir;
         Vector3 at = head;
         Vector3 normal = wallNormal;
-        bool held = Snakes.StepOnSurface(ref at, ref normal, heading, step, radius, out Collider on);
+        bool held = Snakes.StepOnSurface(ref at, ref normal, heading, step, radius, out Collider on) && !Snakes.IntoRock(head, at);
         if (!held || normal.y < -0.3f || !Climbable(on))
         {
             // The way on is an overhang or a gap: slanting off to one side or the other, round it.
@@ -2924,11 +3310,11 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
                 Vector3 tryAt = head;
                 Vector3 tryNormal = wallNormal;
                 Vector3 side = Quaternion.AngleAxis(turn, wallNormal) * dir;
-                if (Snakes.StepOnSurface(ref tryAt, ref tryNormal, side, step, radius, out Collider sideOn) && tryNormal.y >= -0.3f && Climbable(sideOn))
+                if (Snakes.StepOnSurface(ref tryAt, ref tryNormal, side, step, radius, out Collider sideOn) && tryNormal.y >= -0.3f && Climbable(sideOn) && !Snakes.IntoRock(head, tryAt))
                 {
-                    sideAngle = Time.time < sideUntil ? sideAngle + turn : turn;
+                    sideAngle = Now < sideUntil ? sideAngle + turn : turn;
                     sideAngle = Mathf.Clamp(sideAngle, -100f, 100f);
-                    sideUntil = Time.time + SideSeconds;
+                    sideUntil = Now + SideSeconds;
                     held = true;
                     at = tryAt;
                     normal = tryNormal;
@@ -2959,7 +3345,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         {
             facing = flat.normalized;
         }
-        if (Time.time >= wallCheckAt)
+        if (Now >= wallCheckAt)
         {
             // Held up on the rock (going round and round a ridge or a hollow, getting nowhere): somewhere else to go.
             if (Vector3.Distance(head, wallCheckFrom) < 0.2f)
@@ -2967,7 +3353,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
                 WallStop = "getting nowhere";
                 nextWander = 0f;
             }
-            wallCheckAt = Time.time + WallHoldOn;
+            wallCheckAt = Now + WallHoldOn;
             wallCheckFrom = head;
         }
         if (normal.y >= LetGoNormal)
@@ -3082,7 +3468,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
 
     private bool Sees(Character scout)
     {
-        nextLook = Time.time + 0.5f;
+        nextLook = Now + 0.5f;
         return HelperFunctions.LineCheck(head + Vector3.up * 0.3f, scout.Center, HelperFunctions.LayerType.TerrainMap).transform == null;
     }
 
@@ -3110,13 +3496,17 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
     private void GoFor(Character scout)
     {
         target = scout;
-        chaseStart = Time.time;
+        chaseStart = Now;
     }
 
     private float chaseStart;
 
+    /// <summary>For the tests: how often it was found under the map.</summary>
+    internal int PutBacks;
+
     /// <summary>When the host next looks whether it has got under the map.</summary>
     private float nextMapCheck;
+    private int insideLooks;
 
     /// <summary>A scout it can go for: awake and about (as the game's mobs choose), and not in the middle of a warp (nothing reaches them then).</summary>
     private bool Hunts(Character scout)
@@ -3124,8 +3514,8 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         return scout != null && !scout.isBot && scout.data.fullyConscious && !scout.warping && !Unaware;
     }
 
-    /// <summary>How near a scout has to be for it to go for them: a ground snake's sight (the scorpions'), a tree snake's waking distance.</summary>
-    private float AggroRange => IsTree ? Snakes.TreeWakeDistance : sight;
+    /// <summary>How near a scout has to be for it to go for them: a ground snake's notice, a tree snake's waking distance.</summary>
+    private float AggroRange => IsTree ? Snakes.TreeWakeDistance : Snakes.GroundNoticeDistance;
 
     /// <summary>Anyone about within a distance (out cold or not): it goes on as usual where it can be seen; with nobody near, it lies still.</summary>
     private bool SomeoneWithin(float range)
@@ -3157,7 +3547,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
             Reseed();
         }
         lastHead = head;
-        bool curledByHit = state == State.Stunned && Time.time >= shoveUntil;
+        bool curledByHit = state == State.Stunned && Now >= shoveUntil;
         if (CurledUp)
         {
             for (int i = 0; i < Bones; i++)
@@ -3168,13 +3558,13 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
             {
                 // Settling down (or hit): it curls up from how it lies now, over a moment.
                 System.Array.Copy(spine, curledFrom, Bones);
-                curlStart = Time.time;
+                curlStart = Now;
                 curlSeconds = curledByHit ? HitCurlSeconds : CurlSeconds;
                 coiled = true;
             }
             if (state == State.Waking && lastPosed != State.Waking)
             {
-                wakeStart = Time.time;
+                wakeStart = Now;
                 uncoilTurning = false;
             }
             Coil();
@@ -3185,9 +3575,9 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
             }
             if (state == State.Waking)
             {
-                Uncoil(Mathf.Clamp01((Time.time - wakeStart) / Snakes.UncoilSeconds));
+                Uncoil(Mathf.Clamp01((Now - wakeStart) / Snakes.UncoilSeconds));
             }
-            float curl = Mathf.Clamp01((Time.time - curlStart) / curlSeconds);
+            float curl = Mathf.Clamp01((Now - curlStart) / curlSeconds);
             if (curl < 1f)
             {
                 float k = Mathf.SmoothStep(0f, 1f, curl);
@@ -3200,7 +3590,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
             {
                 // Rounded off more and more as it rises, by its end as much as the strike rounds it off (see Smooth).
                 System.Array.Copy(spine, drawnRaw, Bones);
-                Smooth(Mathf.SmoothStep(0f, 1f, (Time.time - wakeStart) / (Snakes.UncoilSeconds * 0.9f)));
+                Smooth(Mathf.SmoothStep(0f, 1f, (Now - wakeStart) / (Snakes.UncoilSeconds * 0.9f)));
             }
         }
         else
@@ -3226,7 +3616,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
                 }
                 if (fromDrawn)
                 {
-                    handOverStart = Time.time;
+                    handOverStart = Now;
                 }
             }
             ExtendTrail();
@@ -3239,12 +3629,12 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
                 if (!reared)
                 {
                     reared = true;
-                    rearStart = Time.time;
+                    rearStart = Now;
                 }
-                RearUp(Mathf.Clamp01((Time.time - rearStart) / Snakes.RearSeconds));
+                RearUp(Mathf.Clamp01((Now - rearStart) / Snakes.RearSeconds));
                 // Rounded off more and more as it rears up, by the end as much as the strike rounds it off (see Smooth).
                 System.Array.Copy(spine, drawnRaw, Bones);
-                Smooth(Mathf.SmoothStep(0f, 1f, (Time.time - rearStart) / (Snakes.RearSeconds * 0.9f)));
+                Smooth(Mathf.SmoothStep(0f, 1f, (Now - rearStart) / (Snakes.RearSeconds * 0.9f)));
             }
         }
         Frames();
@@ -3412,8 +3802,45 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
     {
         if (trail.Count == 0 || ((head - trail[0].at).sqrMagnitude >= TrailStep * TrailStep && (head - trailHead).sqrMagnitude >= TrailStep * TrailStep))
         {
+            DropLoop();
             trail.Insert(0, Point(head));
             trailHead = head;
+        }
+    }
+
+    /// <summary>A loop of the track no longer than this, back to within this much of itself, is the head going to and fro on a spot.</summary>
+    private const float LoopLongest = 0.45f;
+    private const float LoopCloses = 0.06f;
+    /// <summary>This many points of the track are kept behind the tail, for the body to slide back onto when a loop goes.</summary>
+    private const int TrailSpare = 30;
+
+    /// <summary>
+    /// The head back where it was a moment ago (held up, going to and fro on a spot): what the track went since is left
+    /// out, so the body lies along the way it came. Kept, it wound the whole body up into that spot, a dot.
+    /// </summary>
+    private void DropLoop()
+    {
+        float along = 0f;
+        Vector3 from = head;
+        int cut = 0;
+        for (int i = 0; i < trail.Count; i++)
+        {
+            Vector3 at = trail[i].at;
+            along += Vector3.Distance(from, at);
+            if (along > LoopLongest)
+            {
+                break;
+            }
+            float off = Vector3.Distance(head, at);
+            if (along > 0.1f && off < LoopCloses && along > off * 3f)
+            {
+                cut = i;
+            }
+            from = at;
+        }
+        if (cut > 0)
+        {
+            trail.RemoveRange(0, cut);
         }
     }
 
@@ -3480,9 +3907,9 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
             spineFloor[b] = fromFloor;
         }
         // The track behind the tail is no longer needed.
-        if (used + 2 < trail.Count)
+        if (used + TrailSpare < trail.Count)
         {
-            trail.RemoveRange(used + 2, trail.Count - used - 2);
+            trail.RemoveRange(used + TrailSpare, trail.Count - used - TrailSpare);
         }
     }
 
@@ -3496,7 +3923,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         Vector3 up = Vector3.up;
         if (clinging)
         {
-            up = way != null ? BarkFacing(at) : wallNormal;
+            up = BarkFacing(at);
         }
         else if (Physics.Raycast(at + Vector3.up * 0.6f, Vector3.down, out RaycastHit ground, 30f, HelperFunctions.terrainMapMask))
         {
@@ -3515,12 +3942,12 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         return new TrailPoint { at = at, floor = floor, up = up };
     }
 
-    /// <summary>Which way the bark faces at the point of its way nearest to a spot (searched near the last one found).</summary>
+    /// <summary>Which way the bark faces at the point of its way nearest to a spot (searched near the last one found); off its way, which way what it holds on to faces.</summary>
     private Vector3 BarkFacing(Vector3 at)
     {
         if (way == null || wayFacesOut == null)
         {
-            return Vector3.up;
+            return wallNormal;
         }
         int best = Mathf.Clamp(nearestOnWay, 0, way.Length - 1);
         float bestDistance = (way[best] - at).sqrMagnitude;
@@ -3540,7 +3967,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
             }
         }
         nearestOnWay = best;
-        return wayFacesOut[best];
+        return bestDistance < 0.36f ? wayFacesOut[best] : wallNormal;
     }
 
     /// <summary>The body laid straight behind the head (where the head is now), every 10 cm, each point to sink to the ground under it.</summary>
@@ -3562,7 +3989,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
     /// </summary>
     private void ShoveBody()
     {
-        if (Time.time < shoveUntil)
+        if (Now < shoveUntil)
         {
             shoving = true;
             Vector3 step = shove * poseStep;
@@ -3666,7 +4093,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
     private void Smooth(float weight = 1f)
     {
         // Rearing up, striking and just after, its body bends most; it is smoothed harder then.
-        bool striking = state == State.Rearing || state == State.Lunging || state == State.Waking || Time.time - struckAt < 1f;
+        bool striking = state == State.Rearing || state == State.Lunging || state == State.Waking || Now - struckAt < 1f;
         int passes = striking ? 6 : 2;
         float pull = (striking ? 0.5f : 0.35f) * weight;
         for (int pass = 0; pass < passes; pass++)
@@ -3678,7 +4105,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
         }
         if (state == State.Lunging)
         {
-            struckAt = Time.time;
+            struckAt = Now;
         }
     }
 
@@ -3846,7 +4273,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
     private void Flick()
     {
         bool awake = state != State.Sleeping && state != State.Stunned;
-        float now = Time.time;
+        float now = Now;
         if (awake && now >= nextFlick)
         {
             flickFrom = now;
@@ -3871,7 +4298,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
     [PunRPC]
     internal void RPC_Hit(float seconds, Vector3 push, int byView)
     {
-        if (photonView.IsMine)
+        if (photonView.IsMine && !Frozen)
         {
             PhotonView view = byView >= 0 ? PhotonView.Find(byView) : null;
             Stun(seconds, push, view != null ? view.GetComponent<Character>() : null);
@@ -3904,7 +4331,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
             stunnedBy = by;
         }
         state = State.Stunned;
-        stateUntil = Time.time + seconds;
+        stateUntil = Now + seconds;
         TurnOntoCircle();
         Plugin.Debug($"Snake hit: it curls up for {seconds:0.#} s.");
     }
@@ -3967,7 +4394,7 @@ internal sealed class Snake : MonoBehaviourPun, IPunObservable
     internal void RPC_Shove(Vector3 offset, float seconds)
     {
         shove = offset / Mathf.Max(seconds, 0.01f);
-        shoveUntil = Time.time + seconds;
+        shoveUntil = Now + seconds;
     }
 
     [PunRPC]
@@ -4018,6 +4445,7 @@ internal sealed class SnakeSpawner : MonoBehaviour, ISpawner
             return new List<PhotonView>();
         }
         done = PhotonNetwork.IsMasterClient;
-        return Snakes.Spawn(transform.parent);
+        Snakes.Spawn(transform.parent);
+        return new List<PhotonView>();
     }
 }

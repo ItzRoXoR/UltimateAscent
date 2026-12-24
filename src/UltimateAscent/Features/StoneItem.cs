@@ -233,6 +233,8 @@ internal static class StoneItem
         Object.DontDestroyOnLoad(holder);
         GameObject dust = Object.Instantiate(chalk, holder.transform);
         dust.name = "UltimateAscent Stone Dust";
+        // Made in the same frame as the chalk's, it may still hold the spray's parts (switched off) until then.
+        ClimbingChalkItem.SprayOff(dust);
         foreach (ParticleSystem particles in dust.GetComponentsInChildren<ParticleSystem>(true))
         {
             ParticleSystem.MainModule main = particles.main;

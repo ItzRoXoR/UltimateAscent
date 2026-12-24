@@ -19,24 +19,27 @@ namespace UltimateAscent.Features;
 /// needles only), none in the gust's first 1.5 s, then each kind spread evenly over the rest of it, to its last moment
 /// (the far needles also wait out those 1.5 s). Every piece flies in
 /// from 25-35 m upwind along the wind (in sight for two seconds and more; a stick, branch or rock whooshes as it comes
-/// near). Of the needles 65% fly past the scout, over their head or off to one side, and 35% at them; of the sticks,
-/// branches and rocks half fly past and half at them (the user's). What flies at the scout goes each at its own point
+/// near). Of the needles 65% fly past the scout, over their head or off to one side, and 35% at them (outside the
+/// Roots 75% past them and 25% at them); of the sticks, branches and rocks half fly past and half at them (the user's). What flies at the scout goes each at its own point
 /// over their silhouette as the wind sees it (where they are as it sets off, so a scout who moves can dodge it), the
 /// needles spread over the whole of it and a little past its edge, so they stick in all over and a few graze by. Nothing hits a scout sheltered from the wind (under a roof, behind a hill, rock or wall: the game's and
 /// the mod's own shelter, see <see cref="SnowstormShelter"/>), and what flies at one passes them by; anything solid it
 /// meets on its way stops it (the land, rocks, trees, props; not the fog walls between segments, nothing there to see),
 /// the far needles too, and nothing sets off where its way
 /// would take it out through the back of a surface (from inside a rock or a hill: their surfaces are hollow to the
-/// physics, so a piece set off inside one would come out of it). An item a scout holds is solid too, so it shields
+/// physics, so a piece set off inside one would come out of it), looked at along the curve it sinks on, all the way to
+/// the scout (a wall far upwind counts as one near them). Past the scout it flies on and stops at the back of a
+/// surface as at its front. An item a scout holds is solid too, so it shields
 /// them: a needle that hits it sticks in it (see <see cref="SpruceNeedles"/>), a stick, branch or rock bounces off it
 /// and falls (a worn backpack is no shield: there is nothing solid of it). What lands lies a moment and fades (nothing to pick up). Each player's game makes the debris round its own
 /// scout, only within 35 m of them (what has flown past them is gone beyond that); farther out the wind shows flying
-/// needles drawn by a particle system only (nothing solid, nothing that hits).
+/// needles drawn by a particle system only (nothing solid, nothing that hits). Who watches another scout (a ghost, or one
+/// knocked out) sees that scout's own debris, sent by their game (see WindDebrisWatching.cs).
 /// <para>With True Final Ascent: no debris comes to a scout its Builder's rest stops spare (the wind there neither
 /// pushes nor chills them); what flies passes the Builder's invisible walls between its blocks (nothing there to see);
 /// and how near it hits, and how big a needle stuck in is, go by the scout's size (TFA's Mini and Mega).</para>
 /// </summary>
-internal static class WindDebris
+internal static partial class WindDebris
 {
     internal enum Kind
     {
@@ -64,11 +67,16 @@ internal static class WindDebris
     private const float RetrySeconds = 0.5f;
 
     /// <summary>
-    /// What flies past the scout (the user's: 65% of the needles, half the sticks, branches and rocks): over their head,
-    /// this high above it (spread this far across), or off to one side, this far; the rest comes at them.
+    /// What flies past the scout (the user's: 65% of the needles, outside the Roots 75%, half the sticks, branches and
+    /// rocks): over their head, this high above it (spread this far across), or off to one side, this far; the rest comes
+    /// at them.
     /// </summary>
     internal const float PassingShare = 0.65f;
+    internal const float PassingShareOutside = 0.75f;
     internal const float PiecePassingShare = 0.5f;
+
+    /// <summary>The share of the needles flying past the scout, in the Roots or outside them (ascent 25's wind).</summary>
+    internal static float NeedlesPassing(bool roots) => roots ? PassingShare : PassingShareOutside;
     internal const float OverheadMin = 2f;
     internal const float OverheadMax = 8f;
     internal const float OverheadSpread = 5f;
@@ -106,6 +114,10 @@ internal static class WindDebris
     internal const int MostNeedles = 250;
     internal const int MostPieces = 40;
 
+    /// <summary>A piece in the air is gone after this long; its way is looked along before it sets off in steps this long (a curve's step strays from it by a few cm at most).</summary>
+    internal const float FlightSeconds = 8f;
+    private const float FlightStep = 0.4f;
+
     /// <summary>A stick, branch or rock that hits an item a scout holds bounces off it with this share of its speed, and falls.</summary>
     internal const float BounceKeeps = 0.3f;
 
@@ -141,6 +153,13 @@ internal static class WindDebris
         internal bool harmless;
         internal bool cameNear;
         internal Vector3 size;
+        /// <summary>Its number in the game that made it, the scout it flies round, and whether it is another scout's, only shown here.</summary>
+        internal int id;
+        internal Character of;
+        internal bool seen;
+        internal bool over;
+        /// <summary>How long into its flight its way was looked along before it set off: past that it stops at the back of a surface too (another scout's, shown here, from the start).</summary>
+        internal float clearFor;
     }
 
     private static readonly List<Piece> pieces = new List<Piece>();
@@ -185,6 +204,9 @@ internal static class WindDebris
     internal static int BouncedOffItems;
     internal static int Dropped;
     internal static int StartsInside;
+    /// <summary>Places to set off from turned down as in something solid, and pieces that, past the scout, were to stop at the back of a surface.</summary>
+    internal static int StartsInSolid;
+    internal static int BacksPastScout;
     internal static readonly int[] Planned = new int[4];
     /// <summary>For the tests: where the last piece sent set off, the parts of the body the needles hit, and what stopped pieces (the latest 256).</summary>
     internal static Vector3 LastStart { get; private set; }
@@ -196,9 +218,9 @@ internal static class WindDebris
     internal static Kind? NextKind;
     internal static bool OnlySent;
 
-    internal static int Needles => pieces.Count(p => p.kind == Kind.Needle);
-    internal static int Others => pieces.Count(p => p.kind != Kind.Needle);
-    internal static float FarthestFrom(Vector3 at) => pieces.Select(p => Vector3.Distance(p.at, at)).DefaultIfEmpty(0f).Max();
+    internal static int Needles => pieces.Count(p => !p.seen && p.kind == Kind.Needle);
+    internal static int Others => pieces.Count(p => !p.seen && p.kind != Kind.Needle);
+    internal static float FarthestFrom(Vector3 at) => pieces.Where(p => !p.seen).Select(p => Vector3.Distance(p.at, at)).DefaultIfEmpty(0f).Max();
     internal static int FarCount => far != null ? far.particleCount : 0;
     /// <summary>For the tests: far needles sent.</summary>
     internal static int FarSent;
@@ -207,7 +229,7 @@ internal static class WindDebris
     /// <summary>For the tests: where the newest piece of a kind still flying is.</summary>
     internal static Vector3? Newest(Kind kind)
     {
-        Piece piece = pieces.LastOrDefault(p => p.kind == kind && p.landedAt < 0f);
+        Piece piece = pieces.LastOrDefault(p => !p.seen && p.kind == kind && p.landedAt < 0f);
         return piece != null ? piece.at : (Vector3?)null;
     }
 
@@ -236,10 +258,12 @@ internal static class WindDebris
         planZone = null;
         planLength = -1f;
         NextKind = null;
+        ForgetWatching();
     }
 
     internal static void Listen()
     {
+        ListenForWatching();
         Net.Handle(RockMessage, args =>
         {
             if (args.Length > 0 && args[0] is Vector3 at)
@@ -254,16 +278,16 @@ internal static class WindDebris
         });
     }
 
-    /// <summary>The wind storm blowing where the local scout is, if one is (and not held calm, nor the scout resting at one of True Final Ascent's rest stops).</summary>
+    /// <summary>The wind storm blowing where the local scout, or the one watched, is, if one is (and not held calm, nor the scout resting at one of True Final Ascent's rest stops or in its water).</summary>
     internal static WindChillZone Blowing(Character scout)
     {
-        if (Compat.Tfa.RestSpares(scout))
+        if (Compat.Tfa.Spares(scout))
         {
             return null;
         }
         foreach (WindChillZone zone in zones)
         {
-            if (zone != null && zone.isActiveAndEnabled && zone.windActive && zone.localCharacterInsideBounds && !A25_AllWeather.SuppressZone(zone))
+            if (zone != null && zone.isActiveAndEnabled && zone.windActive && (scout.IsLocal ? zone.localCharacterInsideBounds : zone.observedCharacterInsideBounds) && !A25_AllWeather.SuppressZone(zone))
             {
                 return zone;
             }
@@ -277,12 +301,14 @@ internal static class WindDebris
     /// <summary>How long the gust has blown (the game's and ascent 25's phases both keep its length and what is left of it).</summary>
     private static float SecondsInto(WindChillZone zone) => zone.timeUntilNextWind - zone.untilSwitch;
 
-    /// <summary>Every frame on every game, for its own scout.</summary>
+    /// <summary>Every frame on every game: the debris of its own scout, and the far needles (and others' debris) round whom it shows.</summary>
     internal static void Tick()
     {
         Character local = Character.localCharacter;
         WindChillZone wind = On && local != null && !local.data.dead ? Blowing(local) : null;
-        Strength = wind != null ? wind.currentForceMult : 0f;
+        Character shown = Character.observedCharacter;
+        WindChillZone windShown = shown == local ? wind : On && shown != null && !shown.data.dead ? Blowing(shown) : null;
+        Strength = windShown != null ? windShown.currentForceMult : 0f;
         if (wind != null && !OnlySent)
         {
             Plan(wind);
@@ -304,8 +330,10 @@ internal static class WindDebris
                 planNext++;
             }
         }
-        Move(local, wind);
-        Far(local, wind);
+        Move(wind);
+        Far(shown, windShown);
+        Watch(local, shown, windShown);
+        Tell();
     }
 
     /// <summary>
@@ -388,7 +416,7 @@ internal static class WindDebris
         {
             aim = aimAt.Value;
         }
-        else if (Random.value < (needle ? PassingShare : PiecePassingShare))
+        else if (Random.value < (needle ? NeedlesPassing(Map.CurrentPlace == Place.Roots) : PiecePassingShare))
         {
             // One flying past: overhead across the sky, or off to the left or the right.
             passing = true;
@@ -412,11 +440,12 @@ internal static class WindDebris
         float distance = Random.Range(FromMin, FromMax);
         Vector3 start = Vector3.zero;
         bool open = false;
+        float clearFor = 0f;
         foreach (float share in new[] { 1f, 0.7f, 0.45f })
         {
             float seconds = distance * share / speed;
             start = aim - way * (distance * share) + Vector3.up * (0.5f * sink * seconds * seconds);
-            if (InOpen(start, way, distance * share + 5f))
+            if (ClearFlight(start, way * speed, sink, scout.Center, out clearFor))
             {
                 open = true;
                 break;
@@ -431,24 +460,36 @@ internal static class WindDebris
         {
             return false;
         }
+        Changed(Add(scout, kind, look, start, way * speed, sink, ++lastId, false, clearFor), false);
+        Sent[(int)kind]++;
+        PassedBy[(int)kind] += passing ? 1 : 0;
+        LastStart = start;
+        return true;
+    }
+
+    private static Piece Add(Character scout, Kind kind, GameObject look, Vector3 at, Vector3 velocity, float sink, int id, bool seen, float clearFor = 0f)
+    {
+        bool needle = kind == Kind.Needle;
         Piece piece = new Piece
         {
             kind = kind,
             look = look,
-            at = start,
-            velocity = way * speed,
+            at = at,
+            velocity = velocity,
             sink = sink,
             spinAxis = Random.onUnitSphere,
             spin = needle ? 0f : Random.Range(360f, 720f),
             born = Time.time,
             size = look.transform.localScale,
+            id = id,
+            of = scout,
+            seen = seen,
+            harmless = seen,
+            clearFor = clearFor,
         };
-        look.transform.SetPositionAndRotation(start, needle ? Quaternion.LookRotation(piece.velocity) : Random.rotation);
+        look.transform.SetPositionAndRotation(at, needle && velocity != Vector3.zero ? Quaternion.LookRotation(velocity) : Random.rotation);
         pieces.Add(piece);
-        Sent[(int)kind]++;
-        PassedBy[(int)kind] += passing ? 1 : 0;
-        LastStart = start;
-        return true;
+        return piece;
     }
 
     /// <summary>
@@ -515,6 +556,88 @@ internal static class WindDebris
         }
     }
 
+    /// <summary>
+    /// Whether a piece setting off here, at this speed and sinking this hard, comes to the scout in the open air: clear of
+    /// anything solid where it starts, and along the curve it flies, step by step, not out through the back of a surface
+    /// before it has passed the scout. Its way is looked along on till it meets a surface from the front (it lands there)
+    /// or is gone past the scout (35 m past them and on its way off, or 52 m from them) or its time is up; the back of a
+    /// surface past the scout ends the look there, and the piece stops at it in flight. How long into its flight it may
+    /// fly unwatched for backs of surfaces (see <see cref="Piece.clearFor"/>). The fog walls are passed, as in flight.
+    /// </summary>
+    private static bool ClearFlight(Vector3 at, Vector3 velocity, float sink, Vector3 scout, out float seconds)
+    {
+        seconds = 0f;
+        if (Physics.CheckSphere(at, 0.4f, Solid, QueryTriggerInteraction.Ignore))
+        {
+            StartsInSolid++;
+            return false;
+        }
+        Vector3 ahead = Vector3.ProjectOnPlane(velocity, Vector3.up).normalized;
+        Vector3 from = at;
+        while (seconds < FlightSeconds)
+        {
+            float step = Mathf.Min(FlightStep, FlightSeconds - seconds);
+            Vector3 to = from + velocity * step + Vector3.down * (0.5f * sink * step * step);
+            velocity += Vector3.down * (sink * step);
+            float front = Nearest(from, to, false);
+            float back = Nearest(from, to, true);
+            if (back < front - 0.01f)
+            {
+                if (Vector3.Dot(from + (to - from).normalized * back - scout, ahead) < 0f)
+                {
+                    // It would come out of something on its way to the scout.
+                    StartsInside++;
+                    return false;
+                }
+                // Past the scout: it is watched for the back of a surface from a little before this step on.
+                BacksPastScout++;
+                seconds = Mathf.Max(0f, seconds - 0.5f);
+                return true;
+            }
+            seconds += step;
+            Vector3 off = to - scout;
+            if (!float.IsPositiveInfinity(front) || off.magnitude > NearRadius * 1.5f || (off.magnitude > NearRadius && Vector3.Dot(velocity, off) > 0f))
+            {
+                return true;
+            }
+            from = to;
+        }
+        return true;
+    }
+
+    private static readonly RaycastHit[] onWay = new RaycastHit[16];
+
+    /// <summary>How far along the line between two points the first surface is (not a fog wall), met from the front only or from either side; infinity if none.</summary>
+    private static float Nearest(Vector3 from, Vector3 to, bool backs)
+    {
+        Vector3 way = to - from;
+        float length = way.magnitude;
+        if (length < 0.0001f)
+        {
+            return float.PositiveInfinity;
+        }
+        bool was = Physics.queriesHitBackfaces;
+        int count;
+        try
+        {
+            Physics.queriesHitBackfaces = backs;
+            count = Physics.RaycastNonAlloc(from, way / length, onWay, length, Solid, QueryTriggerInteraction.Ignore);
+        }
+        finally
+        {
+            Physics.queriesHitBackfaces = was;
+        }
+        float nearest = float.PositiveInfinity;
+        for (int i = 0; i < count; i++)
+        {
+            if (onWay[i].distance < nearest && !Map.IsFogWall(onWay[i].collider))
+            {
+                nearest = onWay[i].distance;
+            }
+        }
+        return nearest;
+    }
+
     /// <summary>A piece's look: a needle built here, or a copy of what the Stick, the Spruce Branch or the Stone show (nothing solid).</summary>
     private static GameObject Look(Kind kind)
     {
@@ -548,8 +671,11 @@ internal static class WindDebris
         return item != null ? item.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name) : null;
     }
 
-    /// <summary>The pieces on their way: flying on, meeting the land, hitting the scout, lying and fading.</summary>
-    private static void Move(Character scout, WindChillZone wind)
+    /// <summary>
+    /// The pieces on their way: flying on, meeting the land, hitting the scout, lying and fading. Another scout's, shown
+    /// here, hit nobody here: what becomes of them at that scout their own game says.
+    /// </summary>
+    private static void Move(WindChillZone wind)
     {
         float now = Time.time;
         float dt = Time.deltaTime;
@@ -574,8 +700,9 @@ internal static class WindDebris
                 }
                 continue;
             }
+            Character scout = piece.of;
             Vector3 fromScout = scout != null ? piece.at - scout.Center : Vector3.zero;
-            if (now - piece.born > 8f || scout == null || fromScout.magnitude > NearRadius * 1.5f
+            if (now - piece.born > FlightSeconds || scout == null || fromScout.magnitude > NearRadius * 1.5f
                 || (fromScout.magnitude > NearRadius && Vector3.Dot(piece.velocity, fromScout) > 0f))
             {
                 Remove(i);
@@ -585,20 +712,24 @@ internal static class WindDebris
             piece.velocity += Vector3.down * (piece.sink * dt);
             Vector3 step = piece.velocity * dt;
             float radius = needle ? 0.02f : 0.08f;
-            if (Meets(piece.at, radius, step, out RaycastHit ground))
+            if (Meets(piece.at, radius, step, now - piece.born > piece.clearFor, out RaycastHit ground))
             {
-                Stopped++;
-                if (StoppedBy.Count < 256)
+                if (!piece.seen)
                 {
-                    StoppedBy.Add(ground.collider);
+                    Stopped++;
+                    if (StoppedBy.Count < 256)
+                    {
+                        StoppedBy.Add(ground.collider);
+                    }
                 }
                 Item held = HeldItem(ground.collider);
                 if (needle)
                 {
-                    if (held != null)
+                    if (held != null && !piece.seen)
                     {
                         SpruceNeedles.StickInItem(held, ground.point, piece.velocity);
                         NeedlesInItems++;
+                        Ended(piece);
                     }
                     Remove(i);
                     continue;
@@ -611,7 +742,11 @@ internal static class WindDebris
                     piece.harmless = true;
                     piece.at = ground.point + ground.normal * (radius + 0.02f);
                     piece.look.transform.position = piece.at;
-                    BouncedOffItems++;
+                    if (!piece.seen)
+                    {
+                        BouncedOffItems++;
+                        Changed(piece, true);
+                    }
                     continue;
                 }
                 piece.at = ground.point + ground.normal * radius;
@@ -635,10 +770,12 @@ internal static class WindDebris
                         piece.velocity = -piece.velocity.normalized * 1.5f + Vector3.up * 1f;
                         piece.sink = 9.8f;
                         piece.harmless = true;
+                        Changed(piece, true);
                     }
                     else
                     {
                         // A needle stuck in (or, every thorn taken, falling away), a rock shattered.
+                        Ended(piece);
                         Remove(i);
                         continue;
                     }
@@ -647,7 +784,7 @@ internal static class WindDebris
             if (!piece.cameNear && Vector3.Distance(piece.at, scout.Center) < 2.5f)
             {
                 piece.cameNear = true;
-                CameNear++;
+                CameNear += piece.seen ? 0 : 1;
             }
             if (!piece.whooshed && !needle && Vector3.Distance(piece.at, scout.Center) < WhooshFrom)
             {
@@ -678,9 +815,60 @@ internal static class WindDebris
 
     /// <summary>
     /// The first thing solid a piece's way this frame meets, if any: past the fog walls between the segments (the
-    /// game's, and True Final Ascent's between its Builder's blocks), which there is nothing to see of but fog.
+    /// game's, and True Final Ascent's between its Builder's blocks), which there is nothing to see of but fog. With
+    /// <paramref name="backs"/> the back of a surface too (its normal turned to face the piece), for a piece flying on
+    /// past what was looked along before it set off.
     /// </summary>
-    private static bool Meets(Vector3 from, float radius, Vector3 step, out RaycastHit first)
+    private static bool Meets(Vector3 from, float radius, Vector3 step, bool backs, out RaycastHit first)
+    {
+        bool found = MeetsFront(from, radius, step, out first);
+        if (backs && Behind(from, step, found ? first.distance : step.magnitude, out RaycastHit back))
+        {
+            first = back;
+            found = true;
+        }
+        return found;
+    }
+
+    /// <summary>The back of a surface (not a fog wall) on a piece's way this frame, nearer than this; its normal turned to face the piece.</summary>
+    private static bool Behind(Vector3 from, Vector3 step, float within, out RaycastHit back)
+    {
+        back = default;
+        float length = step.magnitude;
+        if (length < 0.0001f)
+        {
+            return false;
+        }
+        bool was = Physics.queriesHitBackfaces;
+        int count;
+        try
+        {
+            Physics.queriesHitBackfaces = true;
+            count = Physics.RaycastNonAlloc(from, step / length, onWay, length, Solid, QueryTriggerInteraction.Ignore);
+        }
+        finally
+        {
+            Physics.queriesHitBackfaces = was;
+        }
+        bool found = false;
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = onWay[i];
+            if (hit.distance < within && Vector3.Dot(hit.normal, step) > 0f && !Map.IsFogWall(hit.collider))
+            {
+                within = hit.distance;
+                back = hit;
+                found = true;
+            }
+        }
+        if (found)
+        {
+            back.normal = -back.normal;
+        }
+        return found;
+    }
+
+    private static bool MeetsFront(Vector3 from, float radius, Vector3 step, out RaycastHit first)
     {
         if (!Physics.SphereCast(from, radius, step.normalized, out first, step.magnitude, Solid, QueryTriggerInteraction.Ignore))
         {
@@ -711,6 +899,7 @@ internal static class WindDebris
         {
             Object.Destroy(pieces[index].look);
         }
+        pieces[index].over = true;
         pieces.RemoveAt(index);
     }
 

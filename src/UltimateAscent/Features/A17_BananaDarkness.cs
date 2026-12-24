@@ -11,7 +11,8 @@ namespace UltimateAscent.Features;
 /// when he comes for you, for 20 seconds, with no Scoutmaster anywhere, and everything you hear is muffled
 /// meanwhile, the way True Final Ascent's Ice Fog muffles it: sound effects dull (low-passed down to 900 Hz)
 /// and 8 dB quieter, the music gone, your teammates' voices duller (down to 3,800 Hz) and half as loud. It
-/// drives the Scoutmaster's own screen effect; only the scout who slipped sees and hears it.
+/// drives the Scoutmaster's own screen effect; only the scout who slipped sees and hears it. It ends with that scout's
+/// death (the player then watches the others): dark already, it fades out at once; not yet, it never comes.
 /// </summary>
 internal static class A17_BananaDarkness
 {
@@ -35,6 +36,9 @@ internal static class A17_BananaDarkness
 
     private static float startedAt = -1000f;
 
+    /// <summary>The scout died in the dark and is not back yet.</summary>
+    private static bool diedInIt;
+
     private static AudioMixer mixer;
     private static bool tookKnobs;
     private static float soundWas;
@@ -51,6 +55,7 @@ internal static class A17_BananaDarkness
     internal static void Reset()
     {
         startedAt = -1000f;
+        diedInIt = false;
         Muffle(0f);
     }
 
@@ -77,6 +82,14 @@ internal static class A17_BananaDarkness
 
     internal static void Tick()
     {
+        Character local = Character.localCharacter;
+        bool dead = local != null && local.data.dead && !Fixes.ItemFixes.ShownPastDeath;
+        diedInIt = dead && (diedInIt || Active);
+        if (dead)
+        {
+            // Only its fade-out is left, from as dark as it is now.
+            startedAt = Active ? Mathf.Min(startedAt, Time.time - Seconds + FadeOutSeconds * Strength) : -1000f;
+        }
         Muffle(Strength);
     }
 
@@ -185,12 +198,14 @@ internal static class A17_BananaDarkness
         private static void Postfix(Scoutmaster __instance)
         {
             float strength = Strength;
-            if (strength <= 0f || __instance.mat == null)
+            if ((strength <= 0f && !diedInIt) || __instance.mat == null || ChallengeModes.Blinding)
             {
                 return;
             }
+            float dark = __instance.mat.GetFloat(__instance.STRENGTHID);
             __instance.mat.SetFloat(__instance.GRAINMULTID, GUIManager.instance != null && GUIManager.instance.photosensitivity ? 0f : 1f);
-            __instance.mat.SetFloat(__instance.STRENGTHID, Mathf.Max(__instance.mat.GetFloat(__instance.STRENGTHID), strength));
+            // Left to the game, the screen takes several seconds more to clear; a dead player's clears with the fade-out.
+            __instance.mat.SetFloat(__instance.STRENGTHID, diedInIt ? Mathf.Min(dark, strength) : Mathf.Max(dark, strength));
         }
     }
 

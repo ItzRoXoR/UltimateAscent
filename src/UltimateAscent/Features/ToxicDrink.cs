@@ -11,10 +11,11 @@ namespace UltimateAscent.Features;
 /// <summary>
 /// The Toxic Drink: the Energy Drink's can in the player's own purple label. Drunk, it makes you
 /// walk and climb 4 times as fast for 10 s (with ascent 15's rule, for 7 s: walking 3 times and climbing
-/// 3.5 times as fast); when the boost is over it poisons you for 4 a second for 5 s (8 a second with ascent
-/// 15's rule, as it lands from ascent 14 on). It and the Energy Drink override each other: drunk while the
-/// other's boost runs, it ends that boost (whose after-effect lands then: the Energy Drink's crash, the Toxic
-/// Drink's poison) and only its own runs; the same drink twice keeps the game's way (the longer time). Its can looks the way a cooked Energy Drink's does (the game's first cooking tint). Cooked,
+/// 3.5 times as fast); when the boost is over it poisons you for 4 a second for 5 s (7 a second with ascent
+/// 15's rule, as it lands from ascent 14 on). It or an Energy Drink drunk while the boost of either one runs
+/// ends that boost (whose after-effect lands then: the Energy Drink's crash, the Toxic Drink's poison), and
+/// its own runs in full (<see cref="SecondHelpings"/>). It weighs 2.5 on every ascent.
+/// Its can looks the way a cooked Energy Drink's does (the game's first cooking tint). Cooked,
 /// it works like a cooked Energy Drink: it bursts when drunk (a knock-down and a push, never knocking you
 /// out or making you drowsy, as ascent 17's explosions would), and the poison is gone. Its drinking sound
 /// is the Energy Drink's, 1.5 times as fast. It cools you by 60 heat (the Energy Drink: 30; from ascent 15, as every
@@ -47,7 +48,7 @@ internal static class ToxicDrink
 
     /// <summary>The poison a second once the boost is over, for 5 s (with ascent 15's rule: as it lands from ascent 14 on).</summary>
     internal const float PoisonPerSecond = 0.04f;
-    internal const float PoisonPerSecondWorse = 0.08f;
+    internal const float PoisonPerSecondWorse = 0.07f;
     internal const float PoisonSeconds = 5f;
 
     /// <summary>The heat it takes off (the Energy Drink: 30); from ascent 15 the cure share of it, as every cure.</summary>
@@ -55,6 +56,12 @@ internal static class ToxicDrink
 
     /// <summary>From ascent 15: at most this much of the drowsiness you had when you drank it comes off.</summary>
     internal const float WakesWorse = 0.8f;
+
+    /// <summary>The drowsiness a speed boost takes off as it starts (the game's number, in <see cref="Affliction_FasterBoi.OnApplied"/>).</summary>
+    internal const float BoostWakes = 0.5f;
+
+    /// <summary>What it weighs, in the game's steps of 2.5.</summary>
+    internal const int Weight = 1;
 
     /// <summary>From ascent 15, while a Toxic Drink's boost runs: drowsiness goes no lower than this (the local scout's).</summary>
     private static float drowsyFloor = -1f;
@@ -119,8 +126,8 @@ internal static class ToxicDrink
         boostFrom.Clear();
     }
 
-    /// <summary>The drinks whose boosts override each other.</summary>
-    private enum SpeedDrink
+    /// <summary>The drinks whose boosts override each other (<see cref="SecondHelpings"/>).</summary>
+    internal enum SpeedDrink
     {
         None,
         Energy,
@@ -131,9 +138,14 @@ internal static class ToxicDrink
     private static SpeedDrink drinking;
     private static readonly Dictionary<Affliction_FasterBoi, SpeedDrink> boostFrom = new Dictionary<Affliction_FasterBoi, SpeedDrink>();
 
+    internal static SpeedDrink Drinking => drinking;
+
+    internal static SpeedDrink CanOf(Affliction_FasterBoi boost) => boostFrom.TryGetValue(boost, out SpeedDrink can) ? can : SpeedDrink.None;
+
     [HarmonyPatch(typeof(Action_ApplyAffliction), nameof(Action_ApplyAffliction.RunAction))]
-    private static class Drinking
+    private static class WhichDrink
     {
+        [HarmonyPriority(Priority.First)]
         private static void Prefix(Action_ApplyAffliction __instance, out SpeedDrink __state)
         {
             __state = drinking;
@@ -168,38 +180,8 @@ internal static class ToxicDrink
         }
     }
 
-    /// <summary>
-    /// The Energy Drink drunk while a Toxic Drink's boost runs, or the other way round: the running boost ends (its
-    /// after-effect lands now: the Energy Drink's crash, the Toxic Drink's poison) and only the new one runs. The game
-    /// would keep the running boost's speed for the longer of the two times, as it still does for the same drink twice.
-    /// </summary>
-    [HarmonyPatch(typeof(Affliction_FasterBoi), nameof(Affliction_FasterBoi.Stack))]
-    private static class OneDrinkAtATime
-    {
-        private static bool Prefix(Affliction_FasterBoi __instance, Affliction incomingAffliction)
-        {
-            Character character = __instance.character;
-            if (drinking == SpeedDrink.None || !(incomingAffliction is Affliction_FasterBoi incoming) || character == null || !character.IsLocal
-                || !boostFrom.TryGetValue(__instance, out SpeedDrink running) || running == drinking)
-            {
-                return true;
-            }
-            CharacterAfflictions afflictions = character.refs.afflictions;
-            // The game shares the new list with everyone once the new boost is in (as it does for every boost).
-            afflictions.RemoveAffliction(__instance, fromRPC: false, pushAfflictions: false);
-            if (running == SpeedDrink.Toxic)
-            {
-                PoisonFromNow();
-            }
-            incoming.character = character;
-            afflictions.afflictionList.Add(incoming);
-            incoming.OnApplied();
-            return false;
-        }
-    }
-
     /// <summary>The poison after a Toxic Drink's boost begins now (that boost was ended early).</summary>
-    private static void PoisonFromNow()
+    internal static void PoisonFromNow()
     {
         foreach (Dose dose in doses)
         {
@@ -319,6 +301,7 @@ internal static class ToxicDrink
             return;
         }
         Item drink = ModItems.Copy(energy, PrefabName);
+        drink.carryWeight = Weight;
         // It cools by 60 (the game's Energy Drink: 30); the mods that show what an item does read this too.
         foreach (Action_ModifyStatus cools in drink.GetComponents<Action_ModifyStatus>().Where(a => a.statusType == CharacterAfflictions.STATUSTYPE.Hot && a.changeAmount < 0f))
         {
@@ -489,10 +472,14 @@ internal static class ToxicDrink
         }
     }
 
-    /// <summary>The boost for this ascent; drunk uncooked, the poison follows when the boost is over.</summary>
+    /// <summary>
+    /// The boost for this ascent; drunk uncooked, the poison follows when the boost is over. (In True Final Ascent's extreme
+    /// Food Frenzy, which gives a drink's boost itself and leaves out what harms, none does.)
+    /// </summary>
     [HarmonyPatch(typeof(Action_ApplyAffliction), nameof(Action_ApplyAffliction.RunAction))]
     private static class Boost
     {
+        [HarmonyPriority(Priority.First)]
         private static void Prefix(Action_ApplyAffliction __instance, out float[] __state)
         {
             __state = null;
@@ -504,11 +491,20 @@ internal static class ToxicDrink
             boost.totalTime = SecondsNow;
             boost.moveSpeedMod = SpeedNow - 1f;
             boost.climbSpeedMod = ClimbSpeedNow - 1f;
+        }
+
+        /// <summary>Only now, with the boost in: drunk while another Toxic Drink's boost ran, it has just brought that one's poison forward, which must not catch its own.</summary>
+        private static void Postfix(Action_ApplyAffliction __instance, float[] __state, bool __runOriginal)
+        {
+            if (__state == null || !__runOriginal)
+            {
+                return;
+            }
             Character drinker = __instance.character;
             bool cooked = __instance.item.GetData<IntItemData>(DataEntryKey.CookedAmount).Value > 0;
             if (drinker != null && drinker.IsLocal && !cooked)
             {
-                doses.Add(new Dose { startsAt = Time.time + SecondsNow, total = PoisonNow });
+                doses.Add(new Dose { startsAt = Time.time + Mathf.Max(SecondsNow, BoostLeft(drinker)), total = PoisonNow });
             }
         }
 
@@ -521,6 +517,30 @@ internal static class ToxicDrink
                 boost.climbSpeedMod = __state[2];
             }
             return __exception;
+        }
+
+        /// <summary>How long the scout's Toxic Drink boost still runs (True Final Ascent's combo of two drinks makes it longer).</summary>
+        private static float BoostLeft(Character drinker)
+        {
+            return drinker.refs.afflictions.HasAfflictionType(Affliction.AfflictionType.FasterBoi, out Affliction running) && running is Affliction_FasterBoi boost && IsBoost(boost)
+                ? boost.totalTime - boost.timeElapsed
+                : 0f;
+        }
+    }
+
+    /// <summary>
+    /// It weighs the same on every ascent (from ascent 3 on the game adds 2.5 to every item's weight); nothing in a
+    /// custom run whose items weigh nothing.
+    /// </summary>
+    [HarmonyPatch(typeof(Item), "get_" + nameof(Item.CarryWeight))]
+    private static class WeighsTheSame
+    {
+        private static void Postfix(Item __instance, ref int __result)
+        {
+            if (__result > 0 && IsToxic(__instance))
+            {
+                __result = Weight;
+            }
         }
     }
 

@@ -16,7 +16,8 @@ namespace UltimateAscent.Features;
 /// The Auto-Parachute, the game's cut item, comes back as something to wear in the backpack slot
 /// (slot 4) instead of a backpack. Worn, it opens by itself (the game's own parachute, which the game still has on
 /// every scout) and saves you from the fall: 1.4 s after stepping off, 1.6 s after a jump, 2.1 s after a bounce, or
-/// as soon as the scout has fallen 20 m, whichever comes first (<see cref="OpensSooner"/>). It holds 8
+/// as soon as the scout has fallen 20 m, whichever comes first (<see cref="OpensSooner"/>); or, with the player's own
+/// "Open Auto-Parachute by Key" on, only when they press the key (<see cref="DeployKey"/>). It holds 8
 /// charges (shown on its slot); from ascent 15 each save takes 2 (multi-use items lose 2 uses per
 /// use), so it saves 8 times below ascent 15 and 4 times from it. With the last charge it is gone.
 /// <para>It spawns where the Jetpack does, as rare (Mythic), on every ascent (the config's "New Items"
@@ -96,6 +97,12 @@ internal static class AutoParachute
     /// <summary>The local scout's height at the last physics step.</summary>
     private static float lastHeight = float.NegativeInfinity;
 
+    /// <summary>
+    /// When the local scout was last in True Final Ascent's water (its lagoon's or its flood's). It carries them: no parachute
+    /// opens in it, an open one folds as on landing, and a fall is counted from there.
+    /// </summary>
+    private static float lastInWater = float.NegativeInfinity;
+
     /// <summary>Higher than this in one physics step is no climb nor launch but a warp: the fall is counted from there.</summary>
     private const float WarpStep = 3f;
 
@@ -108,7 +115,7 @@ internal static class AutoParachute
     /// second is over), 1.6 s after a jump, never within 2.1 s of a bounce; or, whatever the time, once the scout is 20 m
     /// below the highest point since they last stood or held on. Not while climbing or holding on, as with the game's, nor
     /// while carried by another scout. A warp starts the count afresh where it lands (warping, the scout's middle is read
-    /// metres above where they come out).
+    /// metres above where they come out), and so does a glide where it ends (going down with a Glider is no fall).
     /// </summary>
     [HarmonyPatch(typeof(Character), "UpdateVariablesFixed")]
     private static class OpensSooner
@@ -123,25 +130,47 @@ internal static class AutoParachute
             float height = __instance.Center.y;
             bool warped = __instance.warping || height - lastHeight > WarpStep;
             lastHeight = height;
-            if (data.isGrounded || data.isClimbingAnything || data.isCarried || data.dead || warped)
+            CharacterBalloons balloons = __instance.refs.balloons;
+            bool inWater = (balloons._isParachuteOpen || Wears(__instance)) && Compat.Tfa.UnderWater(__instance.Center);
+            if (inWater)
+            {
+                lastInWater = Time.time;
+                balloons.SetParachute(shouldOpen: false);
+            }
+            if (data.isGrounded || data.isClimbingAnything || data.isCarried || data.dead || warped || inWater || DeployKey.Gliding(__instance))
             {
                 airTop = height;
                 return;
             }
             airTop = Mathf.Max(airTop, height);
-            CharacterBalloons balloons = __instance.refs.balloons;
-            if (balloons._isParachuteOpen || !data.hasParachute || !Wears(__instance) || CarriesGameParachute(__instance) || ChargesLeft(__instance.player.backpackSlot.data) <= 0)
+            if (!data.hasParachute || !Ready(__instance))
             {
                 return;
             }
             bool jumped = data.sinceGrounded - data.sinceJump > -0.05f;
-            float falling = Mathf.Min(data.sinceJump, data.sinceGrounded);
+            float falling = Mathf.Min(Mathf.Min(data.sinceJump, data.sinceGrounded), Time.time - lastInWater);
             bool afterBounce = Time.time - data.lastBouncedTime < BounceSeconds;
             bool longEnough = !afterBounce && falling >= (jumped ? JumpSeconds : StepOffSeconds);
             if (longEnough || airTop - height >= OpenAfterFall)
             {
                 balloons.SetParachute(shouldOpen: true);
             }
+        }
+    }
+
+    /// <summary>The scout's worn parachute can open: it has a charge, is not charred to ruin, none is open, and the game's own cut one (which goes first) is not carried.</summary>
+    private static bool Ready(Character scout)
+    {
+        return scout.refs.balloons != null && !scout.refs.balloons._isParachuteOpen && Wears(scout) && !CarriesGameParachute(scout) && ChargesLeft(scout.player.backpackSlot.data) > 0 && !A17_Ruined.Worn(scout);
+    }
+
+    /// <summary>The key pressed (<see cref="DeployKey"/>): it opens if the scout is in the air, by the same rules as by itself but at once.</summary>
+    internal static void OpenNow(Character scout)
+    {
+        CharacterData data = scout.data;
+        if (!data.isGrounded && !data.isClimbingAnything && data.currentClimbHandle == null && !data.isCarried && Ready(scout))
+        {
+            scout.refs.balloons.SetParachute(shouldOpen: true);
         }
     }
 
@@ -356,7 +385,8 @@ internal static class AutoParachute
     [HarmonyPatch(typeof(CharacterBackpackHandler), nameof(CharacterBackpackHandler.LateUpdate))]
     private static class HideModel
     {
-        private static void Postfix(CharacterBackpackHandler __instance)
+        // Skipped: True Final Ascent shows no pack on a scout rolled up into its Cactus Ball.
+        private static void Postfix(CharacterBackpackHandler __instance, bool __runOriginal)
         {
             if (!onBack.TryGetValue(__instance, out BackpackOnBackVisuals visuals) || visuals == null || __instance.character == null)
             {
@@ -364,7 +394,7 @@ internal static class AutoParachute
             }
             Character character = __instance.character;
             bool slotSelected = __instance.characterItems.currentSelectedSlot.IsSome && __instance.characterItems.currentSelectedSlot.Value == 3;
-            bool shown = Wears(character) && !slotSelected && (!character.photonView.IsMine || MainCameraMovement.IsSpectating || ShowOwnBackModel);
+            bool shown = __runOriginal && Wears(character) && !slotSelected && (!character.photonView.IsMine || MainCameraMovement.IsSpectating || ShowOwnBackModel);
             visuals.SetViewActive(shown);
         }
     }
@@ -440,14 +470,18 @@ internal static class AutoParachute
         }
     }
 
-    /// <summary>Worn with charges left, it is the scout's parachute (the game only looks in the hands, pockets and the backpack).</summary>
+    /// <summary>
+    /// Worn with charges left, it is the scout's parachute (the game only looks in the hands, pockets and the backpack),
+    /// which the game opens by itself; not while it waits for its player's key, nor in water or just out of it.
+    /// </summary>
     [HarmonyPatch(typeof(CharacterData), nameof(CharacterData.UpdateHasParachute))]
     private static class WornParachute
     {
         private static void Postfix(CharacterData __instance)
         {
             Character character = __instance.character;
-            if (!__instance.hasParachute && Wears(character) && ChargesLeft(character.player.backpackSlot.data) > 0)
+            if (!__instance.hasParachute && Wears(character) && ChargesLeft(character.player.backpackSlot.data) > 0
+                && !(character.IsLocal && (DeployKey.ForParachute || Time.time - lastInWater < StepOffSeconds)) && !A17_Ruined.Worn(character))
             {
                 __instance.hasParachute = true;
             }

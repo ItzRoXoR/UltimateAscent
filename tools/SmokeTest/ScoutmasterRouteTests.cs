@@ -247,7 +247,11 @@ internal sealed partial class Runner
                 }
                 if (routes)
                 {
-                    yield return WayUp(scoutmaster, top, ground, A17_ScoutmasterRoutes.Way.Vine, "a Chain Launcher's chain up to the ledge");
+                    // (Three times: getting off a chain's end onto the ledge was a matter of luck once.)
+                    for (int time = 0; time < 3; time++)
+                    {
+                        yield return WayUp(scoutmaster, top, ground, A17_ScoutmasterRoutes.Way.Vine, "a Chain Launcher's chain up to the ledge");
+                    }
                 }
                 PhotonNetwork.Destroy(chain.GetComponent<PhotonView>());
             }

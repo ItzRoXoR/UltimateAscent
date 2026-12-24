@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -14,8 +15,9 @@ namespace UltimateAscent.Features;
 /// More egg nests in the Caldera and the Gloom, on every ascent: the Caldera 2-3 times as many nests as the map has there,
 /// the Gloom 14-17 more (the map's own stay as they are). Each new nest is a copy of one of that biome's own nests that
 /// the game has filled with eggs this climb, picked at random, and it is always filled (as many eggs as its template may
-/// hold; at least one). The host picks the places right after the game has filled the biome's nests as its segment loads,
-/// and every player's game puts the same nests there (a room property, so players joining later get them too).
+/// hold; at least one). The host picks the places right after the game has filled the biome's nests as its segment loads
+/// (within a few seconds, a little every frame, see <see cref="Piecemeal"/>), and every player's game puts the same nests
+/// there (a room property, so players joining later get them too).
 /// The Caldera: near the tops of the rock islands standing out of the lava, at least 18 m above the lava (above the
 /// highest the tide rises) and below the tall lava pillars where the condors nest (not on those, nor within 30 m of a
 /// condor's nest). The Gloom: on hills rising out of the Gloom's sleepy fog, at least 2 m above its top. Nowhere near a
@@ -62,8 +64,8 @@ internal static class MoreNests
     /// <summary>The biomes (by their place in <see cref="Biomes"/>) whose new nests are placed on this game.</summary>
     private static readonly HashSet<int> placed = new HashSet<int>();
 
-    /// <summary>The biomes whose nests the game is filling now (host): their new nests are placed right after.</summary>
-    private static readonly List<int> pending = new List<int>();
+    /// <summary>The biomes whose nests the game has begun to fill (host).</summary>
+    private static readonly HashSet<Biome> begun = new HashSet<Biome>();
 
     /// <summary>The room property last built from.</summary>
     private static string built;
@@ -92,7 +94,7 @@ internal static class MoreNests
     internal static void Reset()
     {
         placed.Clear();
-        pending.Clear();
+        begun.Clear();
         built = null;
         Reports.Clear();
         Built.Clear();
@@ -104,12 +106,12 @@ internal static class MoreNests
     internal static bool IsAdded(Component component) => component != null && component.GetComponentsInParent<Transform>(true).Any(t => t.name == HolderName);
 
     /// <summary>The Caldera's and the Gloom's biomes on this map (True Final Ascent's Builder may have several), in an order every game agrees on.</summary>
-    private static List<Biome> Biomes() => Resources.FindObjectsOfTypeAll<Biome>()
-        .Where(b => b != null && b.gameObject.scene.IsValid() && (b.biomeType == Biome.BiomeType.Volcano || b.biomeType == Biome.BiomeType.Swamp))
+    private static List<Biome> Biomes() => WholeMap.All<Biome>()
+        .Where(b => b != null && (b.biomeType == Biome.BiomeType.Volcano || b.biomeType == Biome.BiomeType.Swamp))
         .OrderBy(b => Key(b.transform.position)).ToList();
 
     /// <summary>A biome's own nests, in an order every game agrees on.</summary>
-    private static List<BerryBush> OwnNests(Biome biome) => biome.GetComponentsInChildren<BerryBush>(true)
+    private static List<BerryBush> OwnNests(Biome biome) => WholeMap.Under<BerryBush>(biome)
         .Where(n => IsNest(n) && !IsAdded(n)).OrderBy(n => Key(n.transform.position)).ToList();
 
     private static string Key(Vector3 p) => $"{Mathf.RoundToInt(p.x * 10f),9}{Mathf.RoundToInt(p.y * 10f),9}{Mathf.RoundToInt(p.z * 10f),9}";
@@ -126,64 +128,22 @@ internal static class MoreNests
             {
                 return;
             }
+            // (Once for a biome: the game fills dozens of nests in one go.)
             Biome biome = __instance.GetComponentInParent<Biome>(true);
-            if (biome == null || (biome.biomeType != Biome.BiomeType.Volcano && biome.biomeType != Biome.BiomeType.Swamp))
+            if (biome == null || (biome.biomeType != Biome.BiomeType.Volcano && biome.biomeType != Biome.BiomeType.Swamp) || !begun.Add(biome))
             {
                 return;
             }
-            List<Biome> biomes = Biomes();
-            int index = biomes.IndexOf(biome);
-            if (index < 0 || placed.Contains(index))
-            {
-                return;
-            }
-            placed.Add(index);
-            if (Records().Any(r => r.biome == index))
-            {
-                // Placed already (by a host before this one): this game has built them from the room.
-                return;
-            }
-            // The game fills all of the segment's nests in one go: the new ones are placed after (the next look).
-            pending.Add(index);
-        }
-    }
-
-    /// <summary>The host places the new nests of the biomes whose nests the game has filled.</summary>
-    private static void PlacePending()
-    {
-        if (pending.Count == 0)
-        {
-            return;
-        }
-        List<int> due = new List<int>(pending);
-        pending.Clear();
-        if (!PhotonNetwork.IsMasterClient)
-        {
-            return;
-        }
-        List<Biome> biomes = Biomes();
-        foreach (int index in due)
-        {
-            if (index < 0 || index >= biomes.Count)
-            {
-                continue;
-            }
-            try
-            {
-                Place(biomes[index], index);
-            }
-            catch (System.Exception ex)
-            {
-                Plugin.Log.LogError($"More nests: placing them failed: {ex}");
-            }
+            // The game fills all of the segment's nests in one go: the new ones are placed after (from the next frame on).
+            Piecemeal.Begin("the new nests", Place(biome), () => biome != null);
         }
     }
 
     /// <summary>The nests holding eggs now (the game's eggs lie in their spots).</summary>
     private static List<int> Filled(List<BerryBush> own)
     {
-        List<Vector3> eggs = Object.FindObjectsByType<Item>(FindObjectsSortMode.None)
-            .Where(i => i != null && i.itemState == ItemState.Ground && i.gameObject.name.StartsWith("NestEgg")).Select(i => i.transform.position).ToList();
+        List<Vector3> eggs = Item.ALL_ITEMS
+            .Where(i => i != null && i.itemState == ItemState.Ground && i.gameObject.activeInHierarchy && i.gameObject.name.StartsWith("NestEgg")).Select(i => i.transform.position).ToList();
         List<int> filled = new List<int>();
         for (int i = 0; i < own.Count; i++)
         {
@@ -204,34 +164,45 @@ internal static class MoreNests
         internal float yaw;
     }
 
-    private static void Place(Biome biome, int index)
+    private static IEnumerator Place(Biome biome)
     {
+        int index = Biomes().IndexOf(biome);
+        // (Placed already by a host before this one: this game has built them from the room.)
+        if (index < 0 || !placed.Add(index) || Records().Any(r => r.biome == index))
+        {
+            yield break;
+        }
+        yield return null;
         Kind kind = biome.biomeType == Biome.BiomeType.Volcano ? Caldera : Gloom;
         List<BerryBush> own = OwnNests(biome);
         if (own.Count == 0)
         {
-            return;
+            yield break;
         }
         Report report = new Report { biome = kind.biome, before = own.Count, apart = kind.apart };
         report.wanted = kind == Gloom ? own.Count + Random.Range(GloomLeast, GloomMost + 1) : Mathf.RoundToInt(own.Count * Random.Range(LeastTimes, MostTimes));
         Reports.Add(report);
+        yield return null;
         List<int> filled = Filled(own);
         report.filled = filled.Count;
         if (filled.Count == 0)
         {
             Plugin.Log.LogWarning($"More nests: none of the {kind.name}'s nests holds eggs; no new nests there.");
-            return;
+            yield break;
         }
+        yield return null;
         if (!Area(biome, kind, out Rect area, out float low, out float high, out float hillFoot))
         {
             Plugin.Log.LogWarning($"More nests: the {kind.name} has no lava or fog to go by; no new nests there.");
-            return;
+            yield break;
         }
-        area = WithinEdgeWalls(area);
+        area = WithinEdgeWalls(area, low);
         report.low = low;
         report.high = high;
+        yield return null;
         Physics.SyncTransforms();
-        List<Vector3> spots = Spots(biome, kind, area, low, high, hillFoot);
+        List<Vector3> spots = new List<Vector3>();
+        yield return Spots(spots, biome, kind, area, low, high, hillFoot);
         report.spots = spots.Count;
         List<Vector3> taken = own.Select(n => n.transform.position).ToList();
         List<Record> records = new List<Record>();
@@ -249,9 +220,13 @@ internal static class MoreNests
             records.Add(new Record { biome = index, template = filled[Random.Range(0, filled.Count)], at = spot, yaw = Random.Range(0f, 360f) });
         }
         Publish(records);
-        MapHandler map = Singleton<MapHandler>.Instance;
+        Plugin.Log.LogInfo($"More nests: the {kind.name} has {own.Count} nests; {report.wanted} wanted, {records.Count} new ones put on {spots.Count} spots found ({low:F0}-{high:F0} m).");
         foreach (Record record in records)
         {
+            if (Piecemeal.FrameUsedUp)
+            {
+                yield return null;
+            }
             BerryBush nest = Build(biome, own, record);
             if (nest == null)
             {
@@ -260,12 +235,11 @@ internal static class MoreNests
             report.added.Add(nest);
             report.templates.Add(own[record.template]);
             List<PhotonView> eggs = nest.TrySpawnItems();
-            if (map != null && eggs != null)
+            if (eggs != null)
             {
-                map.viewsToDestoryIfNotAlreadyWhenSwitchingSegments.AddRange(eggs);
+                Map.LeaveWithThisPart(eggs.ToArray());
             }
         }
-        Plugin.Log.LogInfo($"More nests: the {kind.name} has {own.Count} nests; {report.wanted} wanted, {records.Count} new ones put on {spots.Count} spots found ({low:F0}-{high:F0} m).");
     }
 
     /// <summary>
@@ -279,7 +253,7 @@ internal static class MoreNests
         const float Inside = 8f;
         if (kind == Caldera)
         {
-            Lava river = biome.GetComponentsInChildren<Lava>(true).Where(l => l.GetComponentInParent<LavaRising>(true) == null)
+            Lava river = WholeMap.Under<Lava>(biome).Where(l => l.GetComponentInParent<LavaRising>(true) == null)
                 .Select(l => (lava: l, plane: l.GetComponentInChildren<MeshRenderer>(true))).Where(x => x.plane != null)
                 .OrderByDescending(x => x.plane.bounds.size.x * x.plane.bounds.size.z).Select(x => x.lava).FirstOrDefault();
             if (river == null)
@@ -294,7 +268,7 @@ internal static class MoreNests
             hillFoot = float.NaN;
             return true;
         }
-        global::Peak.StatusFieldGloom fog = biome.GetComponentsInChildren<global::Peak.StatusFieldGloom>(true)
+        global::Peak.StatusFieldGloom fog = WholeMap.Under<global::Peak.StatusFieldGloom>(biome)
             .Where(f => f.GetComponentInParent<LavaRising>(true) == null).OrderByDescending(f => f.size.x * f.size.z).FirstOrDefault();
         if (fog == null)
         {
@@ -313,12 +287,12 @@ internal static class MoreNests
     /// The area cut to the map's edge walls (invisible, along both sides of the climb): the ground beyond them is the
     /// valley's outer cliffs, out of the scouts' way. Under the walls' caps it is still the climb (the game has nests there).
     /// </summary>
-    private static Rect WithinEdgeWalls(Rect area)
+    private static Rect WithinEdgeWalls(Rect area, float height)
     {
-        int layer = LayerMask.NameToLayer("InvisWall");
-        List<Bounds> walls = Object.FindObjectsByType<Collider>(FindObjectsSortMode.None)
-            .Where(c => c.gameObject.layer == layer && c.bounds.max.z > area.yMin && c.bounds.min.z < area.yMax && c.bounds.max.x > area.xMin - 100f && c.bounds.min.x < area.xMax + 100f)
-            .Select(c => c.bounds).ToList();
+        const float Beside = 100f, UpAndDown = 2000f;
+        List<Bounds> walls = Physics.OverlapBox(new Vector3(area.center.x, height, area.center.y), new Vector3(area.width / 2f + Beside, UpAndDown, area.height / 2f), Quaternion.identity,
+                1 << LayerMask.NameToLayer("InvisWall"), QueryTriggerInteraction.Collide)
+            .Select(c => c.bounds).Where(b => b.max.z > area.yMin && b.min.z < area.yMax && b.max.x > area.xMin - Beside && b.min.x < area.xMax + Beside).ToList();
         if (walls.Count == 0)
         {
             return area;
@@ -337,7 +311,7 @@ internal static class MoreNests
     }
 
     /// <summary>The spots near hill tops in the area, every 2 m, within the heights; open to the sky, room for a nest.</summary>
-    private static List<Vector3> Spots(Biome biome, Kind kind, Rect area, float low, float high, float hillFoot)
+    private static IEnumerator Spots(List<Vector3> spots, Biome biome, Kind kind, Rect area, float low, float high, float hillFoot)
     {
         int w = Mathf.Max(0, Mathf.FloorToInt(area.width / Step)) + 1;
         int h = Mathf.Max(0, Mathf.FloorToInt(area.height / Step)) + 1;
@@ -348,6 +322,10 @@ internal static class MoreNests
         {
             for (int j = 0; j < h; j++)
             {
+                if (Piecemeal.FrameUsedUp)
+                {
+                    yield return null;
+                }
                 Vector3 start = new Vector3(area.xMin + i * Step, from, area.yMin + j * Step);
                 if (!Physics.Raycast(start, Vector3.down, out RaycastHit ground, length, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore))
                 {
@@ -359,12 +337,13 @@ internal static class MoreNests
                 cells[i, j] = cell;
             }
         }
-        Vector3[] condorNests = biome.GetComponentsInChildren<Condor>(true).Where(c => c.nest != null).Select(c => c.nest.transform.position).ToArray();
-        Vector3[] campfires = biome.GetComponentsInChildren<Campfire>(true).Select(c => c.transform.position)
-            .Concat(Object.FindObjectsByType<Campfire>(FindObjectsInactive.Include, FindObjectsSortMode.None).Select(c => c.transform.position)).ToArray();
+        yield return null;
+        Vector3[] condorNests = WholeMap.Under<Condor>(biome).Where(c => c.nest != null).Select(c => c.nest.transform.position).ToArray();
+        yield return null;
+        Vector3[] campfires = Campfires();
+        yield return null;
         int top = Mathf.RoundToInt(10f / Step);
         int foot = Mathf.RoundToInt(24f / Step);
-        List<Vector3> spots = new List<Vector3>();
         for (int i = 0; i < w; i++)
         {
             for (int j = 0; j < h; j++)
@@ -373,6 +352,10 @@ internal static class MoreNests
                 if (!cell.fit)
                 {
                     continue;
+                }
+                if (Piecemeal.FrameUsedUp)
+                {
+                    yield return null;
                 }
                 float highest = Around(cells, i, j, top).Max();
                 if (cell.y < highest - kind.nearTop)
@@ -398,7 +381,17 @@ internal static class MoreNests
                 spots.Add(p);
             }
         }
-        return spots;
+    }
+
+    /// <summary>The map's campfires, also those of parts nobody is in yet.</summary>
+    private static Vector3[] Campfires()
+    {
+        List<Compat.Tfa.Stage> parts = Compat.Tfa.Parts();
+        IEnumerable<GameObject> places = parts.Count > 0
+            ? parts.SelectMany(s => new[] { s.Campfire, s.Exit })
+            : Singleton<MapHandler>.Instance.segments.Where(s => s != null).Select(s => s.segmentCampfire);
+        return places.Where(p => p != null).Distinct().SelectMany(p => p.GetComponentsInChildren<Campfire>(true)).Concat(Campfire.ALL_CAMPFIRES)
+            .Where(c => c != null).Distinct().Select(c => c.transform.position).ToArray();
     }
 
     private static IEnumerable<float> Around(Cell[,] cells, int i, int j, int radius)
@@ -442,11 +435,11 @@ internal static class MoreNests
     internal static bool GloomArea(Biome biome, out Rect area, out float fogTop)
     {
         fogTop = 0f;
-        if (!Area(biome, Gloom, out area, out _, out _, out fogTop))
+        if (!Area(biome, Gloom, out area, out float low, out _, out fogTop))
         {
             return false;
         }
-        area = WithinEdgeWalls(area);
+        area = WithinEdgeWalls(area, low);
         return true;
     }
 
@@ -566,7 +559,6 @@ internal static class MoreNests
     /// <summary>Every frame: a player's game builds the nests the host has placed (once each).</summary>
     internal static void Tick()
     {
-        PlacePending();
         if (!Rules.InRun || !PhotonNetwork.InRoom)
         {
             return;
@@ -584,15 +576,15 @@ internal static class MoreNests
         int already = Parse(built).Count;
         built = value;
         List<Biome> biomes = Biomes();
-        foreach (Record record in records.Skip(already))
+        foreach (IGrouping<int, Record> here in records.Skip(already).Where(r => r.biome >= 0 && r.biome < biomes.Count).GroupBy(r => r.biome))
         {
-            if (record.biome < 0 || record.biome >= biomes.Count)
+            Biome biome = biomes[here.Key];
+            placed.Add(here.Key);
+            List<BerryBush> own = OwnNests(biome);
+            foreach (Record record in here)
             {
-                continue;
+                Build(biome, own, record);
             }
-            Biome biome = biomes[record.biome];
-            placed.Add(record.biome);
-            Build(biome, OwnNests(biome), record);
         }
         Plugin.Debug($"More nests: {records.Count - already} new nests built from the host's places.");
     }

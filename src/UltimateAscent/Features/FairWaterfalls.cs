@@ -17,6 +17,7 @@ namespace UltimateAscent.Features;
 /// <item>The splash at the foot (the game's WaterfallPusher, about 11 m wide and tall) throws a scout only where the
 /// water lands, within 3 m of its middle, and half as hard; the game threw anyone stepping anywhere into it.</item>
 /// </list>
+/// Frozen solid by True Final Ascent's Flash Freeze, neither does anything.
 /// </summary>
 internal static class FairWaterfalls
 {
@@ -93,8 +94,14 @@ internal static class FairWaterfalls
     [HarmonyPatch(typeof(WaterfallTrigger), "OnTriggerStay")]
     private static class Stream
     {
-        private static bool Prefix(WaterfallTrigger __instance, Collider other)
+        // Last: water another mod has dealt with is left to it (True Final Ascent: frozen, or its Cactus Ball rolling through).
+        [HarmonyPriority(Priority.Last)]
+        private static bool Prefix(WaterfallTrigger __instance, Collider other, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
             StreamTouches++;
             Character scout = other.GetComponentInParent<Character>();
             bool ours = scout != null && scout.photonView != null && scout.photonView.IsMine && !scout.data.dead;
@@ -190,7 +197,7 @@ internal static class FairWaterfalls
 
         private void OnTriggerStay(Collider other)
         {
-            if (Off || pusher == null)
+            if (Off || pusher == null || Compat.Tfa.FreezeSolid)
             {
                 return;
             }

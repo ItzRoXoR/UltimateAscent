@@ -145,11 +145,7 @@ internal static class A18_ExtremeWeather
 
     private static bool Temperature(CharacterAfflictions.STATUSTYPE status) => status == CharacterAfflictions.STATUSTYPE.Cold || status == CharacterAfflictions.STATUSTYPE.Hot;
 
-    internal static bool IsStorm(WindChillZone zone)
-    {
-        string name = zone.name;
-        return name == "WindStorm" || name == "SnowStorm" || name == "RainStorm";
-    }
+    internal static bool IsStorm(WindChillZone zone) => Weather.WeatherPhases.IsStorm(zone);
 
     [HarmonyPatch(typeof(WindChillZone), nameof(WindChillZone.ApplyStatus))]
     private static class Storms
@@ -164,8 +160,8 @@ internal static class A18_ExtremeWeather
             {
                 return true;
             }
-            // True Final Ascent's Builder: its rest stops spare the resting scouts (TFA's own guard would come after this).
-            if (Compat.Tfa.RestSpares(character))
+            // True Final Ascent's Builder: its rest stops spare the resting scouts (TFA's own guard would come after this), its water the divers.
+            if (Compat.Tfa.Spares(character))
             {
                 __instance.windPlayerFactor = 0f;
                 return false;
@@ -415,18 +411,19 @@ internal static class A18_ExtremeWeather
     {
         [ThreadStatic] internal static int Depth;
 
-        private static void Prefix(out bool __state)
+        private static void Prefix(Tornado __instance, out bool __state)
         {
-            __state = On;
+            // (Not the tornado of True Final Ascent's Supercell.)
+            __state = On && !Compat.Tfa.Spawned(__instance);
             if (__state)
             {
                 Depth++;
             }
         }
 
-        private static void Postfix(Tornado __instance, bool __state)
+        private static void Postfix(Tornado __instance, bool __state, bool __runOriginal)
         {
-            if (!__state || !Map.InMesa)
+            if (!__state || !__runOriginal || !Map.InMesa)
             {
                 return;
             }
@@ -469,18 +466,23 @@ internal static class A18_ExtremeWeather
     /// parasol or a glider held overhead still keeps it off, and sunscreen too (but for the quarter ascent 15
     /// lets through); a snowstorm blowing on the scout hides it. Not while True Final Ascent runs a weather;
     /// in its Apocalypse mode TFA switches the game's sun off and burns with its own. TFA's Builder: not at its
-    /// rest stops while the scouts rest, and its invisible walls between blocks do not shade it.
+    /// rest stops while the scouts rest, and its invisible walls between blocks do not shade it. From ascent 23 and in Hot
+    /// Mode it waits for a scout still waking up, as the sun does elsewhere (<see cref="A23_HotSun.SparesWaking"/>).
     /// </summary>
     [HarmonyPatch(typeof(HotSun), nameof(HotSun.Update))]
     private static class MesaSun
     {
         private static bool Prefix(HotSun __instance)
         {
+            if (A23_HotSun.SparesWaking)
+            {
+                return false;
+            }
             if (!On || !Application.isPlaying || Compat.Tfa.WeatherRunning || !Rules.Hazard(RunSettings.SETTINGTYPE.Hazard_Heat))
             {
                 return true;
             }
-            if (SnowstormHidesSun || Compat.Tfa.RestSpares(Character.localCharacter))
+            if (SnowstormHidesSun || Compat.Tfa.Spares(Character.localCharacter))
             {
                 return false;
             }
@@ -531,12 +533,14 @@ internal static class A18_ExtremeWeather
     [HarmonyPatch(typeof(Peak.StatusFieldGloom), nameof(Peak.StatusFieldGloom.TickStatus))]
     private static class GloomFog
     {
-        private static bool Prefix(Peak.StatusFieldGloom __instance)
+        // Last: no drowsiness from a fog another mod has cleared (True Final Ascent's Flash Freeze).
+        [HarmonyPriority(Priority.Last)]
+        private static bool Prefix(Peak.StatusFieldGloom __instance, bool __runOriginal)
         {
             Character local = Character.localCharacter;
-            if (!On || local == null)
+            if (!On || !__runOriginal || local == null)
             {
-                return true;
+                return __runOriginal;
             }
             LavaRising rising = __instance.GetComponentInParent<LavaRising>();
             bool citadel = rising != null && rising.risingFieldType == LavaRising.RisingFieldType.Gloom;

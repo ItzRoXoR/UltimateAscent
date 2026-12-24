@@ -111,8 +111,14 @@ internal static class A15_FoodPoison
     [HarmonyPatch(typeof(Action_InflictPoison), nameof(Action_InflictPoison.RunAction))]
     private static class PoisonousFood
     {
-        private static bool Prefix(Action_InflictPoison __instance)
+        // Last: a food another mod makes harmless stays harmless (True Final Ascent's extreme Food Frenzy).
+        [HarmonyPriority(Priority.Last)]
+        private static bool Prefix(Action_InflictPoison __instance, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
             Character character = __instance.character;
             if (!On || character == null || !character.IsLocal || !Totals.TryGetValue(NameOf(__instance.item), out float total))
             {

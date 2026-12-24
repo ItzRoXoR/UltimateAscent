@@ -48,8 +48,8 @@ internal static class TorchItem
     /// <summary>A lit Torch keeps ghosts away from the scouts within this reach of it (its warmth's)...</summary>
     internal const float GhostReach = 4.5f;
 
-    /// <summary>...pushing them back until they are this far beyond it (the reach of the ghost's burst).</summary>
-    internal const float GhostBlastRange = 10f;
+    /// <summary>...pushing them back until they are this far beyond it, clear of the ghost's burst.</summary>
+    internal const float GhostPushedBeyond = 10f;
 
     /// <summary>The fuel a swing burns: a full Torch (40 s) gives 10 swings.</summary>
     internal const float SwingFuel = 4f;
@@ -219,7 +219,7 @@ internal static class TorchItem
                 return;
             }
             Vector3 away = __instance.transform.position - torch.transform.position;
-            if (away.magnitude >= GhostReach + GhostBlastRange)
+            if (away.magnitude >= GhostReach + GhostPushedBeyond)
             {
                 return;
             }

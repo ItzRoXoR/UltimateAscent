@@ -18,12 +18,14 @@ namespace UltimateAscent.Compat;
 /// <item>Status changes: cures at 60% (the Early Worm and the Green Clusterberry's poison 50%; 14), what they add with ascent 14's boost,
 /// the exact Napberry, Scorchberry, Green Kingberry and Shroomberry amounts (14).</item>
 /// <item>Extra stamina: half (15). Poisonous food: its exact total (14) or the boosted poison. The Toxic Drink's poison
-/// after its boost (shown on a poison action of its own that never runs): 8 a second with ascent 15's rule.</item>
-/// <item>Effects: the Energy Drink's 50 crash and the boost on other crashes (14), the Big Lollipop's
+/// after its boost (shown on a poison action of its own that never runs): 7 a second with ascent 15's rule.</item>
+/// <item>The drowsiness the Toxic Drink takes off, its boost's share included: at most 80 (15).</item>
+/// <item>Effects: the Energy Drink's 50 crash (15) and the boost on other crashes (14), the Big Lollipop's
 /// crash (15), every drowsiness over time (15), the Heat Pack's 20 s and the Wonderberry's 6 s (15), the gems' numbers (15),
-/// the Cherry Lollipop's 4 s and Fortified Milk's 12 s (20 s cooked) (15).</item>
+/// the Cherry Lollipop's 5 s and Fortified Milk's 12 s (20 s cooked) (15).</item>
 /// <item>Weight (for Item Stats, which reads the raw field): the rules' weight, in custom runs too
 /// (the Lightweight Parasol weighs nothing there as well).</item>
+/// <item>A live crab (for Item Stats, on every ascent): no food numbers, as it cannot be eaten until it is cooked.</item>
 /// </list>
 /// </summary>
 internal static class ItemFigures
@@ -123,6 +125,18 @@ internal static class ItemFigures
                 undo.Add(() => item.carryWeight = carry);
                 item.carryWeight = shown;
             }
+            // A live crab is not eaten: the hunger it keeps for its cooking (which doubles it) is not shown.
+            if (Crabs.IsCrab(item) && Crabs.Cooked(item) == 0)
+            {
+                foreach (Action_RestoreHunger hunger in item.GetComponents<Action_RestoreHunger>())
+                {
+                    Set(hunger.restorationAmount, 0f, v => hunger.restorationAmount = v);
+                }
+                foreach (Action_GiveExtraStamina stamina in item.GetComponents<Action_GiveExtraStamina>())
+                {
+                    Set(stamina.amount, 0f, v => stamina.amount = v);
+                }
+            }
         }
         if (!rules)
         {
@@ -141,7 +155,7 @@ internal static class ItemFigures
                         v => food.restorationAmount = v);
                     break;
                 case Action_ModifyStatus status:
-                    Set(status.changeAmount, Landed(status, item), v => status.changeAmount = v);
+                    Set(status.changeAmount, Landed(status, item, weight), v => status.changeAmount = v);
                     break;
                 case Action_GiveExtraStamina stamina when worse:
                     Set(stamina.amount, stamina.amount * A14_WorseItems.ExtraStaminaShare, v => stamina.amount = v);
@@ -170,7 +184,7 @@ internal static class ItemFigures
     }
 
     /// <summary>What an item's status change puts on (or takes off) the bar.</summary>
-    private static float Landed(Action_ModifyStatus status, Item item)
+    private static float Landed(Action_ModifyStatus status, Item item, bool itemStats)
     {
         CharacterAfflictions.STATUSTYPE type = status.statusType;
         float amount = status.changeAmount;
@@ -185,6 +199,12 @@ internal static class ItemFigures
         if (amount < 0f && type == CharacterAfflictions.STATUSTYPE.Hunger && Rules.Enabled(Lvl.WorseItems) && A14_WorseItems.Ticks.IsTick(item))
         {
             return 0f;
+        }
+        if (amount < 0f && type == CharacterAfflictions.STATUSTYPE.Drowsy && Rules.Enabled(Lvl.WorseItems) && ToxicDrink.IsToxic(item))
+        {
+            // Not the cures' share: up to 80, its boost's part included. Effect Preview counts the 50 every speed boost
+            // takes off as it starts by itself.
+            return (itemStats ? 0f : ToxicDrink.BoostWakes) - ToxicDrink.WakesWorse;
         }
         return amount * A14_WorseItems.CureScale(status);
     }
@@ -211,7 +231,10 @@ internal static class ItemFigures
                 Set(toxic.climbSpeedMod, ToxicDrink.ClimbSpeedWorse - 1f, v => toxic.climbSpeedMod = v);
                 break;
             case Affliction_FasterBoi rush when stronger:
-                float crash = name == A14_Items.EnergyDrinkName ? A14_Items.EnergyDrinkCrash : rush.drowsyOnEnd * A15_StrongerAilments.Factor(drowsy);
+                // (The bar fills in steps of 2.5 and the game drops the rest: ascent 14's boost makes the Energy Drink's 25 land as 30.)
+                float crash = worse && name == A14_Items.EnergyDrinkName
+                    ? A14_Items.EnergyDrinkCrash
+                    : Mathf.FloorToInt(rush.drowsyOnEnd * A15_StrongerAilments.Factor(drowsy) / 0.025f) * 0.025f;
                 Set(rush.drowsyOnEnd, crash, v => rush.drowsyOnEnd = v);
                 break;
             case Affliction_InfiniteStamina sugar when worse && sugar.drowsyAffliction is Affliction_AdjustDrowsyOverTime sugarCrash && sugarCrash.statusPerSecond > 0f:

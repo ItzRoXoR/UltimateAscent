@@ -11,22 +11,78 @@ On every ascent (and below 9), the mod fixes these bugs and exploits of the game
   fall); a warp goes only where there is room for you (no more into the rock or out of the map at a corner) and
   fizzles if there is none; an explosion throws it as hard as a scout (not many times harder); no warp, and no
   Teleportation Compass jump, goes through the Nadir's black wall while it stands.
+* **Ticks** are easy to take hold of: with others in the run the game wants the crosshair within 2° of a tick's middle,
+  and one on your own body could hardly be aimed at at all. Now it only has to pass within 30 cm of it (45 cm on
+  yourself; about 50 cm for a fully grown one at ascent 17 and above), and looking down finds any tick on you, on your
+  back too. An item or a knocked-out scout beside it can still be picked up, and a scout with ticks fed or healed. A tick
+  pulled off with the key mashed gives one tick, not several.
+* **Bees** can be heard by everyone: their buzzing was turned up only on the host's game.
+* A lit **Lantern**, **Faerie Lantern** or **Torch** put in a backpack keeps burning there for everyone, not only the
+  host: a guest's went out, as the host filled the backpack from their own copy of it, still unlit.
+* A **Portable Stove** that has burned out no longer warms anyone. The game never switched its warmth off with the fire,
+  so it went on taking 5 cold a second off whoever stood within 2 m of it, for good.
+* In the Gloom a **Portable Stove** keeps the fog and the ghosts off the scouts within 7 m of it while it burns, and only
+  then; the fog closes round it again when it goes out. The game had it the wrong way round: a burning stove did nothing
+  for those who were there when it was set up, and once it had burned out it protected everyone, for good.
 * **Dropped items** (from the hands, any slot, the backpack, the backpack dropped to carry someone) land only where
-  nothing solid lies between you and there, never inside the rock.
+  nothing solid lies between you and there, never inside the rock. What you drop all at once (knocked out, dying)
+  stays beside you: the game's own often flew metres off, shot out of your body.
 * **Jetpack:** no push while you are knocked down (an explosion or a Rescue Claw no longer shoots you sky high); it
   pushes as at 60 fps at any frame rate.
+* The **mines and bombs in the Roots' caves** go off. When you stepped on one, the game mixed it up with one of the
+  cave's rocks, so nothing happened and you could walk over it: 45 to 175 of them on every map with the Roots, about
+  one in six there.
+* Whoever **joins a climb under way** finds things as the others left them. Mines, bombs and the Alps' flash plants that
+  had already gone off still looked whole on their game, and stepping on one did nothing. The rock in the exit of the
+  Mesa's temple, which opens only once, stayed shut for them for good.
+* **Numbness** (the stamina bar hidden by a Shroomberry or a Mandrake, or by ascent 22's spores) ends when you die. It
+  used to run on after death and hide the bars of the players you were watching too, for up to two minutes. A
+  Shroomberry takes 3 s to work; if you die before that, it no longer hides anything either.
+* The **screen effects** of Sunscreen, an Energy Drink, a Heat Pack and infinite stamina (a lollipop's) also leave your
+  screen when you die. They used to stay until they ran out, over your view of whoever you were watching, with the
+  rainbow on that player's stamina bar. Only the looks go: revived before an Energy Drink or a lollipop would have run
+  out, you still get the drowsiness that follows it.
+* A **second drink, lollipop or mushroom** starts the effect over at its full time while the first one's still runs: the
+  speed boost (an Energy Drink, a Toxic Drink, a Cherry Lollipop, a Shroomberry), the lollipops' infinite stamina with the
+  seconds its clock first waits while you don't climb, and the Weird Shroom's glow. In the game a second one added nothing
+  to the boost or the glow. A slower boost leaves a faster one alone: a lollipop's or a mushroom's during a Toxic Drink's,
+  from ascent 15 during an Energy Drink's too. What comes after an effect stays: two lollipops bring the drowsiness of
+  both. A cooked lollipop during an uncooked one's effect no longer throws an error.
+* The **wind** no longer sets off mines and bombs. It threw loose items (something dropped, a Spruce Branch lying about)
+  into them hard enough to burst them. An item a scout throws still does.
+* A **coconut** nobody has touched yet breaks into its two halves when something hits it hard. Only one half used to come
+  out, and the coconut stayed whole and couldn't be broken until someone picked it up.
 * **Fog walls** between the segments cannot be climbed or stood on.
 * **Lava** gives no stamina (a lava pillar's had 10 for a scout it bounced off); it stays climbable.
 * **Dynamite** explodes once. **Balloons** pop on lava and in an explosion that reaches them.
 * A cooked **Anti-Zooka**'s bubble over another lifts you once, not enormously high.
 * Carried by a **condor**, you cannot grab a rope or a vine (and let go of one you hold).
+* A **scout statue** revives only the dead: used while someone is knocked out, the death timer still running, it gives its
+  item instead of reviving them.
+* A **skeleton** (the Book of Bones) is knocked out like anyone when their stamina runs out, instead of dying on the
+  spot (even picking up an item could kill one). Knocked out, their death timer runs twice as fast. If health damage is
+  what ran their stamina out, they still die at once.
 * A **checkpoint flag** brings you back with its statuses even if you died invincible (milk, a Shroomberry, a gem).
 * Stuck on a **cactus**, stamina comes back only as it would unstuck (no endless climbing by breaking free).
 * Going limp on a **jumping mushroom**'s bounce (a Chain Launcher's chain run out, playing dead) gives the plain limp
   bounce, not the long fall's, and a scout rising from a bounce keeps their air drag however late they go limp.
 * A **backpack fired from the Scout Cannon** flies off without the scout in the tube.
 * The **Scoutmaster** pulls a scout off a piton, a rope or a vine (he shook them forever); his throw never breaks
-  off; he no longer turns round and round under a scout above him.
+  off; he no longer turns round and round under a scout above him. His **Bugle** works for a scout he is already
+  after (it did nothing), and then he stays on them for its whole time, whoever is near.
+* **The host dropping out** (a crash, a lost connection) no longer costs the others their items. Only the host's game
+  makes a dropped item and hands out one picked up, and it takes several seconds (up to a minute if their game has
+  frozen) until a host who is gone is noticed and another player takes over. What was dropped in between was lost for
+  good: a backpack taken off, with everything in it, all that a dying scout had on them, the backpack dropped to carry
+  someone. What was picked up stayed invisible to whoever took it, luggage opened then stayed empty, a frog cooked
+  then was gone, and afterwards nothing could be taken out of any backpack: trying to destroyed the item in the hand.
+  The new host now puts all of that right the moment they take over. A cloned item, the halves of a coconut and the
+  cloud of a Cloud Fungus no longer vanish with the host either.
+* **A campfire lit while the host drops out** no longer leads into an empty part of the map. Everyone's game moves on by
+  itself, but only the host's puts the items there, once: mushrooms, berries, eggs, the food at the next campfire (and
+  this mod's snakes and goats). With the host already gone, that part stayed without them for the rest of the climb. The
+  new host now puts them there, unless the old one had; the same goes for the blocks of True Final Ascent's FINAL ASCENT
+  and its Builder. A Mini Run whose last campfire was lit then could not be finished at all; the new host now ends it.
 * **Ropes:** a rope stays when the host leaves; a scout who leaves no longer takes their ropes, anchors and Chain
   Launcher chains away from everyone (they stay, a rope hanging as it last was; players who join later do not see
   them); the airport's training rope comes back after a run.

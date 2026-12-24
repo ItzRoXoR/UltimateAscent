@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using TMPro;
+using UltimateAscent.Core;
 using UltimateAscent.Features;
 using UnityEngine;
 using Zorro.Core;
@@ -122,29 +123,70 @@ internal sealed partial class Runner
             {
                 [(0, 'S')] = 'S', [(1, 'T')] = 'T', [(1, 'R')] = 'R', [(2, 'A')] = 'A', [(2, 'M')] = 'M', [(3, 'V')] = 'C', [(3, 'S')] = 'G',
             };
-            string Expected(int map) => new string(baker.BiomeIDs[map].Select((c, part) => english.TryGetValue((part, c), out char letter) ? letter : '?').ToArray());
+            string Expected(int map) => new string((MapFiles.Biomes(Application.streamingAssetsPath + "/maps", baker.GetLevel(map)) ?? "").Select((c, part) => english.TryGetValue((part, c), out char letter) ? letter : '?').ToArray());
             List<string> mismatched = new List<string>();
-            foreach (int map in MapPicker.Order())
+            List<string> read = new List<string>();
+            bool todays = Plain(MapPicker.Label.text) == $"TODAY'S MAP ({MapPicker.Number(MapPicker.Today)})";
+            bool englishShown = LocalizedText.CURRENT_LANGUAGE == LocalizedText.Language.English;
+            bool fits = true;
+            float longestFrame = 0f;
+            // The same screen at rest first, to compare with.
+            List<float> rest = new List<float>();
+            yield return new WaitForSecondsRealtime(1f);
+            int clears = System.GC.CollectionCount(0);
+            for (float from = Time.realtimeSinceStartup; Time.realtimeSinceStartup - from < 4f;)
             {
-                string name = MapPicker.Name(map);
-                string wanted = map == MapPicker.Today ? $"TODAY'S MAP ({MapPicker.Number(map)})" : $"MAP {MapPicker.Number(map)} ({Expected(map)})";
-                if (name != wanted)
+                yield return null;
+                rest.Add(Time.unscaledDeltaTime * 1000f);
+            }
+            string Frames(List<float> f) => f.Count == 0 ? "none" : $"{f.Count} frames, middle {f.OrderBy(t => t).ElementAt(f.Count / 2):0} ms, longest {string.Join("/", f.OrderByDescending(t => t).Take(3).Select(t => t.ToString("0")))} ms";
+            string atRest = $"{Frames(rest)}, {System.GC.CollectionCount(0) - clears} memory clear-ups";
+            List<float> whileReading = new List<float>();
+            int clearsReading = 0;
+            List<int> order = MapPicker.Order();
+            foreach (int away in new[] { 1, 2, -1, 40, 104 })
+            {
+                int map = order[((order.IndexOf(MapPicker.Today) + away) % MapPicker.Count + MapPicker.Count) % MapPicker.Count];
+                yield return null;
+                float picked = Time.realtimeSinceStartup;
+                MapPicker.Picked = map;
+                float saved = Time.realtimeSinceStartup - picked;
+                pass.UpdateAscent();
+                float pick = Time.realtimeSinceStartup - picked;
+                clears = System.GC.CollectionCount(0);
+                float lettersAfter = -1f;
+                float longest = 0f;
+                yield return null;
+                // The frames of the reading, those of the maps beside it too.
+                while (Time.realtimeSinceStartup - picked < 5f && (lettersAfter < 0f || MapPicker.Reading))
                 {
-                    mismatched.Add($"'{name}' (expected '{wanted}')");
+                    if (lettersAfter < 0f && MapPicker.Label.text.EndsWith(")"))
+                    {
+                        lettersAfter = Time.realtimeSinceStartup - picked;
+                    }
+                    yield return null;
+                    longest = Mathf.Max(longest, Time.unscaledDeltaTime);
+                    whileReading.Add(Time.unscaledDeltaTime * 1000f);
+                }
+                clearsReading += System.GC.CollectionCount(0) - clears;
+                longestFrame = Mathf.Max(longestFrame, longest);
+                read.Add($"'{Plain(MapPicker.Label.text)}' after {lettersAfter:0.00} s (the pick itself {pick * 1000f:0} ms, {saved * 1000f:0} of it saving, all read after {Time.realtimeSinceStartup - picked:0.0} s, longest frame {longest * 1000f:0} ms)");
+                Canvas.ForceUpdateCanvases();
+                fits &= MapPicker.Label.preferredWidth <= MapPicker.Label.rectTransform.rect.width + 1f;
+                string wanted = $"MAP {MapPicker.Number(map)} ({Expected(map)})";
+                if (Plain(MapPicker.Label.text) != wanted)
+                {
+                    mismatched.Add($"'{Plain(MapPicker.Label.text)}' (expected '{wanted}')");
                 }
             }
-            bool englishShown = LocalizedText.CURRENT_LANGUAGE == LocalizedText.Language.English;
-            MapPicker.Step(1);
-            yield return null;
-            Canvas.ForceUpdateCanvases();
             string shownName = Plain(MapPicker.Label.text);
-            bool fits = MapPicker.Label.preferredWidth <= MapPicker.Label.rectTransform.rect.width + 1f;
             Rect pickerNow = Screen((RectTransform)MapPicker.Line.transform);
             bool offText = !LineRects(pass.ascentDesc).Any(pickerNow.Overlaps);
-            Check("Map Biomes on: every map but today's shows its biomes' first letters after its number, from the game's map list (STMC: Shore, Tropics, Mesa, Caldera)",
-                (!englishShown || mismatched.Count == 0) && shownName.EndsWith(")") && fits && offText,
-                $"{MapPicker.Count} maps, {mismatched.Count} named otherwise{(mismatched.Count > 0 ? ": " + string.Join(", ", mismatched.Take(5)) : "")}; shown '{shownName}', fits its outline {fits}, clear of the ascent's text {offText}"
+            Check("Map Biomes on: every map but today's shows its biomes' first letters after its number, from the map's own file (STMC: Shore, Tropics, Mesa, Caldera)",
+                (!englishShown || (mismatched.Count == 0 && todays)) && shownName.EndsWith(")") && fits && offText,
+                $"{string.Join(", ", read)}; named otherwise: {(mismatched.Count > 0 ? string.Join(", ", mismatched) : "none")}; longest frame {longestFrame * 1000f:0} ms; fit their outline {fits}, clear of the ascent's text {offText}"
                 + (englishShown ? "" : $"; the game is in {LocalizedText.CURRENT_LANGUAGE}, the letters are its names'"));
+            Info("the frames at the boarding pass", $"at rest: {atRest}; while maps are read: {Frames(whileReading)}, {clearsReading} memory clear-ups");
             Screenshot("map-picker-biomes");
             yield return new WaitForSecondsRealtime(0.3f);
             LocalizedText.Language language = LocalizedText.CURRENT_LANGUAGE;

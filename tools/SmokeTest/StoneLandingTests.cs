@@ -137,6 +137,8 @@ internal sealed partial class Runner
     {
         Character local = Local;
         GameObject dust = StoneItem.DustTemplate();
+        // The spray's parts, switched off, are destroyed at the end of the frame the dust is made in.
+        yield return null;
         GameObject spray = ItemByName("Sunscreen")?.GetComponent<Action_Spawn>()?.objectToSpawn;
         Info("the Stone's dust cloud, part by part", dust != null ? Parts(dust) : "none");
         Info("the Sunscreen's spray cloud, part by part", spray != null ? Parts(spray) : "none");

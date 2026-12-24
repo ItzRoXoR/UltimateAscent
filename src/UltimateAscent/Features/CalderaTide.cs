@@ -15,7 +15,8 @@ namespace UltimateAscent.Features;
 /// Final Ascent moved (FINAL ASCENT, every Caldera of its Builder) keeps its tide in its basin; a
 /// river whose heat TFA switched off (it lays lava tiles that follow the river instead) still rises
 /// and falls. TFA's rest island in a Caldera it made larger stands clear of the river's heat, as TFA
-/// built it for the game's lower tide.
+/// built it for the game's lower tide. While TFA's Flash Freeze has the lava frozen the tide stands still, and
+/// goes on from there once it has thawed.
 /// </summary>
 internal static class CalderaTide
 {
@@ -39,10 +40,12 @@ internal static class CalderaTide
     /// <summary>True Final Ascent's rest island in a Caldera it made larger.</summary>
     private const string RestIsland = "TFA_CalderaRest";
 
-    /// <summary>Rivers whose own updates are off (True Final Ascent switched their heat off), driven from here instead.</summary>
     /// <summary>The map's rivers of lava (found once a climb, in the scene with its other segments, and again if one is gone).</summary>
     private static readonly List<Lava> rivers = new List<Lava>();
     private static bool riversFound;
+
+    /// <summary>The rivers that are where the tide has them.</summary>
+    private static readonly HashSet<Lava> placed = new HashSet<Lava>();
 
     private sealed class Anchor
     {
@@ -90,7 +93,9 @@ internal static class CalderaTide
         received = null;
         rivers.Clear();
         riversFound = false;
+        placed.Clear();
         islands.Clear();
+        named.Clear();
     }
 
     /// <summary>Every game, every frame: a river in the scouts' Caldera whose own update is off still follows the tide.</summary>
@@ -104,7 +109,7 @@ internal static class CalderaTide
         {
             riversFound = true;
             rivers.Clear();
-            rivers.AddRange(UnityEngine.Object.FindObjectsByType<Lava>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(l => l.name == "River"));
+            rivers.AddRange(WholeMap.All<Lava>().Where(l => l != null && l.name == "River"));
         }
         foreach (Lava river in rivers)
         {
@@ -128,7 +133,7 @@ internal static class CalderaTide
         {
             return;
         }
-        bool running = !LoadingScreenHandler.loading && Time.timeScale > 0f && Map.InVolcano;
+        bool running = !LoadingScreenHandler.loading && Time.timeScale > 0f && Map.InVolcano && !Compat.Tfa.FreezeSolid;
         double now = Net.Clock;
         if (anchor == null || anchor.run != run)
         {
@@ -180,10 +185,22 @@ internal static class CalderaTide
         return true;
     }
 
+    private static readonly Dictionary<Lava, bool> named = new Dictionary<Lava, bool>();
+
+    /// <summary>(Its name is asked for once: every asking makes a new text, and this is asked twice a frame.)</summary>
+    private static bool IsRiver(Lava lava)
+    {
+        if (!named.TryGetValue(lava, out bool river))
+        {
+            named[lava] = river = lava.name == "River";
+        }
+        return river;
+    }
+
     /// <summary>Returns false to skip the lava's own update until the shared tide is known.</summary>
     internal static bool Apply(Lava lava)
     {
-        if (!Rules.Enabled(Lvl.ExtremeWeather) || lava.name != "River" || !Map.InVolcano)
+        if (!Rules.Enabled(Lvl.ExtremeWeather) || !Map.InVolcano || !IsRiver(lava))
         {
             return true;
         }
@@ -196,6 +213,11 @@ internal static class CalderaTide
         {
             Overrides.Set(animator, nameof(Animator.enabled), false);
         }
+        if (Compat.Tfa.FreezeSolid && placed.Contains(lava))
+        {
+            // Frozen: it stays just where TFA's ice lies on it.
+            return true;
+        }
         if (!TryPhase(out double phase))
         {
             return false;
@@ -203,6 +225,7 @@ internal static class CalderaTide
         Vector3 position = lava.transform.position;
         position.y = Height(phase, Low(lava.transform) + Amplitude);
         lava.transform.position = position;
+        placed.Add(lava);
         return true;
     }
 

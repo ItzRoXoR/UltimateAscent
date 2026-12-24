@@ -152,8 +152,8 @@ internal static class WarpCompass
         float lift = Mathf.Clamp(centre.y - under.point.y, 0.8f, 1.4f);
         Vector3 toward = Vector3.ProjectOnPlane(from - centre, Vector3.up);
         toward = toward.sqrMagnitude > 0.01f ? toward.normalized : Vector3.forward;
-        WaterZone[] water = Object.FindObjectsByType<WaterZone>(FindObjectsSortMode.None);
-        Lava[] lava = Object.FindObjectsByType<Lava>(FindObjectsSortMode.None);
+        WaterZone[] water = Map.Water();
+        Lava[] lava = WholeMap.All<Lava>();
         foreach (float ring in Rings)
         {
             for (int i = 0; i < Directions; i++)
@@ -177,7 +177,7 @@ internal static class WarpCompass
                     continue;
                 }
                 Vector3 spot = ground.point + Vector3.up * lift;
-                if (GroundItems.InWater(ground.point, water) || lava.Any(l => l != null && l.isActiveAndEnabled && !l.OutsideBounds(spot) && ground.point.y < l.transform.position.y + AboveLava)
+                if (GroundItems.Submerged(ground.point, water) || Compat.Tfa.UnderWater(ground.point) || lava.Any(l => l != null && l.isActiveAndEnabled && !l.OutsideBounds(spot) && ground.point.y < l.transform.position.y + AboveLava)
                     || Character.AllCharacters.Any(c => c != null && HelperFunctions.FlatDistance(c.Center, spot) < Personal && Mathf.Abs(c.Center.y - spot.y) < Height))
                 {
                     continue;

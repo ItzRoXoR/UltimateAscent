@@ -26,6 +26,8 @@ namespace UltimateAscent.Features.Fixes;
 /// much harder as it is lighter, once for each of its colliders. It is now thrown once, as hard as a scout there.</item>
 /// <item>A warp could pass the black wall the Nadir has until the Scoutmaster's soul is freed, past the freeing that
 /// starts the ghosts' rise. No warp now goes through that wall while it stands.</item>
+/// <item>Any warp flung a scout whose body is held still (True Final Ascent's Cactus Ball) thousands of metres off the
+/// map: see <see cref="HeldStillMovesAsOne"/>.</item>
 /// </list>
 /// </summary>
 internal static class WarpFixes
@@ -45,12 +47,6 @@ internal static class WarpFixes
     internal static int BlastsEased;
     internal static Vector3 LastWarp;
 
-    internal static void Reset()
-    {
-        walls.Clear();
-        wallsFound = float.NegativeInfinity;
-    }
-
     [HarmonyPatch(typeof(CharacterRagdoll), nameof(CharacterRagdoll.ToggleCollision))]
     private static class ArriveStill
     {
@@ -61,6 +57,39 @@ internal static class WarpFixes
                 // Set down still: no time in the air to bounce or fall by.
                 ___character.data.sinceGrounded = 0f;
             }
+        }
+    }
+
+    /// <summary>
+    /// A body held still is moved part by part, and each part hangs from another: the middle, by which a warp steers, went
+    /// three times as far as it was sent, was sent back three times too far, and so on, twice as far off each time. (While the
+    /// ball rolls the game puts the parts right before it matters.) Now the whole body goes exactly as far as it is sent, and
+    /// its physics with it, which the game would otherwise put it back to.
+    /// </summary>
+    [HarmonyPatch(typeof(CharacterRagdoll), nameof(CharacterRagdoll.MoveAllRigsInDirection))]
+    private static class HeldStillMovesAsOne
+    {
+        private static readonly List<Vector3> to = new List<Vector3>();
+
+        private static bool Prefix(CharacterRagdoll __instance, Vector3 delta)
+        {
+            if (!__instance.character.data.isKinecmatic)
+            {
+                return true;
+            }
+            List<Rigidbody> parts = __instance.rigidbodies;
+            to.Clear();
+            foreach (Rigidbody part in parts)
+            {
+                to.Add(part.transform.position + delta);
+            }
+            // (Each part comes before those that hang from it.)
+            for (int i = 0; i < parts.Count; i++)
+            {
+                parts[i].transform.position = to[i];
+                parts[i].position = to[i];
+            }
+            return false;
         }
     }
 
@@ -99,27 +128,18 @@ internal static class WarpFixes
         return false;
     }
 
-    private static readonly List<VoidInvisWall> walls = new List<VoidInvisWall>();
-    private static float wallsFound = float.NegativeInfinity;
-
     /// <summary>Whether the line between two spots passes the Nadir's black wall while it stands (before the soul is freed).</summary>
     internal static bool ThroughSoulWall(Vector3 from, Vector3 to)
     {
-        if (Time.time - wallsFound > 2f)
-        {
-            wallsFound = Time.time;
-            walls.Clear();
-            walls.AddRange(UnityEngine.Object.FindObjectsByType<VoidInvisWall>(FindObjectsSortMode.None));
-        }
         Vector3 way = to - from;
         float length = way.magnitude;
         if (length < 1e-4f)
         {
             return false;
         }
-        foreach (VoidInvisWall wall in walls)
+        foreach (VoidInvisWall wall in WholeMap.All<VoidInvisWall>())
         {
-            if (wall == null || wall.wall == null || !wall.wall.activeInHierarchy)
+            if (wall == null || !wall.gameObject.activeInHierarchy || wall.wall == null || !wall.wall.activeInHierarchy)
             {
                 continue;
             }

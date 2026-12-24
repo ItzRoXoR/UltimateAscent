@@ -69,7 +69,7 @@ internal sealed partial class Runner
             MapHandler.JumpToSegment(Segment.Tropics);
             yield return new WaitForSeconds(8f);
         }
-        for (float until = Time.time + 10f; Time.time < until && !Snakes.All.Any(s => s != null && !s.IsTree);)
+        for (float until = Time.time + 10f; Time.time < until && (Piecemeal.Busy || !Snakes.All.Any(s => s != null && !s.IsTree));)
         {
             yield return null;
         }
@@ -155,13 +155,15 @@ internal sealed partial class Runner
         {
             yield return null;
         }
-        List<RaycastHit> ground = PeakHill.Ground(out string counts);
+        PeakHill.Found hill = new PeakHill.Found();
+        Piecemeal.AtOnce(PeakHill.Ground(hill));
+        List<RaycastHit> ground = hill.Ground;
         Vector3 s = summit.position;
         float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
         List<(Vector3 p, float slope)> all = ground.Select(h => (h.point, Vector3.Angle(h.normal, Vector3.up))).ToList();
         List<Vector3> level = all.Where(g => g.slope < 30f).Select(g => g.p).ToList();
         int Room(Vector3 at) => level.Count(o => o != at && Flat(o, at) <= 3.6f && Mathf.Abs(o.y - at.y) < 1f);
-        Info("the peak's hill", $"{counts}; summit (flare boxes) at {s:F1}; ground {all.Count} spots, level {level.Count}; hill height {(all.Count > 0 ? all.Min(g => g.p.y) - s.y : 0f):0.0} to {(all.Count > 0 ? all.Max(g => g.p.y) - s.y : 0f):0.0} m against the summit");
+        Info("the peak's hill", $"{hill.GroundSaid}; summit (flare boxes) at {s:F1}; ground {all.Count} spots, level {level.Count}; hill height {(all.Count > 0 ? all.Min(g => g.p.y) - s.y : 0f):0.0} to {(all.Count > 0 ? all.Max(g => g.p.y) - s.y : 0f):0.0} m against the summit");
         foreach ((float from, float to) in new[] { (0f, 10f), (10f, 20f), (20f, 30f), (30f, 40f), (40f, 60f), (60f, 90f), (90f, 200f) })
         {
             List<Vector3> band = level.Where(p => Flat(p, s) >= from && Flat(p, s) < to).ToList();

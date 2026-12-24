@@ -184,6 +184,13 @@ internal static class LightweightParasolLook
         return icon;
     }
 
+    /// <summary>The canopies and the icon, ahead of the first one (see <see cref="WarmUp"/>).</summary>
+    internal static void Prepare()
+    {
+        LoadCanopies();
+        Icon();
+    }
+
     private static bool LoadCanopies()
     {
         if (canopies != null || canopyFailed)

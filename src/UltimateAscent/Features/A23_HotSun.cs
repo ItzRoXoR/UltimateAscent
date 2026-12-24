@@ -29,12 +29,14 @@ namespace UltimateAscent.Features;
 /// away after 5 s more in the sun (7.5 s for a parasol, 2.5 s in the Mesa): it goes up with the sound of burning
 /// and turns to the Kiln's ash where it was.</item>
 /// </list>
-/// Burned items burn your hands from ascent 17 on (<see cref="BurnedItems"/>). While True Final
+/// Burned items burn your hands from ascent 17 on, and a burned backpack's contents burn with it (<see cref="BurnedItems"/>). While True Final
 /// Ascent runs a weather (an Apocalypse weather, or one another mod starts through TFA) the sun rules rest, heat and roasting alike, the way TFA rests
 /// More Ascents' sun: its weather, its own sun events included, is TFA's to tune. They rest too while a
 /// snowstorm blows where the scout is (ascent 18: no sun burns through one, see A18_ExtremeWeather), and at TFA's
 /// Builder's rest stops while the scouts rest; the Builder's invisible walls between its blocks do not shade the sun.
 /// A player's Hot Mode (<see cref="ChallengeModes"/>) brings this sun to ascents below 23: the same roasting, its own (milder) heat.
+/// A scout the game wakes up on the ground (the start of a climb, a late joiner at the base camp) is spared by the sun, the
+/// Mesa's included, until it stands with its eyes open (<see cref="SparesWaking"/>).
 /// </summary>
 internal static class A23_HotSun
 {
@@ -88,12 +90,58 @@ internal static class A23_HotSun
         internal bool smoking;
     }
 
+    /// <summary>The local scout while the game wakes it up on the ground, and since when.</summary>
+    private static Character waking;
+    private static float wakingSince;
+    private static EyeBlinkController wakingEyes;
+
+    /// <summary>Waking takes about 10 s; whatever keeps a scout down longer than this, the sun comes back.</summary>
+    private const float LongestWaking = 20f;
+
+    /// <summary>Ascent 23's sun (or Hot Mode's) is on here, and waits: the local scout has not stood up from waking yet.</summary>
+    internal static bool SparesWaking => waking != null && (ScorchingHere || HotModeHere);
+
+    /// <summary>Hot Mode's sun applies where the scouts are, as <see cref="ScorchingHere"/> for ascent 23's.</summary>
+    private static bool HotModeHere => ChallengeModes.HotRoasts && A09_FogAndKiln.BeforeTheVolcano;
+
     private static readonly Dictionary<Item, Exposure> exposures = new Dictionary<Item, Exposure>();
     private static readonly List<Item> warmItems = new List<Item>();
 
     internal static void Reset()
     {
         exposures.Clear();
+        waking = null;
+        wakingEyes = null;
+    }
+
+    /// <summary>The game lays the scout down to wake up: its eyes stay shut for 3 s and its body limp for 7 s.</summary>
+    [HarmonyPatch(typeof(Character), nameof(Character.StartPassedOutOnTheBeach))]
+    private static class WakingUp
+    {
+        private static void Postfix(Character __instance)
+        {
+            if (__instance.IsLocal && __instance.data.passedOutOnTheBeach > 0f)
+            {
+                waking = __instance;
+                wakingSince = Time.time;
+                wakingEyes = __instance.GetComponentInChildren<EyeBlinkController>(true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The scout has woken up: its eyes are fully open, and its body is no longer limp, has its whole strength back and has
+    /// straightened up. One that died or passed out meanwhile is not waking any more.
+    /// </summary>
+    private static bool HasStoodUp(Character scout)
+    {
+        CharacterData data = scout.data;
+        if (data.dead || data.passedOut || data.fullyPassedOut || Time.time - wakingSince > LongestWaking)
+        {
+            return true;
+        }
+        return data.passedOutOnTheBeach <= 0f && (wakingEyes == null || !wakingEyes.enableEyeBlink)
+            && data.fallSeconds <= 0f && data.currentRagdollControll >= 0.99f && data.currentHeadHeight >= data.targetHeadHeight * 0.9f;
     }
 
     /// <summary>Called every frame for the local scout.</summary>
@@ -101,16 +149,21 @@ internal static class A23_HotSun
     {
         Character local = Character.localCharacter;
         Item roasted = null;
+        if (waking != null && (waking != local || HasStoodUp(waking)))
+        {
+            waking = null;
+            wakingEyes = null;
+        }
         if (local != null && local.data != null && !local.data.dead && !local.inAirport && Map.Ready && !Map.InAlpine &&
             DayNightManager.instance != null && DayNightManager.instance.sun != null && !Compat.Tfa.WeatherRunning && !A18_ExtremeWeather.SnowstormHidesSun
-            && !Compat.Tfa.RestSpares(local))
+            && !Compat.Tfa.Spares(local))
         {
             float intensity = DayNightManager.instance.sun.intensity;
             bool scorching = ScorchingHere && intensity > 1f;
             bool mesaSun = Rules.Enabled(Lvl.ExtremeWeather) && Map.InMesa && intensity >= MesaSunIntensity;
             // Hot Mode: this ascent's sun below ascent 23, where it would scorch: it roasts the same, with its own heat.
-            bool hotMode = ChallengeModes.HotRoasts && A09_FogAndKiln.BeforeTheVolcano && intensity > 1f;
-            if (scorching || mesaSun || hotMode)
+            bool hotMode = HotModeHere && intensity > 1f;
+            if ((scorching || mesaSun || hotMode) && !SparesWaking)
             {
                 roasted = Sunbathe(local, scorching ? HeatPerSecond : hotMode ? ChallengeModes.HotModeHeatPerSecond : 0f);
             }
@@ -278,7 +331,7 @@ internal static class A23_HotSun
     private static readonly string[] BurnSoundNames = { "SFXI Dmg Fire 1", "SFXI Torch Impact 2" };
     private static SFX_Instance[] burnSounds;
 
-    private static SFX_Instance[] BurnSounds()
+    internal static SFX_Instance[] BurnSounds()
     {
         if (burnSounds == null || burnSounds.Length < BurnSoundNames.Length || burnSounds.Any(s => s == null))
         {
@@ -358,32 +411,26 @@ internal static class A23_HotSun
         {
             return;
         }
-        for (int level = BurnedItems.CookedLevel(item); level < BurnedItems.BurntCookLevel; level++)
+        BurnedItems.InTheSun = true;
+        try
         {
-            item.cooking.FinishCooking();
-            if (ExplodesWhenCooked(item.cooking, level + 1))
+            for (int level = BurnedItems.CookedLevel(item); level < BurnedItems.BurntCookLevel; level++)
             {
-                // It blew up as overcooked items do (a Lantern, a Faerie Lantern) and is gone: no more steps, so it
-                // cannot go off again before the game removes it.
-                Plugin.Log.LogInfo($"Ascent 23: {NameOf(item)} exploded in the sun.");
-                return;
+                item.cooking.FinishCooking();
+                if (BurnedItems.ExplodesWhenCooked(item, item.data, level + 1))
+                {
+                    // It blew up as overcooked items do (a Lantern, a Faerie Lantern) and is gone: no more steps, so it
+                    // cannot go off again before the game removes it.
+                    Plugin.Log.LogInfo($"Ascent 23: {NameOf(item)} exploded in the sun.");
+                    return;
+                }
             }
+        }
+        finally
+        {
+            BurnedItems.InTheSun = false;
         }
         Plugin.Log.LogInfo($"Ascent 23: {NameOf(item)} burned in the sun.");
-    }
-
-    /// <summary>The item's own explosion goes off at this cooking step (the game's rule, its fuel condition included).</summary>
-    private static bool ExplodesWhenCooked(ItemCooking cooking, int cooked)
-    {
-        foreach (AdditionalCookingBehavior behavior in cooking.additionalCookingBehaviors)
-        {
-            if (behavior is CookingBehavior_Explode explode && cooked >= explode.cookedAmountToTrigger
-                && (!explode.dontRunIfOutOfFuel || cooking.item.GetData<FloatItemData>(DataEntryKey.Fuel).Value > 0f))
-            {
-                return true;
-            }
-        }
-        return false;
     }
 
     /// <summary>
@@ -448,6 +495,24 @@ internal static class A23_HotSun
         }
         smoke.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         Thicken(smoke);
+        if (cooking.item is Backpack)
+        {
+            Billow(smoke);
+            // (The game's comes out of the bottom of the backpack; the smoke's forward is the backpack's up.)
+            smoke.transform.position += smoke.transform.forward * 0.3f;
+        }
+        else if (cooking.TryGetComponent(out Glider _))
+        {
+            // Out from under the front edge of the wing, which hides all that rises above it.
+            Billow(smoke);
+            RiseFrom(smoke, new Vector3(0.05f, 0.3f, 0.5f), 2.4f, 0.2f);
+        }
+        else if (cooking.TryGetComponent(out Parasol _))
+        {
+            // Up along the pole, gathering under the canopy.
+            Billow(smoke);
+            RiseFrom(smoke, new Vector3(0f, 0.1f, 0.25f), 0.8f, 0.6f);
+        }
         return smoke;
     }
 
@@ -461,6 +526,45 @@ internal static class A23_HotSun
         main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.32f, 0.3f, 0.3f, 1f), new Color(0.48f, 0.47f, 0.47f, 1f));
         ParticleSystem.EmissionModule emission = smoke.emission;
         emission.rateOverTimeMultiplier *= 3f;
+    }
+
+    /// <summary>
+    /// Smoke is the only warning before a thing burns (a backpack with everything in it), and who holds a backpack, a Glider
+    /// or a parasol has it right behind or above the thing and against the sun, where the usual smoke is a faint haze or not
+    /// seen at all: this is thick and dark. It moves along with the thing; the usual one stays where it rose, and a holder who
+    /// walks never sees it. (It may only fall behind a little: this close to the eyes the game fades smoke out, and a running
+    /// holder would hardly see it.)
+    /// </summary>
+    private static void Billow(ParticleSystem smoke)
+    {
+        ParticleSystem.MainModule main = smoke.main;
+        main.startSize = new ParticleSystem.MinMaxCurve(0.5f, 1f);
+        ParticleSystem.EmissionModule emission = smoke.emission;
+        emission.rateOverTime = 120f;
+        // Dark for most of its life (the game's smoke fades from the start).
+        Gradient fade = new Gradient();
+        fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.04f), new GradientAlphaKey(1f, 0.6f), new GradientAlphaKey(0f, 1f) });
+        ParticleSystem.ColorOverLifetimeModule colour = smoke.colorOverLifetime;
+        colour.enabled = true;
+        colour.color = new ParticleSystem.MinMaxGradient(fade);
+        main.emitterVelocityMode = ParticleSystemEmitterVelocityMode.Transform;
+        ParticleSystem.InheritVelocityModule along = smoke.inheritVelocity;
+        along.enabled = true;
+        along.mode = ParticleSystemInheritVelocityMode.Current;
+        along.curve = new ParticleSystem.MinMaxCurve(0.95f);
+    }
+
+    /// <summary>The smoke rises from around this spot of the thing (to its right, up and ahead), so wide and so deep.</summary>
+    private static void RiseFrom(ParticleSystem smoke, Vector3 spot, float width, float depth)
+    {
+        smoke.transform.localPosition = spot;
+        smoke.transform.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.back);
+        ParticleSystem.ShapeModule shape = smoke.shape;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.position = Vector3.zero;
+        shape.rotation = Vector3.zero;
+        shape.scale = new Vector3(width, depth, 0.1f);
     }
 
     private static ParticleSystem smokeTemplate;

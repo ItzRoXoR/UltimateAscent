@@ -199,12 +199,14 @@ internal static class AscentCatalog
         [Features.Crabs.NameKey] = "Краб",
         [Features.Crabs.LegNameKey] = "Крабовая ножка",
         [Features.StickItem.SwingPrompt] = "ударить",
+        [Features.DeployKey.FoldPrompt] = "сложить",
     };
 
-    /// <summary>What the use button does, for items whose use the game has no word for (shown as written).</summary>
+    /// <summary>What a button does with the held item, where the game has no word for it (shown as written).</summary>
     internal static readonly Dictionary<string, string> Prompts = new Dictionary<string, string>
     {
         [Features.StickItem.SwingPrompt] = "swing",
+        [Features.DeployKey.FoldPrompt] = "fold",
     };
 
     private static void AddTexts()

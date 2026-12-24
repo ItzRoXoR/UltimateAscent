@@ -68,15 +68,27 @@ internal static class StatusRecovery
         return (Rules.Enabled(Lvl.SlowRecovery) && Map.InVolcano ? SlowHeatRecovery : game) * NadirRules.RecoveryShare;
     }
 
+    /// <summary>
+    /// The rates go in before any other mod's change for the update, which then works on them: in True Final Ascent's
+    /// extreme Hot Sun heat heals half as fast, after its Coma Fog drowsiness half as fast again.
+    /// </summary>
+    [HarmonyPatch(typeof(CharacterAfflictions), nameof(CharacterAfflictions.UpdateNormalStatuses))]
+    private static class Rates
+    {
+        [HarmonyPriority(Priority.First)]
+        private static void Prefix(CharacterAfflictions __instance)
+        {
+            GameRates game = gameRates.GetValue(__instance, afflictions => new GameRates(afflictions));
+            __instance.drowsyReductionPerSecond = DrowsyRate(game.drowsy);
+            __instance.hotReductionPerSecond = HeatRate(game.hot);
+            __instance.poisonReductionPerSecond = game.poison * NadirRules.RecoveryShare;
+            __instance.sporesReductionPerSecond = game.spores * NadirRules.RecoveryShare;
+        }
+    }
+
     private static void Prefix(CharacterAfflictions __instance, out float? __state)
     {
         __state = null;
-        GameRates game = gameRates.GetValue(__instance, afflictions => new GameRates(afflictions));
-        __instance.drowsyReductionPerSecond = DrowsyRate(game.drowsy);
-        __instance.hotReductionPerSecond = HeatRate(game.hot);
-        __instance.poisonReductionPerSecond = game.poison * NadirRules.RecoveryShare;
-        __instance.sporesReductionPerSecond = game.spores * NadirRules.RecoveryShare;
-
         Character character = __instance.character;
         if (!Rules.Owns(character))
         {

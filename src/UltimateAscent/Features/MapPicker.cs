@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using HarmonyLib;
 using Photon.Pun;
 using TMPro;
@@ -19,9 +20,10 @@ namespace UltimateAscent.Features;
 /// at the ends; today's map keeps its own name among them. An arrow held down runs through the maps, faster and faster. It opens on
 /// today's map, "TODAY'S MAP (12)" (the game's lettering has no number sign); the others are "MAP 5". The pick is kept
 /// in the mod's save with the day it was made, so it stays for the day's later climbs and goes back to today's map
-/// when the day changes. The host's pick is the map (the host's game loads it); guests do not see the line. True
-/// Final Ascent's FINAL ASCENT keeps its own map. With the config's "Map Biomes" on, every map but today's shows its
-/// biomes after its number, by the first letters of their names: "MAP 90 (STMC)" for Shore, Tropics, Mesa, Caldera.
+/// when the day changes. The host's pick is the map (the host's game loads it); guests do not see the line. On
+/// True Final Ascent's FINAL ASCENT and Builder, which make the map themselves, the line is hidden. With the config's "Map Biomes" on, every map but today's shows its
+/// biomes after its number, by the first letters of their names: "MAP 90 (STMC)" for Shore, Tropics, Mesa, Caldera (read
+/// from the map itself, a moment after it is picked; see <see cref="MapFiles"/>).
 /// With the Builder maps pack and True Final Ascent installed, its maps come after the original ones, "Builder: MAP 1"
 /// on (not in a custom run; see <see cref="BuilderMaps"/>): a picked one plays as TFA's FINAL ASCENT on that map, at the
 /// ascent on the pass.
@@ -137,23 +139,22 @@ internal static class MapPicker
 
     internal static string Name(int map)
     {
+        string biomes = Plugin.MapBiomes.Value && map != Today ? Biomes(map) : "";
+        return biomes.Length > 0 ? Numbered(map) + " (" + biomes + ")" : Numbered(map);
+    }
+
+    private static string Numbered(int map)
+    {
         BuilderMaps.Map builder = Builder(map);
         if (builder != null)
         {
-            string letters = Plugin.MapBiomes.Value ? BiomesOf(builder.Code) : "";
-            return letters.Length > 0 ? BuilderMaps.Name(builder) + " (" + letters + ")" : BuilderMaps.Name(builder);
+            return BuilderMaps.Name(builder);
         }
-        if (map == Today)
-        {
-            return (Russian ? "КАРТА ДНЯ (" : "TODAY'S MAP (") + Number(map) + ")";
-        }
-        string name = (Russian ? "КАРТА " : "MAP ") + Number(map);
-        string biomes = Plugin.MapBiomes.Value ? Biomes(map) : "";
-        return biomes.Length > 0 ? name + " (" + biomes + ")" : name;
+        return map == Today ? (Russian ? "КАРТА ДНЯ (" : "TODAY'S MAP (") + Number(map) + ")" : (Russian ? "КАРТА " : "MAP ") + Number(map);
     }
 
     /// <summary>
-    /// The game's letter for each part of the climb in its map list (its biome types' initials: the Caldera is its
+    /// The game's letter for each part of the climb in a map's code (its biome types' initials: the Caldera is its
     /// volcano, the Gloom its swamp), and the name it shows for that part.
     /// </summary>
     private static readonly Dictionary<char, string>[] BiomeNames =
@@ -166,15 +167,80 @@ internal static class MapPicker
 
     /// <summary>
     /// The map's four biomes by the first letters of the names the game shows for them, in its language (Shore,
-    /// Tropics, Mesa, Caldera: STMC), from the game's map list; "" when the list has nothing for the map.
+    /// Tropics, Mesa, Caldera: STMC); "" while the map has not been read (see <see cref="ReadBiomes"/>) or cannot be.
     /// </summary>
     internal static string Biomes(int map)
     {
-        MapBaker baker = SingletonAsset<MapBaker>.Instance;
-        return BiomesOf(baker != null && baker.BiomeIDs != null && map >= 0 && map < baker.BiomeIDs.Count && map < Count ? baker.BiomeIDs[map] : null);
+        BuilderMaps.Map builder = Builder(map);
+        return BiomesOf(builder != null ? builder.Code : codes.TryGetValue(map, out string code) ? code : null);
     }
 
-    /// <summary>The letters for a map list's biome code ("STAV"), as <see cref="Biomes"/> shows them; "" for none.</summary>
+    /// <summary>The biome codes of the maps read so far (null: it could not be read).</summary>
+    private static readonly Dictionary<int, string> codes = new Dictionary<int, string>();
+
+    private static bool reading;
+
+    internal static bool Reading => reading;
+
+    /// <summary>How many maps each side of the picked one are read ahead.</summary>
+    private const int ReadAhead = 3;
+
+    /// <summary>
+    /// Reads the biomes of the picked map and of those beside it from the game's map files, off the main thread (about
+    /// 0.15 s each), and shows the picked one's once they are there. The game's own list of them is not used: in PEAK 3.2
+    /// it is an older version's, wrong for every map.
+    /// </summary>
+    private static async void ReadBiomes()
+    {
+        if (reading)
+        {
+            return;
+        }
+        reading = true;
+        try
+        {
+            string folder = Application.streamingAssetsPath + "/maps";
+            for (int map = NextToRead(); map >= 0; map = NextToRead())
+            {
+                string scene = SingletonAsset<MapBaker>.Instance.GetLevel(map);
+                codes[map] = null;
+                codes[map] = await Task.Run(() => MapFiles.Biomes(folder, scene));
+                if (map == Picked)
+                {
+                    Refresh();
+                }
+            }
+        }
+        catch (System.Exception e)
+        {
+            Plugin.Log.LogWarning($"Map picker: a map's biomes could not be read: {e}");
+        }
+        finally
+        {
+            reading = false;
+        }
+    }
+
+    /// <summary>The map nearest to the picked one in the arrows' order that has not been read (-1: none left to read).</summary>
+    private static int NextToRead()
+    {
+        List<int> order = Order();
+        int picked = order.IndexOf(Picked);
+        for (int away = 0; picked >= 0 && away <= ReadAhead; away++)
+        {
+            foreach (int at in new[] { picked + away, picked - away })
+            {
+                int map = order[(at % order.Count + order.Count) % order.Count];
+                if (map < Count && map != Today && !codes.ContainsKey(map))
+                {
+                    return map;
+                }
+            }
+        }
+        return -1;
+    }
+
+    /// <summary>The letters for a map's biome code ("STAV"), as <see cref="Biomes"/> shows them; "" for none.</summary>
     internal static string BiomesOf(string code)
     {
         if (code == null || code.Length != BiomeNames.Length)
@@ -249,12 +315,16 @@ internal static class MapPicker
             {
                 line = Make(__instance);
             }
+            onTfaEntry = !RunSettings.IsCustomRun && __instance.ascentIndex >= BoardingPassUi.FinalAscentIndex;
             Refresh();
         }
     }
 
+    /// <summary>The pass shows FINAL ASCENT or the Builder: True Final Ascent makes the map there itself, so there is none to pick.</summary>
+    private static bool onTfaEntry;
+
     /// <summary>Only the host picks (the host's game loads the map); a map at all only with the game's rotation there.</summary>
-    private static bool Picks => Total > 1 && ChallengeModes.Offered && (!PhotonNetwork.InRoom || PhotonNetwork.IsMasterClient);
+    private static bool Picks => Total > 1 && !onTfaEntry && ChallengeModes.Offered && (!PhotonNetwork.InRoom || PhotonNetwork.IsMasterClient);
 
     private static void Refresh()
     {
@@ -272,6 +342,10 @@ internal static class MapPicker
             }
             label.text = Name(Picked);
         }
+        if (Plugin.MapBiomes.Value && Picks)
+        {
+            ReadBiomes();
+        }
         // At the card's bottom right; in a custom run the Custom Options button is there, so at its bottom left.
         bool custom = RunSettings.IsCustomRun;
         RectTransform rect = (RectTransform)line.transform;
@@ -280,7 +354,14 @@ internal static class MapPicker
     }
 
     /// <summary>As wide as the longest name, so the outline does not jump from map to map.</summary>
-    private static float WidestName(TMP_Text name) => Enumerable.Range(0, Mathf.Max(Total, 1)).Select(m => name.GetPreferredValues(Name(m)).x).DefaultIfEmpty(120f).Max() + 4f;
+    private static float WidestName(TMP_Text name)
+    {
+        float Wide(string text) => name.GetPreferredValues(text).x;
+        float letters = Plugin.MapBiomes.Value ? EveryCode.Max(code => Wide("0 (" + BiomesOf(code) + ")")) - Wide("0") : 0f;
+        return Enumerable.Range(0, Mathf.Max(Total, 1)).Select(m => Wide(Numbered(m)) + (m != Today ? letters : 0f)).DefaultIfEmpty(120f).Max() + 4f;
+    }
+
+    private static readonly string[] EveryCode = { "STAV", "STAS", "STMV", "STMS", "SRAV", "SRAS", "SRMV", "SRMS" };
 
     /// <summary>
     /// The picker at the card's bottom right (bottom left in a custom run): "&lt;", the map's name in a rounded outline in

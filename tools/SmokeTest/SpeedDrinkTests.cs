@@ -66,7 +66,8 @@ internal sealed partial class Runner
     /// The Energy Drink and the Toxic Drink override each other (9; from ascent 15 with that rule's numbers): an Energy
     /// Drink, then 2 s into its boost a Toxic Drink: only the Toxic Drink's boost runs (its walking, its climbing, its
     /// whole time) and the Energy Drink's boost ended then, with its drowsiness. The other way round: only the Energy
-    /// Drink's runs and the Toxic Drink's poison begins at once. The same drink twice keeps one boost (the game's way).
+    /// Drink's runs and the Toxic Drink's poison begins at once. The same drink again starts its boost over (more in
+    /// <see cref="SameDrinkAgain"/>).
     /// </summary>
     private IEnumerator SpeedDrinksOverride()
     {
@@ -158,7 +159,7 @@ internal sealed partial class Runner
                 $"{running.Count} boost(s), walking +{walk:0.##} and climbing +{climb:0.##} (times {1f + walk:0.##} / {1f + climb:0.##}), {boostLeft:0.#} s left; "
                 + $"the Toxic Drink's boost ended {toxicEnded}; poison {poison * 100f:0.#} {Time.time - endedAt:0.0} s after the switch (at most {most * 100f:0.#}; the boost would have run {ToxicDrink.SecondsNow - 2f:0} s more)");
 
-            // The same drink twice: one boost, the game's way.
+            // The same drink again: its boost starts over.
             yield return Fresh();
             yield return Wait(ToxicDrink.PoisonSeconds);
             ClearStatuses(afflictions);
@@ -168,9 +169,9 @@ internal sealed partial class Runner
             yield return Drink(energy);
             running = Boosts();
             climb = local.refs.climbing.climbSpeedMod - climb0;
-            Check("the same drink twice keeps one boost, as in the game (9)",
-                running.Count == 1 && running[0] == first && Mathf.Abs(climb - 1.5f) < 0.01f,
-                $"{running.Count} boost(s), the first one still {(running.Count == 1 && running[0] == first)}, climbing +{climb:0.##}");
+            Check("the same drink again starts its boost over (9)",
+                running.Count == 1 && running[0] != first && running[0].timeElapsed < 1f && Mathf.Abs(climb - 1.5f) < 0.01f,
+                $"{running.Count} boost(s), a new one {(running.Count == 1 && running[0] != first)}, {(running.Count == 1 ? running[0].timeElapsed : -1f):0.0} s gone of {(running.Count == 1 ? running[0].totalTime : -1f):0.#} s, climbing +{climb:0.##}");
         }
         finally
         {

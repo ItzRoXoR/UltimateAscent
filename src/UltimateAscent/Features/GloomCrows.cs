@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using Photon.Pun;
 using UltimateAscent.Core;
 using UnityEngine;
@@ -51,8 +52,9 @@ internal static class GloomCrows
 
     private static readonly HashSet<int> seen = new HashSet<int>();
     private static readonly HashSet<int> decided = new HashSet<int>();
-    private static global::Peak.EarlyWorm[] worms = new global::Peak.EarlyWorm[0];
-    private static float nextLookup;
+
+    /// <summary>Every worm there is on this game: each tells as it wakes (looking through the whole map for them takes 20 ms).</summary>
+    private static readonly List<global::Peak.EarlyWorm> worms = new List<global::Peak.EarlyWorm>();
     private static float nextCheck;
     private static GameObject model;
 
@@ -100,8 +102,7 @@ internal static class GloomCrows
     {
         seen.Clear();
         decided.Clear();
-        worms = new global::Peak.EarlyWorm[0];
-        nextLookup = 0f;
+        worms.RemoveAll(worm => worm == null);
         nextCheck = 0f;
         Flying.Clear();
     }
@@ -138,11 +139,7 @@ internal static class GloomCrows
             return;
         }
         nextCheck = Time.time + 0.25f;
-        if (Time.time >= nextLookup)
-        {
-            nextLookup = Time.time + 3f;
-            worms = Object.FindObjectsByType<global::Peak.EarlyWorm>(FindObjectsSortMode.None);
-        }
+        worms.RemoveAll(worm => worm == null);
         Character local = Character.localCharacter;
         Camera eyes = MainCamera.instance != null ? MainCamera.instance.cam : null;
         if (local == null || local.data.dead || !local.data.fullyConscious || eyes == null)
@@ -151,7 +148,7 @@ internal static class GloomCrows
         }
         foreach (global::Peak.EarlyWorm worm in worms)
         {
-            Item item = worm != null ? worm.item : null;
+            Item item = worm.isActiveAndEnabled ? worm.item : null;
             if (!Takeable(item) || seen.Contains(item.photonView.ViewID))
             {
                 continue;
@@ -169,6 +166,18 @@ internal static class GloomCrows
             else
             {
                 Net.SendTo(PhotonNetwork.MasterClient, SeenMessage, id);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(global::Peak.EarlyWorm), "OnEnable")]
+    private static class EveryWorm
+    {
+        private static void Prefix(global::Peak.EarlyWorm __instance)
+        {
+            if (!worms.Contains(__instance))
+            {
+                worms.Add(__instance);
             }
         }
     }
@@ -195,7 +204,7 @@ internal static class GloomCrows
             return;
         }
         Vector3 at = worm.transform.position;
-        RavenPerch perch = Object.FindObjectsByType<RavenPerch>(FindObjectsSortMode.None)
+        RavenPerch perch = WholeMap.All<RavenPerch>()
             .Where(p => p != null && p.isActiveAndEnabled && Vector3.Distance(p.transform.position, at) <= PerchReach)
             .OrderBy(p => Vector3.Distance(p.transform.position, at))
             .FirstOrDefault();
@@ -243,8 +252,7 @@ internal static class GloomCrows
         {
             return model;
         }
-        Raven prefab = Object.FindObjectsByType<RavenPerch>(FindObjectsInactive.Include, FindObjectsSortMode.None)
-            .Select(p => p.voiceThiefPrefab).FirstOrDefault(p => p != null);
+        Raven prefab = WholeMap.All<RavenPerch>().Where(p => p != null).Select(p => p.voiceThiefPrefab).FirstOrDefault(p => p != null);
         Transform view = prefab != null ? prefab.transform.Find("View") : null;
         if (view == null)
         {

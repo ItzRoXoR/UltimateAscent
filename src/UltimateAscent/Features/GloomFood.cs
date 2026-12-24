@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -94,32 +95,35 @@ internal static class GloomFood
         }
         foreach (Biome biome in due.Where(b => b != null))
         {
-            try
-            {
-                AddHotDogs(biome);
-            }
-            catch (System.Exception ex)
-            {
-                Plugin.Log.LogError($"Gloom food: adding Hot Dogs failed: {ex}");
-            }
+            Piecemeal.Begin("the Gloom's Hot Dogs", AddHotDogs(biome), () => biome != null);
         }
     }
 
-    private static void AddHotDogs(Biome biome)
+    private static IEnumerator AddHotDogs(Biome biome)
     {
-        List<SingleItemSpawner> spawners = biome.GetComponentsInChildren<SingleItemSpawner>(true).Where(IsCattailHotDog).ToList();
+        List<SingleItemSpawner> spawners = WholeMap.Under<SingleItemSpawner>(biome).Where(IsCattailHotDog).ToList();
         GameHotDogs += spawners.Count;
         int missing = HotDogs - spawners.Count;
-        if (missing <= 0 || spawners.Count == 0 || !MoreNests.GloomArea(biome, out Rect area, out _))
+        if (missing <= 0 || spawners.Count == 0)
         {
-            return;
+            yield break;
         }
+        yield return null;
+        if (!MoreNests.GloomArea(biome, out Rect area, out _))
+        {
+            yield break;
+        }
+        yield return null;
         float low = spawners.Min(s => s.transform.position.y) - 1f;
         float high = spawners.Max(s => s.transform.position.y) + 1f;
         List<Vector3> taken = spawners.Select(s => s.transform.position).ToList();
         int added = 0;
         for (int attempt = 0; attempt < 4000 && added < missing; attempt++)
         {
+            if (Piecemeal.FrameUsedUp)
+            {
+                yield return null;
+            }
             Vector3 start = new Vector3(Random.Range(area.xMin, area.xMax), high + 80f, Random.Range(area.yMin, area.yMax));
             if (!Physics.Raycast(start, Vector3.down, out RaycastHit ground, 200f, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore))
             {

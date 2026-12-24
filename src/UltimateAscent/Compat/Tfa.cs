@@ -23,12 +23,16 @@ namespace UltimateAscent.Compat;
 /// (TFA 3.0) packs any chain of biomes into them, repeats included: there its blocks tell each one's
 /// ground and campfires (<see cref="Stages"/>), its rest stops spare the resting scouts from the
 /// weather and the sun (<see cref="RestSpares"/>), and the sun shines through its invisible walls
-/// (<see cref="SunLineCheck"/>).</item>
+/// (<see cref="SunLineCheck"/>). Blocks can also go down the mountain (<see cref="Descending"/>, TFA 3.2),
+/// be made up to five times as big (<see cref="ScoutmasterLead"/>) or be the flat Shore with its
+/// lagoon to dive in (<see cref="UnderWater"/>, <see cref="InLagoon"/>, TFA 3.3).</item>
 /// <item>Apocalypse mode: TFA decides how hard its own events are, so this mod's rules leave them
 /// alone. What TFA's code does to a scout (<see cref="Causing"/>), what its events spawn
 /// (<see cref="Spawned"/>) and, for what cannot be traced, the weather TFA is running
 /// (<see cref="Weather"/>) are kept out of the rules that would change them. The same goes for a
-/// weather another mod starts through TFA (TFA 3.0 on), in any climb.</item>
+/// weather another mod starts through TFA (TFA 3.0 on), in any climb. Its Flash Freeze holds this mod's creatures and
+/// rules too (<see cref="FrozenAt"/>). What TFA has dealt with itself (a slip its Spike Boots kept a scout from, a suitcase
+/// a Mini scout cannot open alone) is left alone: this mod's patches of the same methods come after TFA's and step aside.</item>
 /// </list>
 /// </summary>
 internal static class Tfa
@@ -37,14 +41,26 @@ internal static class Tfa
 
     private const string Ns = "TrueFinalAscent.";
 
-    /// <summary>What TFA puts in the network data of the things its events spawn ("FA_BloodMoon", "FA_CactusRain", "FA_SUPPLY").</summary>
-    private const string SpawnTag = "FA_";
+    /// <summary>
+    /// How what TFA puts in the network data of the things its events spawn begins: "FA_BloodMoon", "FA_CactusRain",
+    /// "FA_SUPPLY"; from TFA 3.4 on also "TFA.x.storm" (its Supercell's tornado) and "x.wisps", "x.blood" (the ghosts of
+    /// its Wisp Swarm and its Crimson Hunt).
+    /// </summary>
+    private static readonly string[] SpawnTags = { "FA_", "TFA.", "x." };
 
     /// <summary>
-    /// TFA components that TFA adds to the game's own objects, not to what its events spawn: the
-    /// voice lines it gives every Mandrake. They do not make an object TFA's.
+    /// TFA components that TFA adds to the game's own objects, not to what its events spawn: the voice lines it gives
+    /// every Mandrake, and what it builds its mountain with (its start camp, its rest stops, the parts of its blocks that
+    /// it makes bigger or floods, the lagoon's sea floor). They do not make an object, or what stands on it, an event's.
     /// </summary>
-    private static readonly string[] OnGameObjects = { Ns + "FinalAscentMandrakeLine" };
+    private static readonly HashSet<string> OnGameObjects = new HashSet<string>(new[]
+    {
+        "FinalAscentMandrakeLine",
+        "FinalAscentStartSupplies", "FinalAscentStartFrames", "FinalAscentStartMood", "FinalAscentStartPondWatch", "FinalAscentStartBed", "FinalAscentStartVineLate",
+        "FinalAscentRestArea", "FinalAscentRestLinkLate", "FinalAscentCanyonRope", "FinalAscentCanyonRopeLook",
+        "FinalAscentCitadelReach", "FinalAscentKilnReach", "FinalAscentGloomBedFollow", "FinalAscentLavaFollow",
+        "FinalAscentSeaFindLoot", "FinalAscentSeaFloorLook",
+    }.Select(name => Ns + name), StringComparer.Ordinal);
 
     private static bool? present;
     private static bool broken;
@@ -69,13 +85,32 @@ internal static class Tfa
     private static FieldInfo stageTerrain;
     private static FieldInfo stageCampfire;
     private static FieldInfo stageOrdinal;
+    private static FieldInfo stageMod;
     private static PropertyInfo stageExit;
+    private static FieldInfo chainBlocks;
+    private static FieldInfo blockPercent;
+    private static FieldInfo blockGrow;
     private static PropertyInfo summitKeeper;
     private static PropertyInfo restPaused;
     private static MethodInfo restSpares;
     private static MethodInfo sunLineCheck;
     private static Func<Transform, bool> builderWall;
     private static Func<Character, float> sizeOf;
+    private static Func<bool> weatherExtreme;
+    private static Func<bool> stageDescends;
+    private static Func<bool> campfirePaused;
+    private static MethodInfo scoutmasterShare;
+    private static Func<Character, string> scoutmasterSafe;
+    private static Func<Vector3, bool> waterCovers;
+    private delegate bool LagoonFloor(int place, out float floor, out Vector2 x, out Vector2 z);
+    private static LagoonFloor lagoonFloor;
+    private static Func<IReadOnlyList<int>> lagoons;
+    private static Func<bool>[] handsTied = new Func<bool>[0];
+    private static Func<bool> freezeHolds;
+    private static Func<bool> freezeClears;
+    private static Func<bool> freezeSolid;
+    private static Func<Vector3, bool> freezeAt;
+    private static ICollection<Component> freezeCold;
 
     internal static bool Present => present ??= Chainloader.PluginInfos.ContainsKey(Guid) && Bind();
 
@@ -121,12 +156,19 @@ internal static class Tfa
                 stageTerrain = AccessTools.Field(stage, "Terrain");
                 stageCampfire = AccessTools.Field(stage, "Campfire");
                 stageOrdinal = AccessTools.Field(stage, "Ordinal");
+                stageMod = AccessTools.Field(stage, "Mod");
                 stageExit = AccessTools.Property(stage, "Exit");
             }
             if (chainBuild == null || currentStage == null || allStages == null || stageKind == null || stageRoot == null || stageTerrain == null || stageCampfire == null || stageOrdinal == null || stageExit == null)
             {
                 chainBuild = null;
             }
+            // Optional (TFA 3.2 on): how big the Builder built each block; without it each counts as its normal size.
+            Type chain = AccessTools.TypeByName(Ns + "FinalAscentChain");
+            Type block = AccessTools.TypeByName(Ns + "ChainInstance");
+            chainBlocks = chain != null ? AccessTools.Field(chain, "Instances") : null;
+            blockPercent = block != null ? AccessTools.Field(block, "Percent") : null;
+            blockGrow = block != null ? AccessTools.Field(block, "Grow") : null;
             // Optional (TFA 3.0 on): the Builder's rest stops, where the weather and the sun leave resting scouts alone.
             Type rest = AccessTools.TypeByName(Ns + "FinalAscentRestPause");
             restPaused = rest != null ? AccessTools.Property(rest, "Paused") : null;
@@ -140,6 +182,30 @@ internal static class Tfa
             // Optional (TFA 3.0 on): how big its Mini and Mega sizes make a scout.
             MethodInfo size = AccessTools.Method(AccessTools.TypeByName(Ns + "FinalAscentSizeRange"), "Of", new[] { typeof(Character) });
             sizeOf = size != null ? Delegate.CreateDelegate(typeof(Func<Character, float>), size, false) as Func<Character, float> : null;
+            // Optional (TFA 3.4 on): its weathers' extreme forms, and the break in the weather that a lit campfire brings.
+            weatherExtreme = Flag("FinalAscentWeather", "AppliedExtreme");
+            campfirePaused = Flag("FinalAscentCampfirePause", "Paused");
+            // Optional (TFA 3.2 on): the Builder's blocks that go down the mountain, and what it asks of its Scoutmaster.
+            stageDescends = Flag("FinalAscentDescentRules", "InStage");
+            Type reach = AccessTools.TypeByName(Ns + "FinalAscentScoutmasterReach");
+            scoutmasterShare = reach != null ? AccessTools.Method(reach, "Share") : null;
+            scoutmasterSafe = Asks<Func<Character, string>>("FinalAscentScoutmasterSafe", "SafeWhy", typeof(Character));
+            // Optional: water to dive in (its flood's, and from TFA 3.3 on its lagoon's).
+            waterCovers = Asks<Func<Vector3, bool>>("FinalAscentFlood", "Covers", typeof(Vector3));
+            lagoonFloor = Asks<LagoonFloor>("FinalAscentShoreFlat", "Floor", typeof(int), typeof(float).MakeByRefType(), typeof(Vector2).MakeByRefType(), typeof(Vector2).MakeByRefType());
+            Type flat = AccessTools.TypeByName(Ns + "FinalAscentShoreFlat");
+            MethodInfo flats = flat != null ? AccessTools.PropertyGetter(flat, "Places") : null;
+            lagoons = flats != null && flats.IsStatic ? Delegate.CreateDelegate(typeof(Func<IReadOnlyList<int>>), flats, false) as Func<IReadOnlyList<int>> : null;
+            // Optional: what takes a scout's hands from them (buried by its avalanche, struck by its lightning, a zombie of its Spore Bloom).
+            handsTied = new[] { Flag("FinalAscentAvalanche", "Frozen"), Flag("FinalAscentThunder", "Frozen"), Flag("FinalAscentSporeBloom", "SelfZombie") }.Where(flag => flag != null).ToArray();
+            // Optional (TFA 3.1 on): its Flash Freeze.
+            Type freeze = AccessTools.TypeByName(Ns + "FinalAscentShockFrost");
+            freezeHolds = Flag("FinalAscentShockFrost", "Holds");
+            freezeClears = Flag("FinalAscentShockFrost", "Effective");
+            freezeSolid = Flag("FinalAscentShockFrostIce", "Solid");
+            freezeAt = Asks<Func<Vector3, bool>>("FinalAscentShockFrost", "HoldsAt", typeof(Vector3));
+            FieldInfo cold = freeze != null ? AccessTools.Field(freeze, "ColdSources") : null;
+            freezeCold = cold != null && cold.IsStatic ? cold.GetValue(null) as ICollection<Component> : null;
 
             if (finalAscent == null || finalAscentActive == null || placeCurrent == null || placeInRun == null || apocalypseActive == null || weatherApplied == null)
             {
@@ -155,6 +221,48 @@ internal static class Tfa
             Plugin.Log.LogWarning("True Final Ascent integration is off: " + ex.Message);
             return false;
         }
+    }
+
+    /// <summary>One of TFA's own yes-or-no properties, by name; null if it has none like that.</summary>
+    private static Func<bool> Flag(string type, string property)
+    {
+        Type of = AccessTools.TypeByName(Ns + type);
+        MethodInfo getter = of != null ? AccessTools.PropertyGetter(of, property) : null;
+        return getter != null && getter.IsStatic && getter.ReturnType == typeof(bool) ? Delegate.CreateDelegate(typeof(Func<bool>), getter, false) as Func<bool> : null;
+    }
+
+    /// <summary>One of TFA's own static methods, by name; null if it has none like that.</summary>
+    private static TDelegate Asks<TDelegate>(string type, string method, params Type[] takes) where TDelegate : Delegate
+    {
+        Type of = AccessTools.TypeByName(Ns + type);
+        MethodInfo found = of != null ? AccessTools.Method(of, method, takes) : null;
+        return found != null && found.IsStatic ? Delegate.CreateDelegate(typeof(TDelegate), found, false) as TDelegate : null;
+    }
+
+    /// <summary>The optional parts of TFA that failed when asked: not asked again, while the rest goes on.</summary>
+    private static readonly HashSet<string> failed = new HashSet<string>();
+
+    private static T Optional<T>(string part, Func<T> call, T fallback)
+    {
+        if (broken || !Present || failed.Contains(part))
+        {
+            return fallback;
+        }
+        try
+        {
+            return call();
+        }
+        catch (Exception ex)
+        {
+            LeaveOut(part, ex);
+            return fallback;
+        }
+    }
+
+    private static void LeaveOut(string part, Exception why)
+    {
+        failed.Add(part);
+        Plugin.Log.LogWarning($"True Final Ascent: its {part} could not be asked, so they are left out from now on: {why.GetBaseException().Message}");
     }
 
     private static T Guard<T>(Func<T> call, T fallback)
@@ -259,15 +367,75 @@ internal static class Tfa
         }
     }
 
-    /// <summary>TFA's Blackout or Watch is driving the Scoutmaster.</summary>
+    /// <summary>The weather TFA's Apocalypse is running is the extreme form of it (TFA 3.4 on); <see cref="Weather"/> has the same name for both.</summary>
+    internal static bool WeatherExtreme => weatherExtreme != null && Weather.Length > 0 && Optional("extreme weathers", weatherExtreme, false);
+
+    /// <summary>TFA's Blackout or Watch is driving the Scoutmaster, or its Crimson Hunt (the extreme Blood Moon), which sets him on the loudest.</summary>
     internal static bool ScoutmasterEvent
     {
         get
         {
             string weather = Weather;
-            return weather == "dark" || weather == "watch";
+            return weather == "dark" || weather == "watch" || (weather == "blood" && WeatherExtreme);
         }
     }
+
+    /// <summary>
+    /// One of TFA's weathers has taken the local scout's hands: buried by its avalanche, struck by its lightning, or turned
+    /// into a zombie by its Spore Bloom. TFA lets go of the game's own keys then; this mod's are read apart from them.
+    /// </summary>
+    internal static bool HandsTied
+    {
+        get
+        {
+            // Whatever the weather now: it can end with a scout still buried.
+            foreach (Func<bool> tied in handsTied)
+            {
+                if (Optional("held scouts", tied, false))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    // ---- Its Flash Freeze: everything turns to ice, and what this mod adds with it ----
+
+    private const string Freeze = "Flash Freeze";
+
+    /// <summary>
+    /// TFA's Flash Freeze (TFA 3.1 on) has the world frozen: creatures and traps stand still, eruptions stop, hot things are
+    /// cold. TFA holds what the game has; this mod's own creatures and rules ask here.
+    /// </summary>
+    internal static bool FreezeHolds => Present && freezeHolds != null && Optional(Freeze, freezeHolds, false);
+
+    /// <summary>Lava and falling water are solid ice.</summary>
+    internal static bool FreezeSolid => Present && freezeSolid != null && Optional(Freeze, freezeSolid, false);
+
+    /// <summary>The Gloom's sleepy fog is gone for as long as the freeze holds.</summary>
+    internal static bool FreezeClearsFog => Present && freezeClears != null && Optional(Freeze, freezeClears, false);
+
+    /// <summary>This spot is frozen: the freeze holds, and no fire has thawed the ground here.</summary>
+    internal static bool FrozenAt(Vector3 spot)
+    {
+        if (freezeAt == null || !FreezeHolds)
+        {
+            return false;
+        }
+        try
+        {
+            return freezeAt(spot);
+        }
+        catch (Exception ex)
+        {
+            LeaveOut(Freeze, ex);
+            return false;
+        }
+    }
+
+    /// <summary>Something hot (a magma rock, say) that the freeze has turned cold while it holds: its cold is TFA's. (Eruptions go out in it.)</summary>
+    internal static bool TurnedCold(Component source) => freezeCold != null && FreezeHolds && source != null && freezeCold.Contains(source);
 
     /// <summary>
     /// TFA's own code is doing this right now, in Apocalypse mode or while another mod's weather runs through
@@ -304,7 +472,7 @@ internal static class Tfa
 
     /// <summary>
     /// Spawned by one of TFA's events, on every player's game: TFA tags what its events spawn over the
-    /// network ("FA_..."), or builds it with components of its own (other than those it adds to the
+    /// network (<see cref="SpawnTags"/>), or builds it with components of its own (other than those it adds to the
     /// game's own objects, <see cref="OnGameObjects"/>). Looked up the object and its parents, never
     /// past a scout (TFA equips the scouts too); remembered per object.
     /// </summary>
@@ -337,7 +505,7 @@ internal static class Tfa
                     result = true;
                     break;
                 }
-                if (behaviour.GetType().Assembly == assembly && Array.IndexOf(OnGameObjects, behaviour.GetType().FullName) < 0)
+                if (behaviour.GetType().Assembly == assembly && !OnGameObjects.Contains(behaviour.GetType().FullName))
                 {
                     result = true;
                     break;
@@ -349,20 +517,26 @@ internal static class Tfa
     }
 
     /// <summary>
-    /// Spawned over the network by one of TFA's events (tagged "FA_..."), on every player's game. For
+    /// Spawned over the network by one of TFA's events (tagged, <see cref="SpawnTags"/>), on every player's game. For
     /// what is a scout itself, such as the zombies of its Blood Moon, which <see cref="Spawned"/> does
     /// not look into.
     /// </summary>
     internal static bool Tagged(PhotonView view)
     {
-        return assembly != null && !broken && view != null && view.InstantiationData is object[] data && data.Length > 0
-            && data[0] is string tag && tag.StartsWith(SpawnTag, StringComparison.Ordinal);
+        if (assembly == null || broken || view == null || !(view.InstantiationData is object[] data) || data.Length == 0 || !(data[0] is string tag))
+        {
+            return false;
+        }
+        foreach (string start in SpawnTags)
+        {
+            if (tag.StartsWith(start, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
-    /// <summary>
-    /// TFA's Ice Fog is drawing its fog with the game's fog sphere: while it runs it takes the rising
-    /// fog's sphere over, in its own colour and with its own cold.
-    /// </summary>
     /// <summary>
     /// The boarding pass leaves FINAL ASCENT: TFA switches the TerrainRandomiser mod back on if it switched
     /// it off for FINAL ASCENT (its own left arrow does this; the wrap-around to Tenderfoot is this mod's).
@@ -384,6 +558,10 @@ internal static class Tfa
         }
     }
 
+    /// <summary>
+    /// TFA's Ice Fog is drawing its fog with the game's fog sphere: while it runs it takes the rising
+    /// fog's sphere over, in its own colour and with its own cold.
+    /// </summary>
     internal static bool IceFogDrawing => iceFogDrawing != null && Guard(() => (bool)iceFogDrawing.GetValue(null), false);
 
     // ---- FINAL ASCENT ----
@@ -443,8 +621,9 @@ internal static class Tfa
     // ---- The Builder (TFA 3.0 on) ----
 
     /// <summary>
-    /// A block of the Builder's climb. The Builder packs its blocks into the game's five segments (the next one only when a
-    /// block lies higher on the regular mountain), so the game's segment no longer tells the block; repeated biomes are copies.
+    /// A block of the Builder's climb (or a part of FINAL ASCENT, see <see cref="Parts"/>). The Builder packs its blocks into
+    /// the game's five segments (the next one only when a block lies higher on the regular mountain), so the game's segment no
+    /// longer tells the block; repeated biomes are copies.
     /// </summary>
     internal sealed class Stage
     {
@@ -462,6 +641,14 @@ internal static class Tfa
         internal GameObject Exit;
         internal GameObject Before;
         internal bool First;
+        /// <summary>
+        /// How big the Builder built it, to its normal size (5 for 500%), and whether that made it higher (every block but
+        /// the flat Shore, the Caldera and the Gloom, which only get longer).
+        /// </summary>
+        internal float Size = 1f;
+        internal bool Higher;
+        /// <summary>A biome of another mod stands in for the block's own (TFA keeps those at their normal size).</summary>
+        internal bool OtherMods;
     }
 
     private static int builderFrame = -1;
@@ -488,10 +675,16 @@ internal static class Tfa
     private static int stagesFrame = -1;
     private static List<Stage> stagesCached = new List<Stage>();
 
-    /// <summary>The Builder's blocks in the climb's order (none outside a Builder climb); read at most once a frame.</summary>
-    internal static List<Stage> Stages()
+    /// <summary>The Builder's blocks in the climb's order (none outside a Builder climb).</summary>
+    internal static List<Stage> Stages() => BuilderActive ? Parts() : new List<Stage>();
+
+    /// <summary>
+    /// The parts of any climb of TFA's own in their order: the Builder's blocks, or the parts of FINAL ASCENT, which has two
+    /// biomes in one of the game's segments. None in other climbs; read at most once a frame.
+    /// </summary>
+    internal static List<Stage> Parts()
     {
-        if (!BuilderActive)
+        if (chainBuild == null || !Present || broken)
         {
             return new List<Stage>();
         }
@@ -503,6 +696,10 @@ internal static class Tfa
         stagesCached = Guard(() =>
         {
             List<(int order, Stage stage)> read = new List<(int, Stage)>();
+            if (!BuilderActive && !(bool)finalAscentActive.GetValue(null))
+            {
+                return new List<Stage>();
+            }
             foreach (object raw in (IEnumerable)allStages.Invoke(null, null))
             {
                 if (raw != null)
@@ -510,8 +707,8 @@ internal static class Tfa
                     read.Add(((int)stageOrdinal.GetValue(raw), Read(raw)));
                 }
             }
-            read.Sort((a, b) => a.order.CompareTo(b.order));
-            List<Stage> stages = read.Select(r => r.stage).ToList();
+            // (FINAL ASCENT's parts have no numbers: they stay in the order TFA lists them.)
+            List<Stage> stages = read.OrderBy(r => r.order).Select(r => r.stage).ToList();
             for (int i = 0; i < stages.Count; i++)
             {
                 stages[i].First = i == 0;
@@ -522,16 +719,35 @@ internal static class Tfa
         return stagesCached;
     }
 
-    private static Stage Read(object raw) => new Stage
+    private static Stage Read(object raw)
     {
-        Kind = stageKind.GetValue(raw)?.ToString() ?? "",
-        Root = stageRoot.GetValue(raw) as GameObject,
-        Terrain = stageTerrain.GetValue(raw) as GameObject,
-        Campfire = stageCampfire.GetValue(raw) as GameObject,
-        Exit = stageExit.GetValue(raw) as GameObject,
-    };
+        Stage stage = new Stage
+        {
+            Kind = stageKind.GetValue(raw)?.ToString() ?? "",
+            Root = stageRoot.GetValue(raw) as GameObject,
+            Terrain = stageTerrain.GetValue(raw) as GameObject,
+            Campfire = stageCampfire.GetValue(raw) as GameObject,
+            Exit = stageExit.GetValue(raw) as GameObject,
+            OtherMods = stageMod?.GetValue(raw) != null,
+        };
+        if (!stage.OtherMods && chainBlocks != null && blockPercent != null && blockGrow != null)
+        {
+            (stage.Size, stage.Higher) = Optional("blocks' sizes", () =>
+            {
+                // (A part of FINAL ASCENT itself has no number, and its normal size.)
+                int place = (int)stageOrdinal.GetValue(raw);
+                object built = place >= 0 && chainBlocks.GetValue(null) is IList blocks && place < blocks.Count ? blocks[place] : null;
+                return built != null ? ((int)blockPercent.GetValue(built) / 100f, ((Vector3)blockGrow.GetValue(built)).y > 0f) : (1f, false);
+            }, (1f, false));
+        }
+        return stage;
+    }
 
-    /// <summary>The Builder block the scouts are in (null outside a Builder climb).</summary>
+    private static GameObject hereTerrain;
+    private static Stage here;
+    private static float hereUntil;
+
+    /// <summary>The Builder block the scouts are in (null outside a Builder climb); read whole once a second, as rules ask every frame.</summary>
     internal static Stage CurrentStage
     {
         get
@@ -542,7 +758,17 @@ internal static class Tfa
             }
             object raw = Guard(() => currentStage.GetValue(null), null);
             GameObject terrain = raw != null ? Guard(() => stageTerrain.GetValue(raw) as GameObject, null) : null;
-            return terrain != null ? Stages().FirstOrDefault(s => s.Terrain == terrain) : null;
+            if (terrain == null)
+            {
+                return null;
+            }
+            if (here == null || hereTerrain != terrain || Time.unscaledTime >= hereUntil)
+            {
+                hereTerrain = terrain;
+                hereUntil = Time.unscaledTime + 1f;
+                here = Stages().FirstOrDefault(s => s.Terrain == terrain);
+            }
+            return here;
         }
     }
 
@@ -560,24 +786,104 @@ internal static class Tfa
         }
     }
 
-    /// <summary>The Builder block a part of the map belongs to (its ground, or something on it); null outside a Builder climb.</summary>
+    /// <summary>The ground of every part of these kinds in a climb of TFA's own (none in other climbs).</summary>
+    internal static List<GameObject> Grounds(params string[] kinds) =>
+        Parts().Where(part => kinds.Contains(part.Kind) && part.Terrain != null).Select(part => part.Terrain).Distinct().ToList();
+
+    /// <summary>The part of a climb of TFA's own this belongs to (its ground, or something on it); null in other climbs.</summary>
     internal static Stage StageOf(Transform part)
     {
         if (part == null)
         {
             return null;
         }
-        List<Stage> stages = Stages();
+        List<Stage> stages = Parts();
         return stages.FirstOrDefault(s => s.Terrain != null && part.IsChildOf(s.Terrain.transform))
             ?? stages.FirstOrDefault(s => s.Root != null && part.IsChildOf(s.Root.transform));
     }
 
-    /// <summary>Most of the players rest at one of the Builder's rest stops: the weather holds still meanwhile.</summary>
-    internal static bool RestPaused => restPaused != null && FinalAscentActive && Guard(() => (bool)restPaused.GetValue(null), false);
+    /// <summary>How big the Builder built the block this belongs to, to its normal size (5 for 500%); 1 in other climbs.</summary>
+    internal static float BlockSize(Transform part) => StageOf(part)?.Size ?? 1f;
+
+    /// <summary>The Builder made the block this belongs to higher than normal (its foot stays as it is).</summary>
+    internal static bool MadeHigher(Transform part) => StageOf(part)?.Higher ?? false;
+
+    /// <summary>
+    /// The weather holds still: most of the players rest at one of the Builder's rest stops, or (in TFA's Apocalypse, from
+    /// TFA 3.4 on, on any map) they have lit a campfire and most are still by it.
+    /// </summary>
+    internal static bool RestPaused => (restPaused != null && FinalAscentActive && Guard(() => (bool)restPaused.GetValue(null), false))
+        || (campfirePaused != null && ApocalypseActive && Optional("campfire breaks", campfirePaused, false));
 
     /// <summary>The Builder's rest stops spare this scout from the weather and the sun right now (all rest, or they are at one).</summary>
     internal static bool RestSpares(Character character) => restSpares != null && character != null && FinalAscentActive
         && Guard(() => (bool)restSpares.Invoke(null, new object[] { character }), false);
+
+    /// <summary>In TFA's water at this spot: its lagoon's, or its flood's (a weather, on any map).</summary>
+    internal static bool UnderWater(Vector3 at)
+    {
+        if (waterCovers == null || broken || failed.Contains("waters"))
+        {
+            return false;
+        }
+        try
+        {
+            return waterCovers(at);
+        }
+        catch (Exception ex)
+        {
+            LeaveOut("waters", ex);
+            return false;
+        }
+    }
+
+    /// <summary>The lagoon's water stands this high over its floor at high tide (at low tide 6.25 m), and its floor goes on this far past its open water to the sides.</summary>
+    private const float HighTide = 12.5f;
+    private const float LagoonSides = 45f;
+
+    /// <summary>
+    /// In the Builder's lagoon (its flat Shore, TFA 3.3 on): lower than its high tide, whatever the tide now. For what is
+    /// placed on the map or stays on dry land: the water comes only a few seconds into the climb, after the creatures.
+    /// </summary>
+    internal static bool InLagoon(Vector3 at)
+    {
+        if (lagoonFloor == null || lagoons == null || !BuilderActive || failed.Contains("lagoon"))
+        {
+            return false;
+        }
+        try
+        {
+            IReadOnlyList<int> places = lagoons();
+            for (int i = 0; i < places.Count; i++)
+            {
+                if (lagoonFloor(places[i], out float floor, out Vector2 x, out Vector2 z) && at.y < floor + HighTide
+                    && at.x > Mathf.Min(x.x, x.y) - LagoonSides && at.x < Mathf.Max(x.x, x.y) + LagoonSides && at.z > Mathf.Min(z.x, z.y) && at.z < Mathf.Max(z.x, z.y))
+                {
+                    return true;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            LeaveOut("lagoon", ex);
+        }
+        return false;
+    }
+
+    /// <summary>The storms and the sun leave this scout alone right now: resting (<see cref="RestSpares"/>), or in TFA's water, where TFA's own weathers do not reach a scout either.</summary>
+    internal static bool Spares(Character character) => RestSpares(character) || (character != null && UnderWater(character.Center));
+
+    /// <summary>The Builder's block the scouts are in goes down the mountain (TFA 3.2 on): uphill, along z, is the other way there.</summary>
+    internal static bool Descending => stageDescends != null && FinalAscentActive && Optional("descents", stageDescends, false);
+
+    /// <summary>How many times as far ahead as usual a scout must be before TFA's Scoutmaster comes: in a block the Builder made higher, as much as it is higher (1 elsewhere).</summary>
+    internal static float ScoutmasterLead => scoutmasterShare != null && BuilderActive
+        ? Mathf.Max(1f, Optional("bigger blocks", () => (float)scoutmasterShare.Invoke(null, new object[] { null }), 1f))
+        : 1f;
+
+    /// <summary>TFA keeps the Scoutmaster off this scout: at a rest stop, or in the lagoon.</summary>
+    internal static bool ScoutmasterSafe(Character character) => scoutmasterSafe != null && character != null && BuilderActive
+        && Optional("safe places", () => scoutmasterSafe(character), null) != null;
 
     /// <summary>
     /// What a ray towards the sun meets first. The Builder walls its blocks off with invisible walls that would shade the

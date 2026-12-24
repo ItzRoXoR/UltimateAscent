@@ -58,11 +58,24 @@ internal sealed partial class Runner
     private IEnumerator ToTheCitadel(System.Action<bool> there)
     {
         bool Any() => FindObjectsByType<ArrowShooter>(FindObjectsSortMode.None).Any(s => s != null && s.isActiveAndEnabled);
-        if (!Any() && Resources.FindObjectsOfTypeAll<ArrowShooter>().Any(s => s != null && s.gameObject.scene.IsValid())
-            && Singleton<MapHandler>.Instance.GetCurrentSegment() < Segment.TheKiln)
+        // In a Builder of True Final Ascent's the Citadel is in whichever segment TFA put it.
+        MapHandler map = Singleton<MapHandler>.Instance;
+        UltimateAscent.Compat.Tfa.Stage block = UltimateAscent.Compat.Tfa.BuilderActive ? UltimateAscent.Compat.Tfa.Stages().FirstOrDefault(s => s.Kind == "Citadel") : null;
+        int segment = block == null ? (int)Segment.TheKiln : System.Array.FindIndex(map.segments, s => s != null && s.segmentParent == block.Terrain);
+        if (!Any() && Resources.FindObjectsOfTypeAll<ArrowShooter>().Any(s => s != null && s.gameObject.scene.IsValid()) && (int)map.GetCurrentSegment() < segment)
         {
-            MapHandler.JumpToSegment(Segment.TheKiln);
+            MapHandler.JumpToSegment((Segment)segment);
             yield return new WaitForSeconds(8f);
+            // True Final Ascent wakes a giant Citadel bit by bit.
+            float asked = Time.time;
+            while (!Any() && Time.time - asked < 40f)
+            {
+                yield return new WaitForSeconds(0.5f);
+            }
+            if (Time.time - asked > 0.5f)
+            {
+                Info("the Citadel's arrow traps took their time to wake", $"{8f + Time.time - asked:0} s after the jump there: {Any()}");
+            }
         }
         there(Any());
     }

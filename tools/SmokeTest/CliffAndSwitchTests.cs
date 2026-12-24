@@ -17,7 +17,7 @@ internal sealed partial class Runner
 {
     /// <summary>
     /// The config's Hot Campfires (first in its [Ascents] list): with it on, one cooking cycle at a lit campfire chars the
-    /// held food to ruin (17); with it off (in memory), the same cycle only cooks it, on this ascent too.
+    /// held food (17); with it off (in memory), the same cycle only cooks it, on this ascent too.
     /// </summary>
     private IEnumerator HotCampfiresSwitch()
     {
@@ -88,7 +88,7 @@ internal sealed partial class Runner
             entry.Value = saved;
             HostOptions.Invalidate();
         }
-        Check("with Hot Campfires on, one cooking cycle at a campfire chars the food to ruin (17)", results[0].rule && results[0].burned,
+        Check("with Hot Campfires on, one cooking cycle at a campfire chars the food (17)", results[0].rule && results[0].burned,
             $"rule {results[0].rule}: cooked {results[0].cooked}, burned {results[0].burned}");
         Check("with Hot Campfires off, the same cycle only cooks it, on ascent 17 too", !results[1].rule && !results[1].burned && results[1].cooked == 1,
             $"rule {results[1].rule}: cooked {results[1].cooked}, burned {results[1].burned}");
@@ -310,7 +310,7 @@ internal sealed partial class Runner
             MapHandler.JumpToSegment(Segment.Tropics);
             yield return new WaitForSeconds(8f);
         }
-        for (float until = Time.time + 10f; Time.time < until && Snakes.All.Count == 0;)
+        for (float until = Time.time + 10f; Time.time < until && (Piecemeal.Busy || Snakes.All.Count == 0);)
         {
             yield return null;
         }

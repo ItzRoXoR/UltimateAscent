@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -11,8 +12,8 @@ namespace UltimateAscent.Features;
 /// <summary>
 /// Ascent 17: twenty bee swarms without hives wait on the peak's grassy hill (<see cref="PeakHill"/>), 2.5 m above
 /// its ground, 8 m apart and away from the zombies' places; the host puts them out when it finds the hill (as a scout
-/// gets near it, see <see cref="PeakZombies"/>). A swarm hovers where it is until a scout comes near. Then it is a
-/// tropical ambush swarm (<see cref="A17_BeeAmbush"/>): angry for 50 s, it follows up to 120 m from its place, and
+/// gets near it, see <see cref="PeakZombies"/>). A swarm hovers where it is until a scout comes near. Then it is
+/// angry for 50 s like a tropical ambush swarm (<see cref="A17_BeeAmbush"/>) and follows up to 120 m from its place, and
 /// once it has lost the scout it disperses. The game's beehives and the Tropics' ambushes are as before.
 /// </summary>
 internal static class ScatteredBees
@@ -40,17 +41,18 @@ internal static class ScatteredBees
         Placed.Clear();
     }
 
-    /// <summary>The host puts the hill's swarms out (the hill's ground, without the zombies' places).</summary>
-    internal static void SpawnOnHill(List<Vector3> ground, IList<Vector3> zombies)
+    /// <summary>The host puts the hill's swarms out (the hill's ground, without the zombies' places), one after another (see <see cref="Piecemeal"/>).</summary>
+    internal static IEnumerator SpawnOnHill(List<Vector3> ground, IList<Vector3> zombies)
     {
         if (!PhotonNetwork.IsMasterClient || Placed.Count > 0 || !Rules.Hazard(RunSettings.SETTINGTYPE.Hazard_Bees))
         {
-            return;
+            yield break;
         }
         foreach (Vector3 spot in PeakHill.Spread(ground, Count, Apart, zombies))
         {
             PhotonNetwork.Instantiate(A17_BeeAmbush.PrefabName(), spot + Vector3.up * AboveGround, Quaternion.identity, 0, new object[] { Marker });
             Placed.Add(spot);
+            yield return null;
         }
         Plugin.Log.LogInfo($"Ascent 17: {Placed.Count} waiting bee swarms on the peak's hill.");
     }

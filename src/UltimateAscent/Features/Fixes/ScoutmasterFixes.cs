@@ -19,6 +19,9 @@ namespace UltimateAscent.Features.Fixes;
 /// <item>He turned round and round: looking nearly straight up (a scout above him), his facing went any way, and the
 /// facing other players see went the long way round each time it passed north. His facing is now kept on the turn it
 /// is on, and kept as it was while the scout is right above him.</item>
+/// <item>The Scoutmaster's Bugle blown by the scout he was after already did nothing (the game sends no call for the
+/// target he has), so he still gave up with other scouts near. It now makes that hunt the Bugle's: for its whole time,
+/// whoever is near.</item>
 /// </list>
 /// </summary>
 internal static class ScoutmasterFixes
@@ -49,6 +52,20 @@ internal static class ScoutmasterFixes
         }
         HoldsRefused++;
         return false;
+    }
+
+    /// <summary>A call with a time (the Bugle, a cooked one, a Looker) for the scout he is after: for that time, unless he is on it longer anyway.</summary>
+    [HarmonyPatch(typeof(Scoutmaster), nameof(Scoutmaster.SetCurrentTarget))]
+    private static class CalledForTheSame
+    {
+        private static void Prefix(Scoutmaster __instance, Character setCurrentTarget, float forceForTime)
+        {
+            if (forceForTime > 0f && setCurrentTarget != null && setCurrentTarget == __instance.currentTarget && !__instance.preventSpawning
+                && Time.time + forceForTime >= __instance.targetForcedUntil)
+            {
+                __instance.view.RPC("RPCA_SetCurrentTarget", RpcTarget.All, setCurrentTarget.photonView.ViewID, forceForTime);
+            }
+        }
     }
 
     [HarmonyPatch(typeof(CharacterGrabbing), nameof(CharacterGrabbing.RPCA_GrabAttach))]

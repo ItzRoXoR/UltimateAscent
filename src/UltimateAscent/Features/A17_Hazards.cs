@@ -73,15 +73,20 @@ internal static class A17_Hazards
         head.AddForce(character.data.lookDirection_Flat * -300f, ForceMode.Impulse);
     }
 
+    // Several of the rules below do a whole method of the game's themselves. They come after other mods' patches of it and
+    // do nothing when one of those has dealt with it (True Final Ascent: its Spike Boots keep a scout on their feet, its
+    // Flash Freeze stills a trap, its sizes change what a hit does).
+
     /// <summary>Jellyfish: a much harder slip (5x longer, 3x higher) and 20 poison.</summary>
     [HarmonyPatch(typeof(SlipperyJellyfish), nameof(SlipperyJellyfish.Trigger))]
     private static class Jellyfish
     {
-        private static bool Prefix(SlipperyJellyfish __instance, int targetID)
+        [HarmonyPriority(Priority.Last)]
+        private static bool Prefix(SlipperyJellyfish __instance, int targetID, bool __runOriginal)
         {
-            if (!On)
+            if (!On || !__runOriginal)
             {
-                return true;
+                return __runOriginal;
             }
             PhotonView view = PhotonView.Find(targetID);
             Character character = view != null ? view.GetComponent<Character>() : null;
@@ -106,11 +111,12 @@ internal static class A17_Hazards
     [HarmonyPatch(typeof(BananaPeel), nameof(BananaPeel.RPCA_TriggerBanana))]
     private static class Banana
     {
-        private static bool Prefix(BananaPeel __instance, int viewID)
+        [HarmonyPriority(Priority.Last)]
+        private static bool Prefix(BananaPeel __instance, int viewID, bool __runOriginal)
         {
-            if (!On)
+            if (!On || !__runOriginal)
             {
-                return true;
+                return __runOriginal;
             }
             PhotonView view = PhotonView.Find(viewID);
             Character character = view != null ? view.GetComponent<Character>() : null;
@@ -190,6 +196,8 @@ internal static class A17_Hazards
     [HarmonyPatch(typeof(CollisionModifier), nameof(CollisionModifier.Collide))]
     private static class TouchHazards
     {
+        // First: True Final Ascent takes the poison out for its small scouts, for the touch only.
+        [HarmonyPriority(Priority.First)]
         private static bool Prefix(CollisionModifier __instance, Character character)
         {
             if (!On || __instance.name == "HangBridge")
@@ -197,6 +205,11 @@ internal static class A17_Hazards
                 return true;
             }
             float original = Overrides.Original(__instance, "damage", __instance.damage);
+            if (Compat.Tfa.TurnedCold(__instance))
+            {
+                AsInTheGame(__instance, original);
+                return true;
+            }
             if (__instance.useBounceCoroutine && __instance.name.StartsWith("Flat Top Mush", StringComparison.Ordinal))
             {
                 bool purple = __instance.statusType == CharacterAfflictions.STATUSTYPE.Spores && original > 0f;
@@ -232,6 +245,7 @@ internal static class A17_Hazards
                     Overrides.Set(__instance, nameof(CollisionModifier.damage), FenceInjury);
                     break;
                 case CharacterAfflictions.STATUSTYPE.Injury when StreamHeatMod(__instance) is CollisionMod heat:
+                    Overrides.Original(heat, "amount", heat.amount);
                     Overrides.Set(__instance, nameof(CollisionModifier.damage), StreamInjury);
                     Overrides.Set(heat, nameof(CollisionMod.amount), A15_StrongerAilments.Raw(CharacterAfflictions.STATUSTYPE.Hot, StreamHeat));
                     break;
@@ -240,6 +254,23 @@ internal static class A17_Hazards
                     break;
             }
             return true;
+        }
+    }
+
+    /// <summary>Hot rock or a lava stream that True Final Ascent's Flash Freeze has turned cold: the game's own amounts again, which are TFA's to change.</summary>
+    private static void AsInTheGame(CollisionModifier modifier, float damage)
+    {
+        Overrides.Set(modifier, nameof(CollisionModifier.damage), damage);
+        if (modifier.additionalMods == null)
+        {
+            return;
+        }
+        foreach (CollisionMod mod in modifier.additionalMods)
+        {
+            if (mod != null)
+            {
+                Overrides.Set(mod, nameof(CollisionMod.amount), Overrides.Original(mod, "amount", mod.amount));
+            }
         }
     }
 
@@ -269,7 +300,7 @@ internal static class A17_Hazards
     /// <summary>Angry bees stay angry for 50 s (the game: 8 s after the hive is grabbed, 12 s after it is destroyed).</summary>
     internal const float BeeAngerSeconds = 50f;
 
-    /// <summary>A swarm chases up to 120 m from its hive or from where an ambush swarm appeared (the game: 20 m).</summary>
+    /// <summary>A swarm chases up to 120 m from its hive, or from its place on the peak's hill (the game: 20 m; ambush swarms: <see cref="A17_BeeAmbush.ChaseDistance"/>).</summary>
     internal const float BeeChaseDistance = 120f;
 
     private sealed class SwarmOf
@@ -298,7 +329,7 @@ internal static class A17_Hazards
     {
         private static void Postfix(BeeSwarm __instance)
         {
-            if (!On || __instance.stingerField == null)
+            if (__instance.stingerField == null || !OnFor(__instance))
             {
                 return;
             }
@@ -316,7 +347,7 @@ internal static class A17_Hazards
     {
         private static bool Prefix(StatusField __instance)
         {
-            if (!On || Character.localCharacter == null || !stingers.TryGetValue(__instance, out SwarmOf owner) || owner.swarm == null)
+            if (!On || Character.localCharacter == null || !stingers.TryGetValue(__instance, out SwarmOf owner) || owner.swarm == null || !OnFor(owner.swarm))
             {
                 return true;
             }
@@ -367,9 +398,9 @@ internal static class A17_Hazards
             __instance.ragdollTime = 10f;
         }
 
-        private static void Postfix(Beetle __instance, Character character)
+        private static void Postfix(Beetle __instance, Character character, bool __runOriginal)
         {
-            if (OnFor(__instance) && character != null && character.IsLocal)
+            if (__runOriginal && OnFor(__instance) && character != null && character.IsLocal)
             {
                 character.refs.afflictions.AddStatus(CharacterAfflictions.STATUSTYPE.Injury, A15_StrongerAilments.Raw(CharacterAfflictions.STATUSTYPE.Injury, BeetleInjury));
             }
@@ -426,24 +457,34 @@ internal static class A17_Hazards
         Overrides.Set(dynamite, nameof(Dynamite.startingFuseTime), DynamiteFuseSeconds);
     }
 
+    private static bool HasDynamiteSettings(Dynamite dynamite) =>
+        dynamite.lightFuseRadius == DynamiteLightRadius * DynamiteLightRadius && dynamite.startingFuseTime == DynamiteFuseSeconds;
+
     /// <summary>Dynamite: a shorter fuse, lit from further away, and 100 injury if it blows up in your hand.</summary>
     [HarmonyPatch(typeof(Dynamite), nameof(Dynamite.Update))]
     private static class Dynamites
     {
         private static void Prefix(Dynamite __instance)
         {
-            if (!OnFor(__instance))
+            if (!On)
+            {
+                return;
+            }
+            // The Mesa has hundreds of sticks (True Final Ascent's giant one over a thousand): one that has our
+            // numbers and is in nobody's hand is done with.
+            Character local = Character.localCharacter;
+            bool held = local != null && local.data.currentItem == __instance.item;
+            if (!held && HasDynamiteSettings(__instance) || !OnFor(__instance))
             {
                 return;
             }
             DynamiteSettings(__instance);
-            if (!__instance.photonView.IsMine || !__instance.GetData<BoolItemData>(DataEntryKey.FlareActive).Value)
+            if (!held || !__instance.photonView.IsMine || !__instance.GetData<BoolItemData>(DataEntryKey.FlareActive).Value)
             {
                 return;
             }
             float fuse = __instance.GetData(DataEntryKey.Fuel, __instance.SetupDefaultFuel).Value;
-            Character local = Character.localCharacter;
-            if (fuse - Time.deltaTime <= 0f && local != null && local.data.currentItem == __instance.item)
+            if (fuse - Time.deltaTime <= 0f)
             {
                 local.refs.afflictions.AddStatus(CharacterAfflictions.STATUSTYPE.Injury, DynamiteInHandInjury - GameInHandInjury);
             }
@@ -521,10 +562,10 @@ internal static class A17_Hazards
     [HarmonyPatch(typeof(RescueHook), nameof(RescueHook.RPCA_RescueCharacter))]
     private static class GrappleOutOfWeb
     {
-        private static void Postfix(RescueHook __instance)
+        private static void Postfix(RescueHook __instance, bool __runOriginal)
         {
             Character target = __instance.targetPlayer;
-            if (Plugin.Ready && Rules.InRun && target != null && target.IsLocal && target.refs.afflictions.GetCurrentStatus(CharacterAfflictions.STATUSTYPE.Web) > 0f)
+            if (__runOriginal && Plugin.Ready && Rules.InRun && target != null && target.IsLocal && target.refs.afflictions.GetCurrentStatus(CharacterAfflictions.STATUSTYPE.Web) > 0f)
             {
                 target.refs.afflictions.SubtractStatus(CharacterAfflictions.STATUSTYPE.Web, 1f);
             }
@@ -795,6 +836,7 @@ internal static class A17_Hazards
         kilnEruptionMinute = -1;
         kilnEruptedMinute = -1;
         rivers.Clear();
+        Emitters.Forget();
     }
 
     /// <summary>
@@ -944,11 +986,12 @@ internal static class A17_Hazards
     [HarmonyPatch(typeof(TickTrigger), nameof(TickTrigger.OnTriggerEnter))]
     private static class SeveralTicks
     {
-        private static bool Prefix(TickTrigger __instance, Collider other)
+        [HarmonyPriority(Priority.Last)]
+        private static bool Prefix(TickTrigger __instance, Collider other, bool __runOriginal)
         {
-            if (!On)
+            if (!On || !__runOriginal)
             {
-                return true;
+                return __runOriginal;
             }
             if (__instance.attachedBug || !CharacterRagdoll.TryGetCharacterFromCollider(other, out Character character) || !character.IsLocal)
             {
@@ -1069,7 +1112,7 @@ internal static class A17_Hazards
         private static void Postfix(TumbleWeed __instance)
         {
             // 15% more rolling force than the game's (13DDA slowed them down by up to half instead).
-            if (On)
+            if (OnFor(__instance))
             {
                 __instance.rollForce *= TumbleweedRollForce;
                 __instance.powerMultiplier *= TumbleweedPower;
@@ -1082,11 +1125,12 @@ internal static class A17_Hazards
     [HarmonyPatch(typeof(TumbleWeed), nameof(TumbleWeed.OnCollisionEnter))]
     private static class TumbleweedHit
     {
-        private static bool Prefix(TumbleWeed __instance, Collision collision)
+        [HarmonyPriority(Priority.Last)]
+        private static bool Prefix(TumbleWeed __instance, Collision collision, bool __runOriginal)
         {
-            if (!On)
+            if (!__runOriginal || !OnFor(__instance))
             {
-                return true;
+                return __runOriginal;
             }
             Character character = collision.gameObject.GetComponentInParent<Character>();
             if (!character || !character.IsLocal || __instance.ignored.Contains(character))
@@ -1113,33 +1157,37 @@ internal static class A17_Hazards
     }
 
     /// <summary>Mushroom zombies wake from 30 m (the game: 20 m)...</summary>
-    private const float ZombieWakeDistance = 30f;
+    internal const float ZombieWakeDistance = 30f;
 
     /// <summary>...a bite knocks you down for 4 s (the game: 3 s)...</summary>
     internal const float ZombieStunSeconds = 4f;
 
-    /// <summary>...and a zombie lives for 300 s once awake (the game: 120 s).</summary>
-    private const float ZombieLifetime = 300f;
+    /// <summary>...and a zombie lasts 300 s (the game: 120 s): counted from when it was put there, and it dies as it next falls or lunges.</summary>
+    internal const float ZombieLifetime = 300f;
 
     /// <summary>Up to 12 zombies are awake at once (the game: 1).</summary>
     private const int MaxZombies = 12;
 
-    /// <summary>Mushroom zombies wake from 30 m, chase at once and last 300 s; they run (<see cref="ZombiesRun"/>), and their bite is <see cref="ZombieBite"/>.</summary>
+    /// <summary>
+    /// Mushroom zombies, the map's own and those on the peak (<see cref="PeakZombies"/>), wake from 30 m and
+    /// last 300 s; they run (<see cref="ZombiesRun"/>), and their bite is <see cref="ZombieBite"/>.
+    /// </summary>
+    internal static void ZombieRules(MushroomZombie zombie)
+    {
+        if (!On || zombie == null)
+        {
+            return;
+        }
+        Overrides.Set(zombie, nameof(MushroomZombie.distanceBeforeWakeup), ZombieWakeDistance);
+        Overrides.Set(zombie, nameof(MushroomZombie.distanceToEnable), Mathf.Max(Overrides.Original(zombie, "enable", zombie.distanceToEnable), ZombieWakeDistance));
+        Overrides.Set(zombie, nameof(MushroomZombie.distanceBeforeChase), 0f);
+        Overrides.Set(zombie, nameof(MushroomZombie.lifetime), ZombieLifetime);
+    }
+
     [HarmonyPatch(typeof(MushroomZombieSpawner), nameof(MushroomZombieSpawner.Spawn))]
     private static class Zombies
     {
-        private static void Postfix(MushroomZombieSpawner __instance)
-        {
-            MushroomZombie zombie = __instance.spawnedZombie;
-            if (!On || zombie == null)
-            {
-                return;
-            }
-            Overrides.Set(zombie, nameof(MushroomZombie.distanceBeforeWakeup), ZombieWakeDistance);
-            Overrides.Set(zombie, nameof(MushroomZombie.distanceToEnable), Mathf.Max(Overrides.Original(zombie, "enable", zombie.distanceToEnable), ZombieWakeDistance));
-            Overrides.Set(zombie, nameof(MushroomZombie.distanceBeforeChase), 0f);
-            Overrides.Set(zombie, nameof(MushroomZombie.lifetime), ZombieLifetime);
-        }
+        private static void Postfix(MushroomZombieSpawner __instance) => ZombieRules(__instance.spawnedZombie);
     }
 
     /// <summary>
@@ -1263,9 +1311,10 @@ internal static class A17_Hazards
     [HarmonyPatch(typeof(EruptionSpawner), nameof(EruptionSpawner.Update))]
     private static class Eruptions
     {
-        private static bool Prefix(EruptionSpawner __instance)
+        [HarmonyPriority(Priority.Last)]
+        private static bool Prefix(EruptionSpawner __instance, bool __runOriginal)
         {
-            if (!Rules.Hazard(CustomRunThreats.Eruptions))
+            if (!__runOriginal || !Rules.Hazard(CustomRunThreats.Eruptions))
             {
                 return false;
             }
@@ -1300,7 +1349,9 @@ internal static class A17_Hazards
     /// </summary>
     internal static void Tick()
     {
-        if (!On || !Rules.Hazard(CustomRunThreats.Eruptions) || !PhotonNetwork.IsMasterClient || !Map.Ready)
+        FreezePutsThemOut();
+        // (True Final Ascent's Flash Freeze: no eruption while it holds.)
+        if (!On || !Rules.Hazard(CustomRunThreats.Eruptions) || !PhotonNetwork.IsMasterClient || !Map.Ready || Compat.Tfa.FreezeHolds)
         {
             return;
         }
@@ -1325,6 +1376,66 @@ internal static class A17_Hazards
         CalderaPathEruptions.Tick();
     }
 
+    /// <summary>An eruption put out burns down this long before it shrinks away.</summary>
+    private const float EruptionDiesDown = 1f;
+
+    private static int freezeLooks;
+    private static float freezeLookedAt;
+
+    /// <summary>
+    /// True Final Ascent's Flash Freeze puts the map's fires out, but no eruption under way, which is no part of the map: it
+    /// goes out too, on every scout's game, its heat at once. (Looked for a few times: one whose message was still on its
+    /// way as the freeze took hold breaks out a moment later.)
+    /// </summary>
+    private static void FreezePutsThemOut()
+    {
+        if (!Compat.Tfa.FreezeHolds)
+        {
+            freezeLooks = 0;
+            return;
+        }
+        if (!On || freezeLooks > 3 || (freezeLooks > 0 && Time.time < freezeLookedAt + 1f))
+        {
+            return;
+        }
+        freezeLooks++;
+        freezeLookedAt = Time.time;
+        foreach (RemoveAfterSeconds eruption in UnityEngine.Object.FindObjectsByType<RemoveAfterSeconds>(FindObjectsSortMode.None))
+        {
+            if (!eruption.name.StartsWith("Eruption", StringComparison.Ordinal) || !Compat.Tfa.FrozenAt(eruption.transform.position))
+            {
+                continue;
+            }
+            EruptionHeat heat = HeatOf(eruption.gameObject);
+            if (heat.putOut)
+            {
+                continue;
+            }
+            heat.putOut = true;
+            foreach (StatusEmitter zone in heat.zones)
+            {
+                if (zone != null)
+                {
+                    // (Off altogether: TFA turns the hot ones it has seen into cold ones.)
+                    zone.enabled = false;
+                }
+            }
+            foreach (ParticleSystem flames in eruption.GetComponentsInChildren<ParticleSystem>())
+            {
+                flames.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            }
+            foreach (AudioSource roar in eruption.GetComponentsInChildren<AudioSource>())
+            {
+                roar.mute = true;
+            }
+            foreach (Light glow in eruption.GetComponentsInChildren<Light>())
+            {
+                glow.enabled = false;
+            }
+            eruption.Config(setShrink: true, Mathf.Min(eruption.seconds, EruptionDiesDown));
+        }
+    }
+
     private const string EruptionMessage = "eruption";
 
     /// <summary>
@@ -1334,7 +1445,7 @@ internal static class A17_Hazards
     /// </summary>
     internal static void Erupt(Vector3 spot)
     {
-        EruptionSpawner running = UnityEngine.Object.FindObjectsByType<EruptionSpawner>(FindObjectsSortMode.None).FirstOrDefault(s => s.isActiveAndEnabled && s.GetComponent<PhotonView>() != null);
+        EruptionSpawner running = WholeMap.All<EruptionSpawner>().FirstOrDefault(s => s != null && s.isActiveAndEnabled && s.GetComponent<PhotonView>() != null);
         if (running != null)
         {
             running.GetComponent<PhotonView>().RPC("RPCA_SpawnEruption", RpcTarget.All, spot);
@@ -1351,7 +1462,7 @@ internal static class A17_Hazards
             {
                 return;
             }
-            EruptionSpawner spawner = Resources.FindObjectsOfTypeAll<EruptionSpawner>().FirstOrDefault(s => s != null && s.gameObject.scene.IsValid() && s.eruption != null);
+            EruptionSpawner spawner = WholeMap.All<EruptionSpawner>().FirstOrDefault(s => s != null && s.eruption != null);
             if (spawner != null)
             {
                 spawner.RPCA_SpawnEruption(spot);
@@ -1371,7 +1482,7 @@ internal static class A17_Hazards
         {
             // Asleep ones too: the game switches the river off when nobody is near it, and it keeps its level meanwhile.
             Vector3 at = spawner.transform.position;
-            river = UnityEngine.Object.FindObjectsByType<Lava>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(l => l.name == "River")
+            river = WholeMap.All<Lava>().Where(l => l != null && l.name == "River")
                 .OrderBy(l => new Vector2(l.transform.position.x - at.x, l.transform.position.z - at.z).sqrMagnitude).FirstOrDefault();
             rivers[spawner] = river;
         }
@@ -1381,10 +1492,37 @@ internal static class A17_Hazards
         return position;
     }
 
+    /// <summary>
+    /// In a Caldera True Final Ascent's Builder made larger, the eruptions are its own (see <see cref="Eruptions"/>) and come
+    /// at the lava's lowest level like the game's: they break out on the surface too, on every scout's game alike. The ones
+    /// near the campfire and the statue stay down there, where they burn nobody.
+    /// </summary>
+    [HarmonyPatch(typeof(EruptionSpawner), nameof(EruptionSpawner.RPCA_SpawnEruption))]
+    private static class LargerCalderasEruptions
+    {
+        private static void Prefix(EruptionSpawner __instance, ref Vector3 position)
+        {
+            if (!On || Mathf.Abs(position.y - __instance.transform.position.y) > 0.01f || KilnAsh.InKiln(position))
+            {
+                return;
+            }
+            if (Map.InVolcanoCaldera)
+            {
+                CalderaPathEruptions.Build();
+            }
+            if (!CalderaPathEruptions.TooClose(position))
+            {
+                position = OnTheSurface(__instance, position);
+            }
+        }
+    }
+
     /// <summary>A Kiln eruption burns 30 s, out before the ash comes (on every scout's game: each makes its own copy).</summary>
     [HarmonyPatch(typeof(EruptionSpawner), nameof(EruptionSpawner.RPCA_SpawnEruption))]
     private static class ShortKilnEruptions
     {
+        private static readonly List<GameObject> roots = new List<GameObject>();
+
         private static void Postfix(Vector3 position)
         {
             if (!On || !KilnAsh.InKiln(position))
@@ -1393,9 +1531,11 @@ internal static class A17_Hazards
             }
             float phase = KilnAsh.ClockPhase;
             float seconds = phase >= 0f ? Mathf.Clamp(KilnEruptionOutBy - phase, 1f, KilnEruptionSeconds) : KilnEruptionSeconds;
-            foreach (RemoveAfterSeconds made in UnityEngine.Object.FindObjectsByType<RemoveAfterSeconds>(FindObjectsSortMode.None))
+            // (It has just been made, at the top of the scene: no need to go through all of the map for it.)
+            UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects(roots);
+            foreach (GameObject root in roots)
             {
-                if (made != null && made.seconds > seconds && Vector3.Distance(made.transform.position, position) < 0.1f)
+                if (Vector3.Distance(root.transform.position, position) < 0.1f && root.TryGetComponent(out RemoveAfterSeconds made) && made.seconds > seconds)
                 {
                     made.seconds = seconds;
                 }
@@ -1409,15 +1549,17 @@ internal static class A17_Hazards
     [HarmonyPatch(typeof(Condor), "FixedUpdate")]
     private static class FasterCondors
     {
-        private static void Prefix(Condor __instance, Condor.CondorState ____state, ref float ____returnToLoopSpeed)
+        [HarmonyPriority(Priority.Last)]
+        private static void Prefix(Condor __instance, Condor.CondorState ____state, ref float ____returnToLoopSpeed, bool __runOriginal)
         {
             float speed = On ? CondorSpeed : 1f;
             Overrides.Set(__instance, nameof(Condor.loopDuration), Overrides.Original(__instance, "loopDuration", __instance.loopDuration) / speed);
             Overrides.Set(__instance, nameof(Condor.swoopTime), Overrides.Original(__instance, "swoopTime", __instance.swoopTime) / speed);
             Overrides.Set(__instance, nameof(Condor.moveToNestSpeed), Overrides.Original(__instance, "moveToNestSpeed", __instance.moveToNestSpeed) * speed);
-            if (____state == Condor.CondorState.ReturnToLoop)
+            if (__runOriginal && ____state == Condor.CondorState.ReturnToLoop)
             {
-                // The game speeds the way back up by 0.25 a second; this adds the rest.
+                // The game speeds the way back up by 0.25 a second; this adds the rest (not while True Final Ascent's Flash
+                // Freeze holds the condor: it would shoot back to its place as it thaws).
                 ____returnToLoopSpeed += Time.fixedDeltaTime * 0.25f * (speed - 1f);
             }
         }
@@ -1468,7 +1610,7 @@ internal static class A17_Hazards
         private static void Prefix(ClimbModifierSurface __instance, out Saved __state)
         {
             __state = default;
-            if (!On)
+            if (!On || Compat.Tfa.TurnedCold(__instance))
             {
                 return;
             }
@@ -1528,6 +1670,7 @@ internal static class A17_Hazards
     {
         internal StatusEmitter[] zones;
         internal int frame = -1;
+        internal bool putOut;
     }
 
     private sealed class NotAnEruption
@@ -1549,11 +1692,13 @@ internal static class A17_Hazards
         return found as GameObject;
     }
 
+    private static EruptionHeat HeatOf(GameObject eruption) => eruptionHeat.GetValue(eruption, e => new EruptionHeat { zones = e.GetComponentsInChildren<StatusEmitter>(true) });
+
     /// <summary>Once a frame per eruption: its heat on the local scout, from the zones that reach them.</summary>
     private static void BurnFrom(GameObject eruption)
     {
-        EruptionHeat heat = eruptionHeat.GetValue(eruption, e => new EruptionHeat { zones = e.GetComponentsInChildren<StatusEmitter>(true) });
-        if (heat.frame == Time.frameCount)
+        EruptionHeat heat = HeatOf(eruption);
+        if (heat.frame == Time.frameCount || heat.putOut)
         {
             return;
         }
@@ -1567,7 +1712,7 @@ internal static class A17_Hazards
         float mild = 0f;
         foreach (StatusEmitter zone in heat.zones)
         {
-            if (zone == null || !zone.isActiveAndEnabled || zone.amount <= 0f || Vector3.Distance(local.Center, zone.transform.position) >= zone.radius + zone.outerFade)
+            if (zone == null || !zone.isActiveAndEnabled || zone.amount <= 0f || zone.statusType != CharacterAfflictions.STATUSTYPE.Hot || Vector3.Distance(local.Center, zone.transform.position) >= zone.radius + zone.outerFade)
             {
                 continue;
             }
@@ -1592,10 +1737,49 @@ internal static class A17_Hazards
     [HarmonyPatch(typeof(StatusEmitter), nameof(StatusEmitter.Update))]
     private static class Emitters
     {
+        private static int lookedIn = -1;
+        private static bool on;
+        private static bool someone;
+        private static Vector3 scout;
+
+        /// <summary>The geysers' warm spots and the like (they take cold away) that were looked at whole once, near or far.</summary>
+        private static readonly HashSet<StatusEmitter> known = new HashSet<StatusEmitter>();
+
+        internal static void Forget() => known.Clear();
+
+        private static bool OutOfReach(StatusEmitter zone)
+        {
+            float reach = zone.radius + zone.outerFade;
+            return !someone || (zone.transform.position - scout).sqrMagnitude > reach * reach;
+        }
+
         private static bool Prefix(StatusEmitter __instance, out float? __state)
         {
             __state = null;
-            if (!OnFor(__instance))
+            if (lookedIn != Time.frameCount)
+            {
+                lookedIn = Time.frameCount;
+                on = On;
+                Character local = Character.localCharacter;
+                someone = local != null;
+                scout = someone ? local.Center : Vector3.zero;
+            }
+            if (!on)
+            {
+                return true;
+            }
+            // Out of the local scout's reach first: a part of the map has hundreds of zones (True Final Ascent's giant blocks
+            // thousands), and this runs for each of them every frame. All the game does there is to end a warning, or to start
+            // the zone's half second anew: done here, it need not look at the zone again.
+            if (OutOfReach(__instance) && (__instance.amount > 0f || !known.Add(__instance)) && !__instance.inZone)
+            {
+                if (!__instance.emitterDisabledByWind)
+                {
+                    __instance.timeSinceLastTick = 0f;
+                }
+                return false;
+            }
+            if (Compat.Tfa.Spawned(__instance) || Compat.Tfa.TurnedCold(__instance))
             {
                 return true;
             }
@@ -1915,9 +2099,10 @@ internal static class A17_Hazards
     [HarmonyPatch(typeof(Character), nameof(Character.Fall))]
     private static class ExplosionKnockdown
     {
-        private static void Prefix(Character __instance, ref float seconds)
+        [HarmonyPriority(Priority.Last)]
+        private static void Prefix(Character __instance, ref float seconds, bool __runOriginal)
         {
-            if (Explosions.Depth <= 0 || !Rules.Owns(__instance))
+            if (!__runOriginal || Explosions.Depth <= 0 || !Rules.Owns(__instance))
             {
                 return;
             }

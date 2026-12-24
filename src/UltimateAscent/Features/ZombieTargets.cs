@@ -16,9 +16,9 @@ namespace UltimateAscent.Features;
 /// nearest to a scout choose first.</item>
 /// </list>
 /// Once a zombie has a scout it chases them for at least 10 s (unless they die or pass out), and these count as
-/// chased when the rest are shared out. A zombie only hunts scouts within 100 m (the game puts zombies to sleep with
-/// nobody that near), and after those 10 s the scout it is after counts as a fifth nearer, so it does not keep
-/// switching between two about as near.
+/// chased when the rest are shared out. A zombie only hunts scouts within 100 m (the game puts zombies away with
+/// nobody that near; those the statue on the peak woke hunt from further off), and after those 10 s the scout it is after counts as a fifth nearer, so it does not keep
+/// switching between two about as near. The zombies True Final Ascent's weathers bring look for scouts TFA's way.
 /// </summary>
 internal static class ZombieTargets
 {
@@ -52,8 +52,9 @@ internal static class ZombieTargets
     /// Who each zombie goes for (an index into <paramref name="scouts"/>, or -1): those still within their 10 s
     /// (<paramref name="held"/>) keep their scout; then every scout not yet chased gets one zombie, the closest pairs
     /// first; then each zombie left over takes the scout with the fewest zombies after them, the nearest of those.
+    /// Each hunts within its own reach (<paramref name="reaches"/>), else within 100 m.
     /// </summary>
-    internal static int[] Share(IList<Vector3> zombies, IList<int> chasing, IList<Vector3> scouts, IList<bool> held = null)
+    internal static int[] Share(IList<Vector3> zombies, IList<int> chasing, IList<Vector3> scouts, IList<bool> held = null, IList<float> reaches = null)
     {
         int[] pick = Enumerable.Repeat(-1, zombies.Count).ToArray();
         int[] chasers = new int[scouts.Count];
@@ -70,7 +71,7 @@ internal static class ZombieTargets
             float distance = Vector3.Distance(zombies[z], scouts[s]);
             return chasing != null && z < chasing.Count && chasing[z] == s ? distance * Keep : distance;
         }
-        bool InReach(int z, int s) => Vector3.Distance(zombies[z], scouts[s]) <= Reach;
+        bool InReach(int z, int s) => Vector3.Distance(zombies[z], scouts[s]) <= (reaches != null ? reaches[z] : Reach);
 
         var pairs = Enumerable.Range(0, zombies.Count)
             .SelectMany(z => Enumerable.Range(0, scouts.Count).Where(s => InReach(z, s)).Select(s => (z, s, cost: Cost(z, s))))
@@ -96,8 +97,17 @@ internal static class ZombieTargets
         return pick;
     }
 
+    /// <summary>The scout it is after now counts as just given to it: it keeps them, whoever else wakes up.</summary>
+    internal static void StayAfter(MushroomZombie zombie)
+    {
+        if (zombie != null && zombie.currentTarget != null)
+        {
+            givenAt[zombie] = Time.time;
+        }
+    }
+
     private static bool Hunting(MushroomZombie zombie) => zombie != null && zombie.view != null && zombie.view.IsMine && zombie.character != null && !zombie.character.data.dead
-        && zombie.currentState != MushroomZombie.State.Sleeping && zombie.currentState != MushroomZombie.State.Dead;
+        && zombie.currentState != MushroomZombie.State.Sleeping && zombie.currentState != MushroomZombie.State.Dead && !Compat.Tfa.Tagged(zombie.view);
 
     /// <summary>The game's own test of a scout a zombie may go for.</summary>
     private static bool Prey(Character scout) => scout != null && !scout.isBot && !scout.data.dead && !scout.data.fullyPassedOut;
@@ -119,7 +129,8 @@ internal static class ZombieTargets
         }
         List<int> chasing = zombies.Select(z => scouts.IndexOf(z.currentTarget)).ToList();
         List<bool> held = zombies.Select((z, i) => chasing[i] >= 0 && givenAt.TryGetValue(z, out float at) && Time.time - at < AtLeast).ToList();
-        int[] pick = Share(zombies.Select(z => z.character.Center).ToList(), chasing, scouts.Select(s => s.Center).ToList(), held);
+        int[] pick = Share(zombies.Select(z => z.character.Center).ToList(), chasing, scouts.Select(s => s.Center).ToList(), held,
+            zombies.Select(z => PeakZombies.Roused(z) ? PeakZombies.RousedReach : Reach).ToList());
         Shares++;
         for (int i = 0; i < zombies.Count; i++)
         {
@@ -145,7 +156,7 @@ internal static class ZombieTargets
     {
         private static bool Prefix(MushroomZombie __instance)
         {
-            if (!On)
+            if (!On || Compat.Tfa.Tagged(__instance.view))
             {
                 return true;
             }

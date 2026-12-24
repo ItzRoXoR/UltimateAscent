@@ -42,6 +42,9 @@ internal static class A17_Looker
     /// <summary>Looking into its eyes: your line of sight passes this close to them, closer than 40 m; closer than 5 m it flees.</summary>
     private const float EyeReach = 0.5f;
     private const float LookRange = 40f;
+
+    /// <summary>A Looker's eyes are never this far from where it stands.</summary>
+    private const float EyesAway = 10f;
     private const float FleeRange = 5f;
 
     private static float sugarRushReadyAt;
@@ -125,7 +128,7 @@ internal static class A17_Looker
             }
             __instance.untilSwitch -= Time.deltaTime;
             float distance = Vector3.Distance(eye.position, __instance.pivot.position);
-            if (Watched(__instance, eye))
+            if (distance < LookRange + EyesAway && Watched(__instance, eye))
             {
                 // Watched, it ducks away sooner, as in the game.
                 __instance.untilSwitch -= Time.deltaTime * 5f;
@@ -207,6 +210,7 @@ internal static class A17_Looker
         }
     }
 
+    /// <summary>He comes for 70 s, whoever is near the scout (ascent 11's hunt ends with another scout within 35 m; this one does not).</summary>
     private static void Summon(Character starer)
     {
         if (!Scoutmaster.GetPrimaryScoutmaster(out Scoutmaster scoutmaster) || scoutmaster == null)

@@ -79,7 +79,7 @@ internal static class ChallengeModes
     /// On this ascent the sun already incinerates held shields (23 and above: a regular run's, or the one a custom run
     /// picks), so Hot Mode has nothing to add.
     /// </summary>
-    internal static bool SunByAscent(int ascent) => ascent >= Lvl.HotSun && ascent != BoardingPassUi.FinalAscentIndex;
+    internal static bool SunByAscent(int ascent) => ascent >= Lvl.HotSun && ascent <= Lvl.Last;
 
     /// <summary>Hot Mode's sun heats this much a second (65% of what ascent 23's sun was, 0.5 a second, before it became 2).</summary>
     internal const float HotModeHeatPerSecond = 0.005f * 0.65f;

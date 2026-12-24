@@ -27,11 +27,12 @@ namespace UltimateAscent.Features;
 /// into a cooked crab leg (its model and its icon), food like any other, carried in a pocket or a backpack: 10 hunger
 /// and 10 extra stamina (5 and 5 from ascent 15, as all food). Burnt (this ascent's campfires burn it), it can still be
 /// eaten, as burnt food can, and only poisons.</item>
+/// <item>A kick (see <see cref="Kicks"/>) sends one flying and tumbling; it needs a moment to get back on its legs.</item>
 /// </list>
 /// A crab is the game's scorpion item underneath (its pick-up, cooking, network and physics, the Bing Bong plush for
 /// players with bug phobia) with the crab's own body, built in code in PEAK's style, its own choice of whom it goes for
-/// and its own sounds: its pinch and claw clicks from the game's own scorpion clicks, its scuttle from the user's claw
-/// recording, made natural.
+/// and its own sounds: its pinch from the game's own scorpion clicks, its claw clicks (three, never the same twice
+/// running) and its scuttle from the user's claw recordings, made to sound like the game's.
 /// </summary>
 internal static class Crabs
 {
@@ -45,6 +46,7 @@ internal static class Crabs
     internal const string LegNameKey = "NAME_CRAB LEG";
     private const string SpawnerName = "UltimateAscent Crab Spawner";
 
+    /// <summary>So many live on a beach (more on one True Final Ascent's Builder made larger, see <see cref="NewMobs.More"/>).</summary>
     internal const int MaxCrabs = 25;
     /// <summary>A scout this near (on the level) is noticed, and after the first 6 s kept after while this near.</summary>
     internal const float NoticeDistance = 2f;
@@ -95,6 +97,10 @@ internal static class Crabs
     internal const float ArriveDistance = 0.4f;
     internal const float MinRest = 0.4f;
     internal const float MaxRest = 1.6f;
+    /// <summary>A kick sends a crab off this fast, and this fast upwards: a few metres, tumbling as it lands.</summary>
+    internal const float KickSpeed = 7f;
+    internal const float KickLift = 3.5f;
+    internal const float KickSpin = 12f;
     internal const float PinchInjury = 0.1f;
     /// <summary>The pinch's push on the scout (the scorpion's sting pushes 500).</summary>
     internal const float PinchPush = 250f;
@@ -110,7 +116,7 @@ internal static class Crabs
 
     // Sounds (the mod's resources).
     private static readonly string[] PinchResources = { "UltimateAscent.Crab_pinch_1.wav", "UltimateAscent.Crab_pinch_2.wav" };
-    private static readonly string[] ClickResources = { "UltimateAscent.Crab_click_1.wav", "UltimateAscent.Crab_click_2.wav", "UltimateAscent.Crab_click_3.wav", "UltimateAscent.Crab_click_4.wav" };
+    private static readonly string[] ClickResources = { "UltimateAscent.Crab_click_1.wav", "UltimateAscent.Crab_click_2.wav", "UltimateAscent.Crab_click_3.wav" };
     private const string ScuttleResource = "UltimateAscent.Crab_scuttle.wav";
     private const string IconResource = "UltimateAscent.Crab_icon.png";
     private const string LegIconResource = "UltimateAscent.CrabLeg_icon.png";
@@ -120,7 +126,7 @@ internal static class Crabs
     /// game's own sound for the injury and the hit drowned the snap.
     /// </summary>
     internal const float DamageAfterSnap = 0.15f;
-    internal const float ClickVolume = 0.4f;
+    internal const float ClickVolume = 1f;
     internal const float ScuttleVolume = 0.2f;
     internal const float PinchReach = 22f;
     internal const float ClickReach = 16f;
@@ -285,10 +291,21 @@ internal static class Crabs
         return pinches != null && pinches.Length > 0 ? pinches[Random.Range(0, pinches.Length)] : null;
     }
 
-    internal static AudioClip ClickClip()
+    /// <summary>A claw click picked at random, never the crab's last one (<paramref name="lastClick"/>, -1 for none; set to this one).</summary>
+    internal static AudioClip ClickClip(ref int lastClick)
     {
         LoadSounds();
-        return clicks != null && clicks.Length > 0 ? clicks[Random.Range(0, clicks.Length)] : null;
+        if (clicks == null || clicks.Length == 0)
+        {
+            return null;
+        }
+        int next = Random.Range(0, lastClick >= 0 && clicks.Length > 1 ? clicks.Length - 1 : clicks.Length);
+        if (lastClick >= 0 && clicks.Length > 1 && next >= lastClick)
+        {
+            next++;
+        }
+        lastClick = next;
+        return clicks[next];
     }
 
     internal static AudioClip ScuttleClip
@@ -315,10 +332,10 @@ internal static class Crabs
     /// <summary>Ground of the beach (or of no biome at all): not another biome's.</summary>
     internal static bool BeachGround(Collider ground) => !Map.IsOtherBiome(ground, Biome.BiomeType.Shore);
 
-    /// <summary>The ground under a point is the beach's.</summary>
+    /// <summary>The ground under a point is the beach's (True Final Ascent's lagoon is none: the crabs stay on its islands, and leave a swimming scout alone).</summary>
     internal static bool OnBeach(Vector3 at)
     {
-        return !Physics.Raycast(at + Vector3.up * 0.5f, Vector3.down, out RaycastHit under, 4f, HelperFunctions.terrainMapMask) || BeachGround(under.collider);
+        return !Compat.Tfa.InLagoon(at) && (!Physics.Raycast(at + Vector3.up * 0.5f, Vector3.down, out RaycastHit under, 4f, HelperFunctions.terrainMapMask) || BeachGround(under.collider));
     }
 
     /// <summary>
@@ -391,7 +408,11 @@ internal static class Crabs
         }
     }
 
-    /// <summary>The host's spawn of the beach's crabs (when they live in this climb), spread along the beach and its climb.</summary>
+    /// <summary>
+    /// The host's spawn of the beach's crabs (when they live in this climb), spread along the beach and its climb: at once
+    /// behind the loading screen (those are handed back), for a later beach of True Final Ascent's Builder a little every
+    /// frame (see <see cref="Piecemeal"/>).
+    /// </summary>
     internal static List<PhotonView> Spawn(Transform segment)
     {
         List<PhotonView> spawned = new List<PhotonView>();
@@ -399,19 +420,39 @@ internal static class Crabs
         {
             return spawned;
         }
-        Physics.SyncTransforms();
-        foreach (Vector3 spot in Places(segment))
+        if (Piecemeal.Unseen)
         {
+            Piecemeal.AtOnce(Spawning(segment, spawned.Add));
+        }
+        else
+        {
+            Piecemeal.Begin("the crabs", Spawning(segment, view => Map.LeaveWithThisPart(view)), () => segment != null && segment.gameObject.activeInHierarchy);
+        }
+        return spawned;
+    }
+
+    private static IEnumerator Spawning(Transform segment, System.Action<PhotonView> spawned)
+    {
+        Physics.SyncTransforms();
+        List<Vector3> places = new List<Vector3>();
+        yield return Places(segment, places);
+        int count = 0;
+        foreach (Vector3 spot in places)
+        {
+            if (Piecemeal.FrameUsedUp)
+            {
+                yield return null;
+            }
             GameObject made = PhotonNetwork.InstantiateItemRoom(PrefabName, spot + Vector3.up * 0.1f, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
             PhotonView madeView = made != null ? made.GetComponent<PhotonView>() : null;
             if (madeView != null)
             {
-                spawned.Add(madeView);
+                spawned(madeView);
+                count++;
             }
         }
-        Spawned += spawned.Count;
-        Plugin.Log.LogInfo($"New mobs: {spawned.Count} crabs on the beach ({OnClimb} on the climb itself, {spawned.Count - OnClimb} on the way to it; {SpotsFound} spots found in {SpotsTried} places looked at).");
-        return spawned;
+        Spawned += count;
+        Plugin.Log.LogInfo($"New mobs: {count} crabs on the beach ({OnClimb} on the climb itself, {count - OnClimb} on the way to it; {SpotsFound} spots found in {SpotsTried} places looked at).");
     }
 
     /// <summary>
@@ -436,30 +477,33 @@ internal static class Crabs
     /// beach's wall up to the campfire), the rest on the sand before it, each spread along its stretch, 5 m or more apart
     /// (see <see cref="NewMobs.Place"/>).
     /// </summary>
-    private static List<Vector3> Places(Transform beach)
+    private static IEnumerator Places(Transform beach, List<Vector3> places)
     {
-        List<Vector3> places = new List<Vector3>();
         if (!Way(out Vector3 a, out Vector3 b, beach))
         {
             Plugin.Log.LogWarning("Crabs: the beach's spawn points or campfire were not found; no crabs.");
-            return places;
+            yield break;
         }
         Vector3 along = b - a;
         along.y = 0f;
         float length = along.magnitude;
         if (length < 1f)
         {
-            return places;
+            yield break;
         }
         along /= length;
         Vector3 across = Vector3.Cross(Vector3.up, along);
         float top = Mathf.Max(a.y, b.y) + 200f;
         float depth = top - Mathf.Min(a.y, b.y) + 150f;
-        WaterZone[] water = Object.FindObjectsByType<WaterZone>(FindObjectsSortMode.None);
+        WaterZone[] water = Map.Water();
         List<(Vector3 spot, float share)> found = new List<(Vector3, float)>();
         SpotsTried = SpotTries;
         for (int i = 0; i < SpotTries; i++)
         {
+            if (Piecemeal.FrameUsedUp)
+            {
+                yield return null;
+            }
             float share = Random.value;
             Vector3 probe = a + along * (share * length) + across * Random.Range(-SpotSpread, SpotSpread);
             if (!Physics.Raycast(new Vector3(probe.x, top, probe.z), Vector3.down, out RaycastHit hit, depth, HelperFunctions.terrainMapMask)
@@ -472,11 +516,12 @@ internal static class Crabs
             found.Add((hit.point, Share(hit.point, a, b)));
         }
         SpotsFound = found.Count;
-        List<Vector3> placed = NewMobs.Place(found, MaxCrabs, CrabsApart, out OnClimb);
+        yield return null;
+        int more = NewMobs.More(MaxCrabs, beach);
+        places.AddRange(NewMobs.Place(found, MaxCrabs + more, NewMobs.OnClimb(MaxCrabs, more, beach), CrabsApart, out OnClimb));
         ClimbHeights = NewMobs.LastClimb;
         ClimbSpots = NewMobs.LastClimbSpots;
         ClimbPlaced = NewMobs.LastClimbPlaced;
-        return placed;
     }
 
     /// <summary>Ground about level a little way round a spot (not a ledge's edge).</summary>
@@ -539,23 +584,6 @@ internal static class Crabs
             if (__instance.GetComponentInParent<BeachCrab>() != null)
             {
                 Flashes++;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Burnt, a crab leg is still food, as burnt food is: what ruins anything it cooks (this ascent's campfires, lava and
-    /// explosions) burns a crab leg just as far (the game's "incinerated") without ruining it, so it can be eaten and,
-    /// by the game's own cooking, gives no hunger or extra stamina, only poison.
-    /// </summary>
-    [HarmonyPatch(typeof(ItemCooking), nameof(ItemCooking.ChangeStatsCooked))]
-    private static class BurntStillFood
-    {
-        private static void Prefix(ItemCooking __instance)
-        {
-            if (__instance.wreckWhenCooked && IsCrab(__instance.item))
-            {
-                __instance.wreckWhenCooked = false;
             }
         }
     }
@@ -635,6 +663,9 @@ internal sealed class BeachCrab : Mob
     /// <summary>Resting at a spot it crawled to (for the tests too).</summary>
     internal bool Resting { get; private set; }
 
+    /// <summary>For the tests: how often it was put back at its spot.</summary>
+    internal int PutBacks;
+
     /// <summary>When the game that runs it next looks whether it has got under the map.</summary>
     private float nextMapCheck;
 
@@ -648,13 +679,126 @@ internal sealed class BeachCrab : Mob
         }
         Plugin.Log.LogWarning($"New mobs: a crab was under the map at {transform.position:F1}; put back at its spot.");
         NewMobs.PutBack++;
+        PutBacks++;
         rig.linearVelocity = Vector3.zero;
         rig.position = startPos + Vector3.up * 0.1f;
         transform.position = rig.position;
     }
 
+    /// <summary>Alive and on the ground (not in anybody's hands, nor a cooked leg, nor frozen by True Final Ascent's Flash Freeze): a kick sends it flying.</summary>
+    internal bool Kickable => _mobItem != null && _mobItem.itemState == ItemState.Ground && Crabs.Cooked(_mobItem) == 0 && !Compat.Tfa.FrozenAt(transform.position);
+
+    /// <summary>
+    /// Kicked that way, on every game: the kick heard landing on it, its pinch broken off; on the game that runs it, it
+    /// goes flying and tumbles, then gets back on its legs the game's way (lying still, it turns itself over and walks).
+    /// </summary>
+    [PunRPC]
+    internal void RPC_CrabKicked(Vector3 away)
+    {
+        if (!Kickable)
+        {
+            return;
+        }
+        CharacterGrabbing kick = Character.localCharacter != null ? Character.localCharacter.refs.grabbing : null;
+        if (kick != null && kick.kickImpactSFX != null)
+        {
+            kick.kickImpactSFX.Play(transform.position);
+        }
+        attacking = false;
+        inRangeForAttackTime = 0f;
+        if (!photonView.IsMine)
+        {
+            return;
+        }
+        if (sleeping)
+        {
+            sleeping = false;
+            UpdateSleeping();
+        }
+        targetChar = null;
+        mobState = MobState.RigidbodyControlled;
+        lastFell = Time.time;
+        rig.constraints = RigidbodyConstraints.None;
+        rig.linearVelocity = away * Crabs.KickSpeed + Vector3.up * Crabs.KickLift;
+        rig.angularVelocity = Vector3.Cross(Vector3.up, away) * Crabs.KickSpin;
+        Kicked++;
+    }
+
+    /// <summary>For the tests: how often it was kicked.</summary>
+    internal int Kicked;
+
+    /// <summary>The ground under its spot, once looked for, and how near a scout wakes it while that ground is there.</summary>
+    private Collider homeGround;
+    private bool homeLooked;
+    private bool homeGone;
+    private float wakesWithin;
+
+    /// <summary>For the tests: a crab whose beach is switched off is left to fall, as before.</summary>
+    internal static bool MindsGround = true;
+
+    /// <summary>
+    /// The beach switched off under its spot (the game does that once the scouts go on from the beach's campfire), on every
+    /// game: the crab, not part of the beach, would fall through where its ground was, be found under the map, put back at
+    /// its spot and fall again, every few seconds for the rest of the run. Near its spot, it is held there asleep instead
+    /// (out of sight, as a sleeping mob is), until its ground is back. True while it is.
+    /// </summary>
+    private bool HeldWhileGroundGone()
+    {
+        if (!homeLooked)
+        {
+            homeLooked = true;
+            homeGround = Physics.Raycast(startPos + Vector3.up * 0.5f, Vector3.down, out RaycastHit under, 1.5f, HelperFunctions.terrainMapMask) ? under.collider : null;
+        }
+        bool gone = MindsGround && homeGround != null && !homeGround.gameObject.activeInHierarchy
+            && _mobItem != null && _mobItem.itemState == ItemState.Ground && Crabs.Cooked(_mobItem) == 0 && (homeGone || Goats.Flat(transform.position, startPos) < 20f);
+        if (gone)
+        {
+            if (!homeGone)
+            {
+                homeGone = true;
+                wakesWithin = sleepDistance;
+                sleepDistance = 0f;
+                targetChar = null;
+                attacking = false;
+                if (!sleeping)
+                {
+                    sleeping = true;
+                    UpdateSleeping();
+                }
+            }
+            rig.linearVelocity = Vector3.zero;
+            rig.angularVelocity = Vector3.zero;
+            rig.constraints = RigidbodyConstraints.FreezeAll;
+            if ((rig.position - startPos).sqrMagnitude > 0.01f)
+            {
+                rig.position = transform.position = startPos;
+            }
+            return true;
+        }
+        if (homeGone)
+        {
+            homeGone = false;
+            sleepDistance = wakesWithin;
+            rig.constraints = RigidbodyConstraints.FreezeRotation;
+        }
+        return false;
+    }
+
+    /// <summary>For the tests: held asleep at its spot, its ground gone.</summary>
+    internal bool HeldAtSpot => homeGone;
+
     public override void Update()
     {
+        if (HeldWhileGroundGone())
+        {
+            return;
+        }
+        if (Compat.Tfa.FrozenAt(transform.position))
+        {
+            // True Final Ascent's Flash Freeze holds it, as it holds the game's scorpions.
+            base.Update();
+            return;
+        }
         if (Time.time >= nextMapCheck)
         {
             nextMapCheck = Time.time + 2f;
@@ -806,6 +950,8 @@ internal sealed class CrabLook : MonoBehaviour
     /// <summary>For the tests: how loud its scuttle is now (of its full loudness), and its clicks heard.</summary>
     internal float ScuttleLoudness => scuttleSource != null && scuttleSource.isPlaying ? scuttleSource.volume / Crabs.ScuttleVolume : 0f;
     internal int ClicksHeard { get; private set; }
+    internal AudioClip LastClick { get; private set; }
+    private int lastClick = -1;
     internal bool Facing => Mathf.Abs(Mathf.DeltaAngle(yaw, 0f)) < 20f;
     internal bool Sideways => Mathf.Abs(Mathf.DeltaAngle(yaw, 0f)) > 70f;
     internal bool ShowsLeg => leg != null && leg.activeSelf && crabBody != null && !crabBody.activeSelf;
@@ -892,8 +1038,8 @@ internal sealed class CrabLook : MonoBehaviour
         return source;
     }
 
-    /// <summary>A crab's sound: in the world, through the game's sound-effects mixer, falling away about as the game's sounds do.</summary>
-    private static AudioSource Configure(AudioSource source, float reach)
+    /// <summary>A sound in the world, through the game's sound-effects mixer, falling away about as the game's sounds do (the Gloom's spirits use it too).</summary>
+    internal static AudioSource Configure(AudioSource source, float reach)
     {
         source.playOnAwake = false;
         source.spatialBlend = 1f;
@@ -958,12 +1104,13 @@ internal sealed class CrabLook : MonoBehaviour
 
     private void Click(float volume)
     {
-        AudioClip clip = Crabs.ClickClip();
+        AudioClip clip = Crabs.ClickClip(ref lastClick);
         if (voice != null && clip != null)
         {
             voice.pitch = Random.Range(0.9f, 1.15f);
             voice.PlayOneShot(clip, volume);
             ClicksHeard++;
+            LastClick = clip;
         }
     }
 
@@ -982,6 +1129,18 @@ internal sealed class CrabLook : MonoBehaviour
             return;
         }
         bool held = item.itemState == ItemState.Held;
+        if (!held && Compat.Tfa.FrozenAt(transform.position))
+        {
+            // Frozen solid by True Final Ascent's Flash Freeze: its limbs stay as they are, and it is silent.
+            wasAttacking = false;
+            lastPosition = transform.position;
+            if (scuttleSource != null && scuttleSource.isPlaying)
+            {
+                scuttleSource.volume = 0f;
+                scuttleSource.Pause();
+            }
+            return;
+        }
         bool asleep = brain.sleeping;
         float moved = dt > 0f ? Vector3.Distance(transform.position, lastPosition) / dt : 0f;
         lastPosition = transform.position;

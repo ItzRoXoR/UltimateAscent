@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -13,8 +14,8 @@ namespace UltimateAscent.Features;
 /// any ascent the screen picks). Below ascent 17 (with its rule off, and in custom runs without a picked ascent, where
 /// the ascents' rules are off) all they do to a scout is half
 /// as strong: half the injury, poison and knockback, knocked down or paralysed half as long; and snakes chase a third
-/// slower. Seven in ten of the crabs, the ground snakes and the goats live on the climb itself, the rest on the way to
-/// it (see <see cref="Place"/>).
+/// slower. Seven in ten of the crabs live on the climb itself (see <see cref="Place"/>) and of the goats on the mountain
+/// (see Goats.Places), eight in ten of the ground snakes on it (see Snakes.GroundSpots), the rest on the way to it.
 /// </summary>
 internal static class NewMobs
 {
@@ -46,19 +47,36 @@ internal static class NewMobs
     internal static float SnakeChase => Full ? 1f : 2f / 3f;
 
     /// <summary>
-    /// Of the crabs, the ground snakes and the goats this share lives on the climb itself (the segment's wall, up to its
-    /// campfire), the rest on the way to it (the segment's ground); the tree snakes live in their trees.
+    /// Of the crabs and the goats this share lives on the climb itself (the beach's wall up to its campfire, the Alps'
+    /// mountain), the rest on the way to it; the snakes have their own (see Snakes.MountainShare).
     /// </summary>
     internal const float ClimbShare = 0.7f;
 
     /// <summary>How many of so many live on the climb itself.</summary>
     internal static int OnClimb(int count) => Mathf.RoundToInt(count * ClimbShare);
 
+    /// <summary>In a block that True Final Ascent's Builder made larger, at most this many times as many live (the user's; each costs a little of the frame rate).</summary>
+    internal const float MostTimes = 2f;
+
     /// <summary>
-    /// Whether a spot is on the climb itself: the map's terrain nearest to it (under it, or beside it within 10 m, as the
-    /// cliff's face beside a rock on it) is a wall (the game's "Wall..." meshes: the segment's wall, its top at the
-    /// campfire, the Alps' two walls, the props laid on them), not the ground the way to it runs over ("Ground").
-    /// Anything else counts as what lies under it; false where neither is found.
+    /// How many more than the so many of a regular map live in this part of it: as many times more as TFA's Builder made it
+    /// larger, up to twice as many in all; none anywhere else, nor in a block it made smaller.
+    /// </summary>
+    internal static int More(int count, Transform part) => Mathf.RoundToInt(count * (Mathf.Clamp(Compat.Tfa.BlockSize(part), 1f, MostTimes) - 1f));
+
+    /// <summary>
+    /// How many of so many, and of those more there (see <see cref="More"/>), live on the climb itself: this share of them;
+    /// where TFA only made the climb higher, this share of the so many and all those more, as its foot is no larger.
+    /// </summary>
+    internal static int OnClimb(int count, int more, Transform part, float share = ClimbShare) =>
+        Compat.Tfa.MadeHigher(part) ? Mathf.RoundToInt(count * share) + more : Mathf.RoundToInt((count + more) * share);
+
+    /// <summary>
+    /// Whether a spot is on the beach's climb itself: the map's terrain nearest to it (under it, or beside it within 10 m,
+    /// as the cliff's face beside a rock on it) is a wall (the game's "Wall..." meshes: the segment's wall, its top at the
+    /// campfire, the props laid on them), not the ground the way to it runs over ("Ground"). Anything else counts as what
+    /// lies under it; false where neither is found. Only for the beach: in the Tropics and the Alps these names mislead
+    /// (see <see cref="MountainBetween"/>).
     /// </summary>
     internal static bool OnTheClimb(Vector3 spot)
     {
@@ -98,6 +116,111 @@ internal static class NewMobs
     private const float BesideReach = 10f;
 
     /// <summary>
+    /// The mountain of the Tropics and of the Alps, told by height: from this much of the rise between the part's two
+    /// campfires up to the upper one, not by the names of the map's terrain (see <see cref="OnTheClimb"/>): the rock face
+    /// is "Ground" there, while the land by the first campfire and the plateau below the last are "Wall", and the mobs
+    /// meant for the climb all lived at its two ends. Less of a rise than this is no mountain (an endless foot). Where
+    /// True Final Ascent's Builder goes down the mountain, the first campfire is the upper one.
+    /// </summary>
+    internal static (float foot, float top) MountainBetween(Vector3 a, Vector3 b)
+    {
+        float low = Mathf.Min(a.y, b.y);
+        float rise = Mathf.Abs(b.y - a.y);
+        return rise >= LeastRise ? (low + rise * MountainFoot, low + rise) : NoMountain;
+    }
+
+    internal static readonly (float foot, float top) NoMountain = (float.PositiveInfinity, float.PositiveInfinity);
+    private const float MountainFoot = 0.05f;
+    private const float LeastRise = 20f;
+
+    /// <summary>Which band of the mountain's height (of so many) this height is in.</summary>
+    internal static int BandOf(float height, (float foot, float top) mountain, int bands) =>
+        Mathf.Clamp(Mathf.FloorToInt((height - mountain.foot) / (mountain.top - mountain.foot) * bands), 0, bands - 1);
+
+    /// <summary>In a band of the mountain's height with fewer spots than this found, more are looked for (so many looks in all), this far round its faces already met.</summary>
+    private const int EnoughInBand = 6;
+    private const int MoreTries = 2400;
+    private const float LedgeReach = 8f;
+
+    /// <summary>Ground with another surface over it nearer than this is buried (the looks for room there start above such a layer).</summary>
+    internal const float Buried = 1f;
+
+    /// <summary>How many surfaces down each look are tried.</summary>
+    private const int SurfacesDown = 6;
+
+    /// <summary>
+    /// Looks for spots along the way from one campfire to the next, this far to either side of it, from this high above
+    /// both: straight down at so many places, then, as a rock face seen from above is thin and so are its ledges, at more
+    /// round the faces met in the bands of the mountain's height with few spots. Each look goes on through every surface
+    /// on its line, not only the first from above: the ledges of the climb under the rock above them, the ground under a
+    /// tree's crown. Each surface is handed over with how far along the way it lies and whether it is the first from
+    /// above; the answer is whether it is a spot. Tells at the end how many places were looked at. A search in pieces (see
+    /// <see cref="Piecemeal"/>).
+    /// </summary>
+    internal static IEnumerator LookAlong(Vector3 a, Vector3 b, float side, float above, int tries, (float foot, float top) mountain, int bands, System.Func<RaycastHit, float, bool, bool> isSpot,
+        System.Action<int> tell)
+    {
+        Vector3 along = b - a;
+        along.y = 0f;
+        float length = along.magnitude;
+        along /= length;
+        Vector3 across = Vector3.Cross(Vector3.up, along);
+        float top = Mathf.Max(a.y, b.y) + above;
+        float depth = top - Mathf.Min(a.y, b.y) + 150f;
+        // In each band: the looks that met a surface there (steep or not), and how many spots were found.
+        List<(float share, float off)>[] faces = Enumerable.Range(0, bands).Select(_ => new List<(float, float)>()).ToArray();
+        int[] spots = new int[bands];
+        int looked = 0;
+        for (int i = 0; i < tries; i++)
+        {
+            if (Piecemeal.FrameUsedUp)
+            {
+                yield return null;
+            }
+            Look(Random.value, Random.Range(-side, side));
+        }
+        for (int i = 0; i < MoreTries; i++)
+        {
+            int band = i % bands;
+            if (spots[band] < EnoughInBand && faces[band].Count > 0)
+            {
+                if (Piecemeal.FrameUsedUp)
+                {
+                    yield return null;
+                }
+                (float share, float off) = faces[band][Random.Range(0, faces[band].Count)];
+                Look(Mathf.Clamp01(share + Random.Range(-LedgeReach, LedgeReach) / length), Mathf.Clamp(off + Random.Range(-LedgeReach, LedgeReach), -side, side));
+            }
+        }
+        tell(looked);
+
+        void Look(float share, float off)
+        {
+            looked++;
+            Vector3 probe = a + along * (share * length) + across * off;
+            List<RaycastHit> surfaces = Goat.Surfaces(new Vector3(probe.x, top, probe.z), depth, SurfacesDown);
+            for (int s = 0; s < surfaces.Count; s++)
+            {
+                float height = surfaces[s].point.y;
+                int band = height >= mountain.foot ? BandOf(height, mountain, bands) : -1;
+                if (band >= 0)
+                {
+                    faces[band].Add((share, off));
+                }
+                if (s > 0 && surfaces[s - 1].point.y - height < Buried)
+                {
+                    // Right beneath another surface: ground buried under the ground that is seen.
+                    continue;
+                }
+                if (isSpot(surfaces[s], share, s == 0) && band >= 0)
+                {
+                    spots[band]++;
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// Whether a spot is under the map: on ground buried under the map's surface, inside the mountain, or below a gap
     /// between the map's pieces (a ray from above can fall through one). Looked at from the spot up into the sky,
     /// straight up and slanting up all round, the map's surface seen from below: its upper side, facing away. Ground
@@ -108,25 +231,59 @@ internal static class NewMobs
     /// <summary>
     /// The same, looked at from a little way out from the surface the spot is on (this way out: up from ground, out from a
     /// cliff's face); with only the map's own ground and walls seen (not its rocks and trees, whose open undersides an
-    /// open-air spot under them sees from below too), for a mob found there to have fallen through the map.
+    /// open-air spot under them sees from below too), for a mob found there to have fallen through the map. The little way
+    /// out is the lift: next to none for a snake, whose head is off the surface already, and lies under rocks lower than that.
     /// </summary>
-    internal static bool UnderTheMap(Vector3 spot, Vector3 outward, bool terrainOnly = false)
+    internal static bool UnderTheMap(Vector3 spot, Vector3 outward, bool terrainOnly = false, float lift = 0.3f)
     {
+        return SeenFromBelow(spot + outward.normalized * lift, terrainOnly ? IsTerrain : null) >= UnderLooks;
+    }
+
+    /// <summary>
+    /// Whether a spot on a mountain is in the open, for a mob to live at: not under the map, and the sky seen from it. Behind
+    /// their cliffs' rocks the mountains are hollow, with rock to stand on in there and ways in between the rocks: from there
+    /// the looks up meet rock all round, and often too little of the map's ground from below to tell by that alone.
+    /// </summary>
+    internal static bool InTheOpen(Vector3 spot)
+    {
+        int under = SeenFromBelow(spot + Vector3.up * 0.3f, null, out int sky);
+        return under < UnderLooks && (sky >= OpenLooks || !OpenOnly);
+    }
+
+    /// <summary>For the tests: spots with no sky over them taken too (as before).</summary>
+    internal static bool OpenOnly = true;
+
+    /// <summary>
+    /// Whether a snake's head is inside a rock: nearly every look up from it sees a rock (or the map's ground) from within.
+    /// Looked at both from a little way out from the surface it is on (at its spot its head lies right on it) and from the
+    /// head itself (in a tight crack the little way out is in the rock across it).
+    /// </summary>
+    internal static bool InsideRock(Vector3 head, Vector3 outward) =>
+        SeenFromBelow(head + outward.normalized * Snake.HeadLift, Snake.Climbable) >= InsideLooks && SeenFromBelow(head, Snake.Climbable) >= InsideLooks;
+
+    /// <summary>How many of the looks up into the sky from a point see the map from below (only what counts, if told).</summary>
+    private static int SeenFromBelow(Vector3 from, System.Func<Collider, bool> counts) => SeenFromBelow(from, counts, out _);
+
+    private static int SeenFromBelow(Vector3 from, System.Func<Collider, bool> counts, out int sky)
+    {
+        sky = 0;
         bool backfaces = Physics.queriesHitBackfaces;
         Physics.queriesHitBackfaces = true;
         try
         {
             int under = 0;
-            Vector3 from = spot + outward.normalized * 0.3f;
             foreach (Vector3 look in SkyLooks)
             {
-                if (Physics.Raycast(from, look, out RaycastHit hit, 400f, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore)
-                    && Vector3.Dot(hit.normal, look) > 0f && (!terrainOnly || IsTerrain(hit.collider)))
+                if (!Physics.Raycast(from, look, out RaycastHit hit, 400f, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore))
+                {
+                    sky++;
+                }
+                else if (Vector3.Dot(hit.normal, look) > 0f && (counts == null || counts(hit.collider)))
                 {
                     under++;
                 }
             }
-            return under >= UnderLooks;
+            return under;
         }
         finally
         {
@@ -137,6 +294,8 @@ internal static class NewMobs
     /// <summary>The looks up from a spot: straight up, and all round 30 and 60 degrees from it; this many seeing the map from below is under it.</summary>
     private static readonly Vector3[] SkyLooks = MakeSkyLooks();
     private const int UnderLooks = 5;
+    private const int OpenLooks = 3;
+    private const int InsideLooks = 10;
 
     private static Vector3[] MakeSkyLooks()
     {
@@ -190,15 +349,15 @@ internal static class NewMobs
     }
 
     /// <summary>
-    /// So many spots out of those found along a part of the map's way (each with how far along it lies): the climb's
-    /// share of them on the climb itself, spread all the way up it (see <see cref="Split"/>), the rest on the way to it,
+    /// So many spots out of those found along a part of the map's way (each with how far along it lies): this many of
+    /// them on the climb itself, spread all the way up it (see <see cref="Split"/>), the rest on the way to it,
     /// spread along it, all this far apart; where one part has too little room, the other takes the rest.
     /// </summary>
-    internal static List<Vector3> Place(List<(Vector3 spot, float share)> found, int count, float apart, out int onClimb)
+    internal static List<Vector3> Place(List<(Vector3 spot, float share)> found, int count, int climbing, float apart, out int onClimb)
     {
-        Split(found, out List<(Vector3 spot, float share)> climb, out List<(Vector3 spot, float share)> way);
+        Split(found, OnTheClimb, out List<(Vector3 spot, float share)> climb, out List<(Vector3 spot, float share)> way);
         List<Vector3> taken = new List<Vector3>();
-        List<Vector3> high = Spread(climb, OnClimb(count), apart, taken);
+        List<Vector3> high = Spread(climb, climbing, apart, taken);
         List<Vector3> low = Spread(way, count - high.Count, apart, taken);
         high.AddRange(Spread(climb, count - high.Count - low.Count, apart, taken));
         onClimb = high.Count;
@@ -208,17 +367,17 @@ internal static class NewMobs
     }
 
     /// <summary>
-    /// The spots found, split into those on the climb itself and those on the way to it (see <see cref="OnTheClimb"/>).
+    /// The spots found, split into those on the climb itself and those on the way to it (told by the rule given).
     /// The climb's are measured by their height, so that spread (see <see cref="Spread"/>) they go all the way up it, from
     /// its foot through halfway up to its top; the way's by how far along the way they lie.
     /// </summary>
-    internal static void Split(List<(Vector3 spot, float share)> found, out List<(Vector3 spot, float share)> climb, out List<(Vector3 spot, float share)> way)
+    internal static void Split(List<(Vector3 spot, float share)> found, System.Func<Vector3, bool> onTheClimb, out List<(Vector3 spot, float share)> climb, out List<(Vector3 spot, float share)> way)
     {
         climb = new List<(Vector3, float)>();
         way = new List<(Vector3, float)>();
         foreach ((Vector3 spot, float share) f in found)
         {
-            if (OnTheClimb(f.spot))
+            if (onTheClimb(f.spot))
             {
                 climb.Add((f.spot, f.spot.y));
             }
@@ -257,16 +416,16 @@ internal static class NewMobs
         {
             return picked;
         }
-        found = new List<(Vector3 spot, float share)>(found);
         float from = found.Min(f => f.share);
         float length = Mathf.Max(found.Max(f => f.share) - from, 1e-3f);
+        // Those far enough from every spot taken: fewer with each one taken.
+        List<(Vector3 spot, float share)> open = found.Where(f => taken.All(t => Goats.Flat(t, f.spot) >= apart)).ToList();
         for (int c = 0; c < count; c++)
         {
             float wanted = from + (c + 0.5f) / count * length;
             float band = 0.5f / count * length;
             while (true)
             {
-                List<(Vector3 spot, float share)> open = found.Where(f => taken.All(t => Goats.Flat(t, f.spot) >= apart)).ToList();
                 List<(Vector3 spot, float share)> inBand = open.Where(f => Mathf.Abs(f.share - wanted) <= band).ToList();
                 List<(Vector3 spot, float share)> pick = inBand.Count > 0 ? inBand : open.OrderBy(f => Mathf.Abs(f.share - wanted)).Take(5).ToList();
                 if (pick.Count == 0)
@@ -277,11 +436,12 @@ internal static class NewMobs
                 if (UnderTheMap(chosen.spot))
                 {
                     UnderMapSpots++;
-                    found.Remove(chosen);
+                    open.Remove(chosen);
                     continue;
                 }
                 picked.Add(chosen.spot);
                 taken.Add(chosen.spot);
+                open.RemoveAll(f => Goats.Flat(chosen.spot, f.spot) < apart);
                 break;
             }
         }

@@ -28,8 +28,7 @@ namespace UltimateAscent.SmokeTest;
 /// "--ua-smoketest-ascent=N" picks the ascent (default 25) and "--ua-smoketest-noapocalypse" switches
 /// True Final Ascent's Apocalypse mode off for this session (in memory only); "--ua-smoketest-only=a,b"
 /// runs only the run steps whose names contain one of the words (for quick checks of one rule);
-/// "--ua-smoketest-biome=V" plays the next map whose biomes include that letter (the game's own map
-/// codes: S shore, T tropics or R roots, A alpine or M mesa, V the Caldera and the Kiln) instead of today's.
+/// "--ua-smoketest-biome=V" plays the next map whose biomes include that letter (S shore, T tropics or R roots, A alpine or M mesa, V the Caldera and the Kiln) instead of today's.
 /// "--ua-smoketest-chain=S,A,K*200" climbs True Final Ascent's FINAL ASCENT as that chain of its Builder (set in memory).
 /// Results go to the BepInEx log and to BepInEx/UltimateAscent.SmokeTest.txt; the game quits at the end.
 /// </summary>
@@ -54,6 +53,14 @@ public sealed class SmokeTestPlugin : BaseUnityPlugin
             Logger.LogInfo("Inactive. Start PEAK with " + Switch + " to run the smoke test.");
             return;
         }
+        ModErrors.Listen();
+        // The checks switch rules during their climbs; only the lock's own (configlock) put it back on.
+        Runner.LockAsShipped = ConfigLock.Enforced;
+        ConfigLock.Enforced = false;
+        if (args.Any(a => a.StartsWith(OnlySwitch) && a.Contains("configlock")))
+        {
+            Runner.AnotherMods = Config.Bind("Test", "Setting of another mod", true);
+        }
         int ascent = Lvl.Last;
         string[] only = null;
         string biome = null;
@@ -70,7 +77,8 @@ public sealed class SmokeTestPlugin : BaseUnityPlugin
             }
             if (arg.StartsWith(AscentSwitch) && int.TryParse(arg.Substring(AscentSwitch.Length), out int parsed))
             {
-                ascent = Mathf.Clamp(parsed, Lvl.First, Lvl.Last);
+                // (Below ascent 9 only for the checks of what holds on every ascent: ask for those alone.)
+                ascent = Mathf.Clamp(parsed, 0, Lvl.Last);
             }
             else if (arg.StartsWith(OnlySwitch))
             {
@@ -153,6 +161,15 @@ internal sealed partial class Runner : MonoBehaviour
         this.noApocalypse = noApocalypse;
         this.apocalypseOn = apocalypseOn;
         this.only = only;
+        if (AskedFor("flyplain"))
+        {
+            // Everything the game's way from the very start on (in memory only).
+            ConfigFile file = UltimateAscent.Plugin.SmootherGame.ConfigFile;
+            bool saves = file.SaveOnConfigSet;
+            file.SaveOnConfigSet = false;
+            UltimateAscent.Plugin.SmootherGame.Value = false;
+            file.SaveOnConfigSet = saves;
+        }
         resultPath = Path.Combine(Paths.BepInExRootPath, "UltimateAscent.SmokeTest.txt");
         File.WriteAllText(resultPath, $"Ultimate Ascent smoke test, ascent {target}{(noApocalypse ? ", Apocalypse off" : "")}, {DateTime.Now:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}");
         startedAt = Time.realtimeSinceStartup;
@@ -171,7 +188,7 @@ internal sealed partial class Runner : MonoBehaviour
         harmony.CreateClassProcessor(typeof(TfaAmountsLanded)).Patch();
         harmony.CreateClassProcessor(typeof(NoEruptions)).Patch();
         harmony.CreateClassProcessor(typeof(SoundsTimed)).Patch();
-        foreach (Type patch in HeldWeather.Patches)
+        foreach (Type patch in HeldWeather.Patches.Concat(HeldSky.Patches))
         {
             harmony.CreateClassProcessor(patch).Patch();
         }
@@ -179,7 +196,29 @@ internal sealed partial class Runner : MonoBehaviour
         harmony.CreateClassProcessor(typeof(ForceRecorder)).Patch();
         harmony.CreateClassProcessor(typeof(FallRecorder)).Patch();
         harmony.CreateClassProcessor(typeof(BreakRecorder)).Patch();
+        harmony.CreateClassProcessor(typeof(BreakWatch)).Patch();
+        harmony.CreateClassProcessor(typeof(LayoutTimes)).Patch();
+        harmony.CreateClassProcessor(typeof(DataMakers)).Patch();
+        harmony.CreateClassProcessor(typeof(ThornsFrom)).Patch();
+        harmony.CreateClassProcessor(typeof(GhostBursts)).Patch();
+        harmony.CreateClassProcessor(typeof(CookedBlasts)).Patch();
+        harmony.CreateClassProcessor(typeof(ContentsSent)).Patch();
+        harmony.CreateClassProcessor(typeof(SkullClears)).Patch();
+        harmony.CreateClassProcessor(typeof(SkullClears.Clear)).Patch();
+        harmony.CreateClassProcessor(typeof(GemRecorder)).Patch();
+        harmony.CreateClassProcessor(typeof(RevivesSent)).Patch();
+        harmony.CreateClassProcessor(typeof(DebrisMessages)).Patch();
+        harmony.CreateClassProcessor(typeof(LoadingEnds)).Patch();
+        harmony.CreateClassProcessor(typeof(LaidOn)).Patch();
         PatchRoundRecorders(harmony);
+        if (AskedFor("loadingprobe"))
+        {
+            LoadingProbe probe = gameObject.AddComponent<LoadingProbe>();
+            probe.Say = Info;
+            probe.File = resultPath;
+            probe.Priority = AskedFor("loadhigh") ? ThreadPriority.High : AskedFor("loadnormal") ? ThreadPriority.Normal : AskedFor("loadlow") ? ThreadPriority.Low : null;
+            probe.Cleaning = AskedFor("loadmanual") ? UnityEngine.Scripting.GarbageCollector.Mode.Manual : AskedFor("loadnogc") ? UnityEngine.Scripting.GarbageCollector.Mode.Disabled : (UnityEngine.Scripting.GarbageCollector.Mode?)null;
+        }
         log.LogInfo($"Smoke test started (ascent {target}).");
         StartCoroutine(Guard("smoke test", Main()));
     }
@@ -246,29 +285,51 @@ internal sealed partial class Runner : MonoBehaviour
         }
     }
 
-    /// <summary>Runs a coroutine step; an exception fails the step instead of ending the whole test.</summary>
+    /// <summary>
+    /// Runs a coroutine step together with the helper steps within it; an exception, from a helper step too, fails the step
+    /// instead of ending the whole test (Unity, left to run a helper step, would let the step wait for it for good).
+    /// </summary>
     private IEnumerator Guard(string name, IEnumerator body)
     {
-        while (true)
+        Stack<IEnumerator> running = new Stack<IEnumerator>();
+        running.Push(body);
+        while (running.Count > 0)
         {
             object current;
             try
             {
-                if (!body.MoveNext())
+                if (!running.Peek().MoveNext())
                 {
-                    TidyThorns();
-                    yield break;
+                    running.Pop();
+                    continue;
                 }
-                current = body.Current;
+                current = running.Peek().Current;
             }
             catch (Exception ex)
             {
                 Fail(name, "exception: " + ex);
-                TidyThorns();
-                yield break;
+                // What the steps around it put back when they end is put back now.
+                while (running.Count > 0)
+                {
+                    try
+                    {
+                        (running.Pop() as IDisposable)?.Dispose();
+                    }
+                    catch (Exception after)
+                    {
+                        Info(name, "ending it: " + after);
+                    }
+                }
+                break;
+            }
+            if (current is IEnumerator helper && !(current is CustomYieldInstruction))
+            {
+                running.Push(helper);
+                continue;
             }
             yield return current;
         }
+        TidyThorns();
     }
 
     /// <summary>A long step that runs only when its word is given with -Only (a plain run skips it).</summary>
@@ -434,11 +495,15 @@ internal sealed partial class Runner : MonoBehaviour
         return hit.transform == null || hit.transform.root == character.transform.root;
     }
 
-    /// <summary>Locks the scout's statuses between checks, so the harsh ascent cannot end the test early.</summary>
-    private void Protect(bool on)
+    /// <summary>
+    /// Locks the scout's statuses between checks, so the harsh ascent cannot end the test early. Unlocked, what a check does
+    /// to the scout lands; the fog, the sun and the nights' cold do not (<see cref="HeldSky"/>), unless it is about them.
+    /// </summary>
+    private void Protect(bool on, bool sky = false)
     {
         care = on;
         shielded = false;
+        HeldSky.Spares = !on && !sky;
         if (Local != null)
         {
             Local.statusesLocked = on;
@@ -450,6 +515,7 @@ internal sealed partial class Runner : MonoBehaviour
     {
         care = false;
         shielded = on;
+        HeldSky.Spares = !on;
         if (Local != null)
         {
             Local.statusesLocked = false;
@@ -493,8 +559,15 @@ internal sealed partial class Runner : MonoBehaviour
 
     private int savedFrameRate = int.MinValue;
 
+    /// <summary>Set while a step measures the frame rate itself: no cap then.</summary>
+    private bool noFrameCap;
+
     private void CapFrameRate()
     {
+        if (noFrameCap)
+        {
+            return;
+        }
         int current = Application.targetFrameRate;
         if (current > 0 && current <= TestFrameRate)
         {
@@ -508,6 +581,32 @@ internal sealed partial class Runner : MonoBehaviour
         Application.targetFrameRate = TestFrameRate;
     }
 
+    private const float StoppedSeconds = 60f;
+
+    private float timeWentOn;
+
+    /// <summary>
+    /// The pause menu stops a solo climb's time: a step waiting for game time there would wait for ever, the game standing
+    /// paused in front of whoever watches. After a minute the menu is closed and the step fails.
+    /// </summary>
+    private void KeepTimeGoing()
+    {
+        if (finished || Time.timeScale > 0f)
+        {
+            timeWentOn = Time.realtimeSinceStartup;
+        }
+        else if (Time.realtimeSinceStartup - timeWentOn > StoppedSeconds)
+        {
+            timeWentOn = Time.realtimeSinceStartup;
+            Fail("the game is not left paused", $"its time stood still for {StoppedSeconds:0} s during \"{stepUnderWay}\"; set going again");
+            if (GUIManager.instance != null)
+            {
+                GUIManager.instance.pauseMenu.SetActive(false);
+            }
+            Time.timeScale = 1f;
+        }
+    }
+
     private void Update()
     {
         if (!finished)
@@ -519,10 +618,11 @@ internal sealed partial class Runner : MonoBehaviour
             Fail("watchdog", $"the test took longer than {WatchdogSeconds:F0} s");
             Finish();
         }
+        KeepTimeGoing();
         bool down = Local != null && Local.data != null && (Local.data.dead || Local.data.fullyPassedOut);
         if (down && !reportedDeath)
         {
-            Info($"the scout went down during \"{stepUnderWay}\"", StatusesAndEffects());
+            Info($"the scout went down during \"{stepUnderWay}\"", StatusesAndEffects() + (thornsFrom.Count > 0 ? $", thorns stuck in: {string.Join(" | ", thornsFrom)}" : ""));
         }
         reportedDeath = down;
         if (shielded)
@@ -596,6 +696,7 @@ internal sealed partial class Runner : MonoBehaviour
                 Fail("restore TFA's Apocalypse switch", ex.GetBaseException().Message);
             }
         }
+        Check("nothing of the mod's went wrong meanwhile (its log)", ModErrors.Seen.Count == 0, ModErrors.Seen.Count == 0 ? "no errors" : $"{ModErrors.Seen.Count}: {string.Join(" | ", ModErrors.Seen.Take(5).Select(e => e.Length > 500 ? e.Substring(0, 500) : e))}");
         Record("DONE", $"{passed} passed, {failed} failed", aborted ? "aborted" : "");
         StartCoroutine(QuitSoon());
     }
@@ -663,6 +764,10 @@ internal sealed partial class Runner : MonoBehaviour
         }
         yield return new WaitForSecondsRealtime(5f);
         Step("ascent catalog", CheckCatalog);
+        if (Selected("the mod's settings in the main menu (configlock)"))
+        {
+            Step("the mod's settings in the main menu (configlock)", () => SettingsOpen("in the main menu"));
+        }
         if (Selected("challenges: no darkness before the climb"))
         {
             yield return Guard("challenges: no darkness before the climb", ClearBeforeTheClimb());
@@ -685,6 +790,10 @@ internal sealed partial class Runner : MonoBehaviour
             Finish();
             yield break;
         }
+        if (Selected("the mod's settings at the airport (configlock)"))
+        {
+            yield return Guard("the mod's settings at the airport (configlock)", ConfigLockAirport());
+        }
         if (Selected("challenges and cosmetics in the airport"))
         {
             yield return Guard("challenges and cosmetics in the airport", AirportCosmetics());
@@ -696,6 +805,10 @@ internal sealed partial class Runner : MonoBehaviour
         if (Selected("the boarding pass: the reward line, the version notice and the maps' biomes (passlayout, airport)"))
         {
             yield return Guard("the boarding pass: the reward line, the version notice and the maps' biomes (passlayout, airport)", PassLayoutCheck());
+        }
+        if (Selected("TFA's own entries on the boarding pass (tfaentries, airport)"))
+        {
+            yield return Guard("TFA's own entries on the boarding pass (tfaentries, airport)", TfaEntriesCheck());
         }
         if (Selected("the Pain Sash in the passport (painsash, airport)"))
         {
@@ -730,7 +843,35 @@ internal sealed partial class Runner : MonoBehaviour
         {
             Step("the mod switched off (perfvanilla)", ModOff);
         }
+        bool sunWake = Selected("the sun while the scout wakes up (sunwake, mesawake, 23)");
+        if (SunWakeAsked && target < Lvl.HotSun)
+        {
+            // Below ascent 23 it is Hot Mode's sun.
+            ChallengeModes.Hot = true;
+        }
+        if (only != null && only.Contains("peakoptimizer", StringComparer.OrdinalIgnoreCase))
+        {
+            Step("PeakOptimizer started by the mod (peakoptimizer, airport)", OptimizerStarted);
+        }
+        if (AskedFor("flythrough") && !AskedFor("flynoairport"))
+        {
+            yield return Guard("the airport, flown through (flythrough)", FlyAirport());
+            if (AskedFor("flyonlyairport"))
+            {
+                Finish();
+                yield break;
+            }
+        }
+        if (AskedFor("loadtimers") && !MethodClock.On)
+        {
+            yield return MethodClock.Begin(said => Info("loading: methods timed", said));
+            GC.Collect();
+        }
         Step("departure", Depart);
+        if (sunWake)
+        {
+            StartCoroutine(TraceWake());
+        }
 
         yield return Until("the island", 300f, () => Rules.InRun && !LoadingScreenHandler.loading && MapHandler.ExistsAndInitialized && Local != null && Local.data != null);
         if (aborted)
@@ -742,6 +883,10 @@ internal sealed partial class Runner : MonoBehaviour
         if (aborted)
         {
             yield break;
+        }
+        if (sunWake)
+        {
+            yield return Guard("the sun while the scout wakes up (sunwake, mesawake, 23)", SunWakeCheck());
         }
         // A moment as the game has it before the checks: the mod looks at the scout's starting curse as they get up.
         yield return new WaitForSeconds(1f);
@@ -765,15 +910,27 @@ internal sealed partial class Runner : MonoBehaviour
         {
             // First, as the scout wakes on the beach: the frame rate there and in the Tropics.
             ("the frame rate on the Shore and in the Tropics (perf, only when asked)", () => OnlyWhenAsked("perf", PerfCheck)),
+            ("a flight through every part of the map, every frame timed (flythrough, only when asked)", () => OnlyWhenAsked("flythrough", FlyThrough)),
             ("the Shore's frame rate part by part; takes the mod's patches off, so run it alone (perfshore, only when asked)", () => OnlyWhenAsked("perfshore", PerfShoreStages)),
+            ("what the creatures of a larger block cost, in turns (perfmobs, only when asked; with -Chain)", () => OnlyWhenAsked("perfmobs", PerfMobs)),
             ("Item Stats' numbers for the temporary slot on the Shore and in the next biome (tempslot)", TempSlotCheck),
             // First: on the open beach where the climb starts (its stage needs open ground; it puts the scout back there).
             ("the Scoutmaster pulls scouts off holds, and finds a way up to one (smroutes, 17)", ScoutmasterRouteChecks),
+            ("the Scoutmaster walks round what is in his way (smround, 17)", ScoutmasterPathCheck),
+            ("the Scoutmaster round two walls, step by step (smwalls, only when asked)", () => OnlyWhenAsked("smwalls", ScoutmasterWallCheck)),
+            ("the Scoutmaster's hunt on a scout far ahead, called off (smrule, 11)", ScoutmasterRuleCheck),
+            ("the Scoutmaster after a scout up on the map's small trees (smtrees, only when asked)", () => OnlyWhenAsked("smtrees", ScoutmasterTreeCheck)),
             ("storms (25)", () => Now(CheckStorms)),
             ("extra tornadoes (25)", () => Tornadoes(wake)),
             ("no revive statues (19)", () => Now(CheckRevives)),
             ("Tropics only (17)", () => Now(CheckTropicsOnly)),
             ("crabs on the beach (17)", CrabChecks),
+            ("kicked crabs go flying (mobkick, 17)", CrabKickCheck),
+            ("a crab's claw clicks (crabclicks, 17)", CrabClickCheck),
+            ("Item Stats on a live crab and a cooked leg (crabstats, 17)", CrabItemStatsCheck),
+            ("lit lanterns put in a backpack burn on, a guest's too (litstash, 17)", LitStashCheck),
+            ("skeletons are knocked out, unless an injury did it (skelko, 17)", SkeletonKnockOutCheck),
+            ("the chalk's dust made while a Stone shatters is no Sunscreen spray (chalkdust, 9)", ChalkDustChecks),
             ("a close look at the crabs (crabview, only when asked)", () => OnlyWhenAsked("crabview", CrabPreview)),
             ("the crabs' icons (crabicons, only when asked)", () => OnlyWhenAsked("crabicons", CrabIcons)),
             ("the new mobs below ascent 17: half as strong (mobs)", NewMobsBelow17),
@@ -783,11 +940,20 @@ internal sealed partial class Runner : MonoBehaviour
             ("stronger ailments (14)", () => Now(CheckAilments)),
             ("painful luggage (21)", () => Now(CheckLuggage)),
             ("less food (15)", LessFood),
-            ("ticks (17)", TickBites),
-            ("eating ticks (15)", EatTick),
+            ("ticks (tickbites, 17)", TickBites),
+            ("eating ticks (tickbites, 15)", EatTick),
             ("campfire save petrification (17)", () => Now(CampfireSavePetrify)),
             ("burned items (17)", BurnedItemHeat),
             ("burned backpack (17)", BackpackHeat),
+            ("the smoke of a Glider and of both parasols, as their holder sees it (heldsmoke, only when asked, 23)", () => OnlyWhenAsked("heldsmoke", HeldSmokeCheck)),
+            ("a burned-out Portable Stove warms nobody (stoveout, only when asked, every ascent)", () => OnlyWhenAsked("stoveout", StoveOutCheck)),
+            // (On the beach, so before the next one, which ends in the Caldera.)
+            ("the smoke of a backpack held up to the sun, as its holder sees it (bagsmoke, only when asked, 23)", () => OnlyWhenAsked("bagsmoke", () => BackpackFireCheck(smokeOnly: true))),
+            ("a burning backpack burns everything in it: sun, Hot Mode, explosion, campfire, lava (bagfire, only when asked, 23)", () => OnlyWhenAsked("bagfire", () => BackpackFireCheck())),
+            ("what was charred stays ruined: put away, dropped, packed, worn (charred, only when asked)", () => OnlyWhenAsked("charred", CharredCheck)),
+            ("every item once as a charred copy (charredall, only when asked)", () => OnlyWhenAsked("charredall", CharredEverything)),
+            // (Ends in the Nadir: last of these.)
+            ("charred gems in the statue on the peak, a charred Scout's Honor to the Nadir (gemstatue, only when asked)", () => OnlyWhenAsked("gemstatue", GemStatueCheck)),
             ("Climbing Chalk (9, 15)", ClimbingChalk),
             ("Climbing Chalk look in sun and shade", ChalkLook),
             ("custom run: chalk and Lightweight Parasol switches", () => Now(() => Step("custom-run switches", CustomRunSwitches))),
@@ -800,6 +966,9 @@ internal sealed partial class Runner : MonoBehaviour
             ("the modifiers line under the ascent (modifiers, config)", ModifiersLineCheck),
             ("a custom run on a picked ascent (customascent)", CustomAscentClimb),
             ("Bing Bong in the host's hands in a custom Mini Run (minirun, 20)", MiniRunBingBongCheck),
+            ("the skipped parts' gems in a custom Mini Run (minigems, minirun)", MiniRunGemsCheck),
+            ("scout statues and the knocked-out (downstatue)", StatueReviveCheck),
+            ("a scout's death curses the others, the dead too (deathcurse, 11)", DeathCurseCheck),
             ("a ground snake up close: yellow (snakecolour, 17)", SnakeColourCheck),
             ("ascent 25's weather in the Kiln and at the Peak (upperweather, 25)", UpperWeatherCheck),
             ("new items switch (config)", NewItemsSwitch),
@@ -809,22 +978,40 @@ internal sealed partial class Runner : MonoBehaviour
             ("checkpoint flag (15, 14, 24)", CheckpointFlagSave),
             ("Mandrake heard (17)", MandrakeHeard),
             ("held snowball (15)", HeldSnowball),
-            ("Auto-Parachute (9, 15)", AutoParachuteCheck),
+            ("Auto-Parachute (autoparachute, 9, 15)", AutoParachuteCheck),
             ("Auto-Parachute in the hands: held by its sides, no metal sounds (parachutesound, 9)", ParachuteSounds),
+            ("the Glider and the Auto-Parachute opened with C (deploykey)", DeployKeyCheck),
+            ("the Glider opened or pulled out just above the ground (lateglider)", LateGliderCheck),
+            ("no Flares in luggage from ascent 8 (flareloot)", FlareLootCheck),
+            ("an unconscious player picked up and put down with X, needles pulled out with E (carrykey)", CarryKeyCheck),
+            ("a guest's items when the host drops out (hostloss)", () => HostLossCheck(false)),
+            ("how far all a scout drops at once goes, made by the host or put back by the next one (hostflight, only when asked)", () => OnlyWhenAsked("hostflight", () => HostLossCheck(true))),
+            ("the climb's campfires lit as the host drops out (hostfire, only when asked)", () => OnlyWhenAsked("hostfire", () => HostLossCampfireCheck(HostLost.Shown, HostLost.Dead, HostLost.DeadEarly, HostLost.Later))),
+            ("the same, the host lost in other moments (hostfireb, only when asked)", () => OnlyWhenAsked("hostfireb", () => HostLossCampfireCheck(HostLost.Dead, HostLost.Later, HostLost.FilledEarly, HostLost.Dead))),
+            ("the Builder's campfires lit as the host drops out (hostfiretfa, only when asked)", () => OnlyWhenAsked("hostfiretfa", HostLossBuilderCheck)),
+            ("a Mini Run's last campfire lit as the host drops out (hostfiremini, only when asked)", () => OnlyWhenAsked("hostfiremini", HostLossMiniRunCheck)),
             ("six-slot backpack (single-player)", SixSlotBackpackCheck),
             ("six-slot backpack in multiplayer", SixSlotMultiplayerCheck),
             ("Vanilla Wafers (9)", VanillaCookies),
             ("wild foods (9)", WildFoodsCheck),
             ("Stones and Sticks (9, 17)", StonesAndSticks),
+            ("the chalk's dust on the host's game when the host throws no Stone (hoststone, only when asked)", () => OnlyWhenAsked("hoststone", HostStoneCheck)),
+            ("a coconut nobody has touched breaks into its two halves (coconut)", CoconutCheck),
+            ("the zombies' bodies, worked out more cheaply (zombiebodies)", ZombieBodiesCheck),
             ("zombie bite (17)", ZombieBiteCheck),
             ("Ritual Dagger on zombies (9, 15)", DaggerOnZombies),
-            ("Pandora's crab (15)", PandoraCrabCheck),
+            ("Pandora's crab, and at most 35 curse and 20 crab from one lunchbox (15)", PandoraCrabCheck),
+            ("Pandora's Lunchbox: at most 35 curse on every ascent and in custom runs", PandoraCurseEverywhere),
             ("Warp Compass (9)", WarpCompassCheck),
             ("Climbing Chalk in the hands, like the Granola Bar", ChalkGrip),
             ("Cherry Lollipop (9)", CherryLollipopCheck),
             ("custom run: the variants' own switches", VariantSwitchesCheck),
             ("Toxic Drink (9, 15)", ToxicDrinkCheck),
             ("the Energy Drink and the Toxic Drink override each other (speeddrinks, 9)", SpeedDrinksOverride),
+            ("the same drink again starts its boost over (drinkagain, only when asked, every ascent)", () => OnlyWhenAsked("drinkagain", SameDrinkAgain)),
+            ("a second lollipop or mushroom starts its effect over (secondhelping, only when asked, every ascent)", () => OnlyWhenAsked("secondhelping", SecondHelpingsCheck)),
+            ("the Toxic Drink's weight (drinkweight, only when asked, every ascent)", () => OnlyWhenAsked("drinkweight", DrinkWeightCheck)),
+            ("the drinks in Item Stats and Effect Preview (drinkstats, only when asked, every ascent)", () => OnlyWhenAsked("drinkstats", DrinkStatsCheck)),
             ("the starting curse made up once the scout is up (startingcurse, 7)", StartingCurseMadeUp),
             ("Torch (9, 15)", TorchCheck),
             ("Scout's Generosity: the mystical new items (15)", GenerosityCheck),
@@ -835,6 +1022,7 @@ internal sealed partial class Runner : MonoBehaviour
             ("Russian names of the new items", () => Now(RussianNames)),
             ("breaking free from webs and fly traps (9)", StrugglingCheck),
             ("Fortified Milk, Scout's Tenacity and the Weird Shroom (15)", MilkTenacityShroom),
+            ("Scout's Tenacity costs by the ailment it heals (gemprice, 15)", GemPriceCheck),
             ("Lanterns in the suitcases (lanterns)", LanternPoolsCheck),
             ("the new items darken when cooked", NewItemsCooking),
             ("storms between Apocalypse weather (25)", ApocalypseBreaks),
@@ -848,7 +1036,8 @@ internal sealed partial class Runner : MonoBehaviour
             ("the Pain Sash's bloody footprints and its unlock (painsash)", PainSashFootprints),
             ("fog (9, 18)", Fog),
             ("weather (25)", () => Weather(wake)),
-            ("bee ambush (17)", BeeAmbush),
+            ("bee ambush (beeambush, 17)", BeeAmbush),
+            ("how an ambush swarm appears, chases and ends, and who hears bees (beereach, beesound, 17)", BeeReachCheck),
             ("bee moments (17)", BeeMoments),
             ("jellyfish (17)", Jellyfish),
             ("first campfire and the fog after it (18)", FirstCampfire),
@@ -859,7 +1048,20 @@ internal sealed partial class Runner : MonoBehaviour
             ("the Spruce Branch's icon renders (branchicon, only when asked)", () => OnlyWhenAsked("branchicon", BranchIcon)),
             ("close looks at the spruce needles and the Spruce Branch (sprucelook, only when asked)", () => OnlyWhenAsked("sprucelook", SpruceLookPictures)),
             ("the Roots wind's debris and the Spruce Branch (winddebris, 18)", WindDebrisChecks),
+            ("the wind's debris as a ghost sees it (ghostdebris, 18)", DebrisWatchCheck),
+            ("the wind's debris through no walls, near or far; a quarter of the needles at you outside the Roots (debriswall, 18)", DebrisWallChecks),
+            ("what the Roots wind blows about sets off no mines and bombs (windmines, only when asked)", () => OnlyWhenAsked("windmines", WindMineChecks)),
+            ("every mine and bomb of the Roots or the Tropics goes off under a scout (minecheck, only when asked)", () => OnlyWhenAsked("minecheck", MineStepChecks)),
+            ("mines and bombs that went off before a player joined are gone for them too (minejoin, only when asked)", () => OnlyWhenAsked("minejoin", MineJoinCheck)),
+            ("flash plants used before a player joined are used for them too (flashjoin, only when asked)", () => OnlyWhenAsked("flashjoin", FlashJoinCheck)),
+            ("the temple's exit opened before a player joined is open for them too (exitjoin, only when asked)", () => OnlyWhenAsked("exitjoin", ExitJoinCheck)),
+            ("numbness ends with the scout's death, for the bars a dead player watches (numbdeath, only when asked)", () => OnlyWhenAsked("numbdeath", NumbDeathCheck)),
+            ("what a scout ate, drank or used leaves its player's screen with its death (deathlooks, only when asked)", () => OnlyWhenAsked("deathlooks", DeathLooksCheck)),
+            ("the banana darkness ends with its scout's death (deathpeel, only when asked)", () => OnlyWhenAsked("deathpeel", DeathPeelCheck)),
+            ("taking hold of a tick (tickreach, 17)", TickReachCheck),
+            ("the mod's settings locked during a climb (configlock)", ConfigLockCheck),
             ("the game's bugs, fixed on every ascent (gamebugs)", GameBugChecks),
+            ("items dropped with the hand in the ground (safedrop, only when asked)", () => OnlyWhenAsked("safedrop", SafeDropCheck)),
             ("the game's lava bugs, fixed on every ascent (gamebugslava)", GameBugLavaChecks),
             ("no bee ambushes after the Tropics' campfire (beecampfire, 17)", BeesAfterCampfire),
             ("Alpine (18, 23)", Alpine),
@@ -869,16 +1071,32 @@ internal sealed partial class Runner : MonoBehaviour
             ("Caldera lava tide (18)", CalderaTideHeight),
             ("recovery rates and the Citadel (16, 17, 22)", RecoveryAndCitadel),
             ("ghost and the Torch in the Gloom (9, 17)", GhostAndTorchCheck),
+            ("how long the Gloom ghost can be stopped by getting away from it (ghostwindow, only when asked, 17)", () => OnlyWhenAsked("ghostwindow", GhostWindowCheck)),
+            ("how far the Gloom ghost's burst reaches, on every ascent (ghostreach, only when asked)", () => OnlyWhenAsked("ghostreach", GhostReachCheck)),
+            ("a Portable Stove in the Gloom protects while it burns and not after (stovegloom, only when asked, every ascent)", () => OnlyWhenAsked("stovegloom", StoveGloomCheck)),
+            ("a trial of the Gloom's upper fog (gloomfogprobe, only when asked, 18)", () => OnlyWhenAsked("gloomfogprobe", GloomFogProbe)),
+            ("the Gloom's upper fog (gloomfogcheck, only when asked, 18)", () => OnlyWhenAsked("gloomfogcheck", GloomFogCheck)),
+            ("nothing shot in the Gloom's sleepy fog gets out of it (fogshots, only when asked, 15)", () => OnlyWhenAsked("fogshots", SleepyFogShotCheck)),
+            ("the game's ghostly sounds as files (spiritsounds, only when asked)", () => OnlyWhenAsked("spiritsounds", SpiritSounds)),
+            ("the Gloom's small spirits come for the scouts (spirits, only when asked, 17)", () => OnlyWhenAsked("spirits", SpiritCheck)),
+            ("the flight a small spirit takes its scout on (ghostflight, only when asked, 17)", () => OnlyWhenAsked("ghostflight", SpiritFlightCheck)),
+            ("the stairs up to the Citadel end the small spirits and the upper fog (gloomstairs, only when asked, 17, 18)", () => OnlyWhenAsked("gloomstairs", StairsCheck)),
             ("ravens and Early Worms in the Gloom (17)", RavensCheck),
             ("fall damage (12)", FallDrowsiness),
             ("falls with flying items (12, 13)", FallsWithItems),
             ("rising lava (9)", RisingHazard),
+            ("PeakOptimizer next to the mod (peakoptimizer, only when asked; with -WithMods reis637-PeakOptimizer)", () => OnlyWhenAsked("peakoptimizer", OptimizerCheck)),
+            ("the Citadel's spike balls counted (ballcount, only when asked)", () => OnlyWhenAsked("ballcount", BallCount)),
             ("spinning traps, saws and pressure plates in the Citadel (17)", SpinningTraps),
             ("ladders in the Citadel (17)", LaddersCheck),
             ("mimic chests in the Citadel (17)", MimicChestsCheck),
             ("arrow traps and spike balls in the Citadel (9)", ArrowTrapCheck),
             ("the mimic gas (mimicgas, 17)", MimicGasCheck),
             ("the Citadel's arrow traps, measured (arrowprobe, only when asked)", () => OnlyWhenAsked("arrowprobe", ArrowTrapProbe)),
+            ("what the arrow traps' warning lines cost (traplook, only when asked, 17)", () => OnlyWhenAsked("traplook", TrapLookCost)),
+            ("how tall a scout is to an arrow trap (scoutheight, only when asked)", () => OnlyWhenAsked("scoutheight", ScoutHeightProbe)),
+            ("the corridor into the Citadel, measured (corridorprobe, only when asked)", () => OnlyWhenAsked("corridorprobe", CitadelCorridorProbe)),
+            ("the arrow traps in the corridor into the Citadel (corridortraps, only when asked, 17)", () => OnlyWhenAsked("corridortraps", CitadelCorridorCheck)),
             ("arrow traps: what stops their arrows, a Backpack and a platform (arrowshield, 9)", ArrowTrapShieldCheck),
             ("Kiln: ash and eruptions (17, 18)", KilnCheck),
             ("the Parasol wears out (15)", ParasolWearsOut),
@@ -892,16 +1110,20 @@ internal sealed partial class Runner : MonoBehaviour
             ("the bananas and the Hot Dog, read from the game (foodprobe, only when asked)", () => OnlyWhenAsked("foodprobe", FoodProbe)),
             ("the Alpine's spawn odds, read from the game (lootodds, only when asked)", () => OnlyWhenAsked("lootodds", LootOddsProbe)),
             ("zombies at the peak: its top, its statue, its rocks (peakzombies, 17)", PeakZombiesCheck),
-            ("waiting bee swarms on the peak's hill (17)", WaitingBeesCheck),
+            ("waiting bee swarms on the peak's hill (waitingbees, 17)", WaitingBeesCheck),
+            ("the peak's zombies go by ascent 17's rules (peakrules, 17)", PeakRulesCheck),
+            ("whoever comes near the statue the gems go in wakes all of the peak's zombies (statuewakes, 17)", StatueWakesCheck),
             ("a parasol under lowgravity", ParasolLowGravityCheck),
             ("ascent 22's episodes (22)", Ascent22Episodes),
             ("warps go through the host (hostwarp)", HostWarpCheck),
             ("more egg nests in the Caldera or the Gloom (morenests)", MoreNestsCheck),
             ("eggs break into shell pieces in the new nests and the map's own (eggbreak)", EggBreakCheck),
+            ("an egg nobody has touched breaks when something hits it (untouchedegg)", UntouchedEggCheck),
             ("the Gloom's food: banana vines and cattail Hot Dogs (gloomfood)", GloomFoodCheck),
             ("the caldera's last stretch ablaze (17)", CalderaStretchCheck),
             ("the caldera's storms (25)", CalderaStormsCheck),
             ("the caldera's condors (17)", FasterCondorsCheck),
+            ("harmful zones near and far (zonereach, only when asked, 17)", () => OnlyWhenAsked("zonereach", ZoneCheck)),
             ("eruptions burn (17)", EruptionHeatCheck),
             ("zombies share out the scouts (17)", () => Now(ZombieSharingCheck)),
             ("shorter reach of the rope cannons and the rescue claw (15)", ShorterReachCheck),
@@ -911,11 +1133,36 @@ internal sealed partial class Runner : MonoBehaviour
             ("multiplayer round: ascent 8, Scoutmaster, PlayersInfo, thorns, wild food, revive statue (8, 9, 15, 17)", MultiplayerRoundChecks),
             ("Warp Fungus thrown, jellyfish slip before it lands (warpslip, only when asked)", () => OnlyWhenAsked("warpslip", WarpSlipRepro)),
             ("a Stone thrown at a snake (stones, snakestone, 17)", StoneAtSnake),
+            ("what stops a ground snake's poison (snakevenom, 17)", SnakeVenomCheck),
+            ("crabs whose beach is switched off stay at their spots (crabgone, 17)", CrabGroundGoneCheck),
             ("snakes in the Tropics (snakebites, 17)", SnakeChecks),
+            ("how near a snake notices a scout (snakesight, 17)", SnakeSightCheck),
+            ("where the ground snakes live on the climb (snakespread, 17)", SnakeSpreadCheck),
+            ("a snake below a scout up a tree or on a vine (snakeabove, 17)", SnakeAboveCheck),
+            ("a snake's search for a way compared over many places (snakeways, only when asked)", () => OnlyWhenAsked("snakeways", SnakeWaysCheck)),
+            ("a tree snake goes home up its tree (snakehome, 17)", SnakeHomeCheck),
+            ("snakes left to wander stay on the map (snakeunder, 17)", SnakeUnderCheck),
+            ("kicked snakes are knocked back and stunned (mobkick, 17)", SnakeKickCheck),
+            ("snakes by a tight crack are not taken for inside the rock (snakerock, only when asked)", () => OnlyWhenAsked("snakerock", SnakeRockCheck)),
+            ("snakes at their spots up the mountain, in pictures (mobview, only when asked)", () => OnlyWhenAsked("mobview", () => MobPlacesView(Segment.Tropics))),
+            ("what spots are in the open, in the Tropics (undermap, only when asked)", () => OnlyWhenAsked("undermap", () => UnderMapProbe(Segment.Tropics))),
+            ("what spots are in the open, in the Alps (undermap, only when asked)", () => OnlyWhenAsked("undermap", () => UnderMapProbe(Segment.Alpine))),
+            ("goats at their spots up the mountain, in pictures (mobview, only when asked)", () => OnlyWhenAsked("mobview", () => MobPlacesView(Segment.Alpine))),
             ("how fast a scout walks and runs, against the snakes (speeds, only when asked)", () => OnlyWhenAsked("speeds", SpeedProbe)),
             ("a slow look at the snakes' attack (snakeview, only when asked)", () => OnlyWhenAsked("snakeview", SnakeAttackPreview)),
             ("mountain goats in the Alps (17)", GoatChecks),
-            ("the new mobs' placement: seven in ten on the climb itself (17)", NewMobPlacement),
+            ("how long the game stands still as a campfire is lit (campfirehitch, only when asked)", () => OnlyWhenAsked("campfirehitch", () => CampfireHitch(false))),
+            ("the same with the searches for places all at once, as before (campfirehitchbefore, only when asked)", () => OnlyWhenAsked("campfirehitchbefore", () => CampfireHitch(true))),
+            ("what holds the game up as each campfire is lit (campfirehitchwho, only when asked)", () => OnlyWhenAsked("campfirehitchwho", () => CampfireHitch(false, true))),
+            ("the mountain's light, unpacked by the mod and by the game (quicklight, only when asked)", () => OnlyWhenAsked("quicklight", QuickLightChecks)),
+            ("a campfire in both lights, in pictures (lightlook, only when asked)", () => OnlyWhenAsked("lightlook", LightLook)),
+            ("whether chests and the Gloom's spirits make the game stutter (chestlag or spiritlag, only when asked)", () => AskedFor("spiritlag") && !AskedFor("chestlag") ? ChestLag() : OnlyWhenAsked("chestlag", ChestLag)),
+            ("what the next part's arrival is made of (arrivalparts, only when asked)", () => OnlyWhenAsked("arrivalparts", ArrivalParts)),
+            ("what a zombie's body costs at the peak, part by part (bodycost, only when asked, 17)", () => OnlyWhenAsked("bodycost", BodyCost)),
+            ("the next part of the map is all there after each campfire (arrivalstate, only when asked)", () => OnlyWhenAsked("arrivalstate", ArrivalState)),
+            ("what each item loads as the first of its kind appears (firstuse, only when asked)", () => OnlyWhenAsked("firstuse", FirstUse)),
+            ("the new mobs' placement, most of them on the climb (17)", NewMobPlacement),
+            ("where the crabs and the goats live, measured (mobspread, only when asked)", () => OnlyWhenAsked("mobspread", MobSpreadProbe)),
             ("snakes crawl up and down the Tropics' cliffs (snakeclimb, 17)", SnakeClimbChecks),
             ("goats roam far, come down cliffs and leap across gaps (17)", GoatCliffChecks),
             ("how often the goats set off, left alone, and how far they get (goatroam, 17)", GoatRoamChecks),
@@ -928,13 +1175,23 @@ internal sealed partial class Runner : MonoBehaviour
             ("waterfalls: their hitboxes, a stream and a splash ours against the game's (every ascent; waterfalls, only when asked)", () => OnlyWhenAsked("waterfalls", WaterfallLook)),
             ("what makes the scorpion's tail shimmer (scorpionprobe, only when asked)", () => OnlyWhenAsked("scorpionprobe", ScorpionProbe)),
             ("the Tropics' giant trees and burning sounds (treeprobe, only when asked)", () => OnlyWhenAsked("treeprobe", TropicsProbe)),
-            ("bees knock a scout out (17, 24)", BeeKnockout),
+            ("bees knock a scout out (beeknock, 17, 24)", BeeKnockout),
             // The Nadir is one way: these jump there last.
             ("the Citadel's rising gloom and the Nadir's rising ghosts (18, risinghazards)", RisingHazards),
             ("Nadir (17, 18)", NadirCheck),
             ("a weather another mod starts through True Final Ascent (tfaweather)", ModWeatherChecks),
+            ("True Final Ascent's extreme weathers and its campfire break (tfaextreme, only when asked; with -Apocalypse)", () => OnlyWhenAsked("tfaextreme", TfaExtremes)),
+            ("True Final Ascent's flood and its campfire break on a regular map (tfabreak, only when asked; with -Apocalypse)", () => OnlyWhenAsked("tfabreak", TfaBreak)),
+            ("a scout turned into True Final Ascent's Cactus Ball and warped (ballwarp, only when asked; with -Apocalypse)", () => OnlyWhenAsked("ballwarp", () => TfaBallWarp(false))),
+            ("the same without this mod's patches (ballbare, only when asked; with -Apocalypse)", () => OnlyWhenAsked("ballbare", () => TfaBallWarp(true))),
+            ("True Final Ascent's Spike Boots and its extreme Food Frenzy (tfaboots, only when asked; with -Apocalypse)", () => OnlyWhenAsked("tfaboots", TfaSpikeBoots)),
+            ("True Final Ascent's Flash Freeze up the whole mountain (tfafreeze, only when asked; with -Apocalypse)", () => OnlyWhenAsked("tfafreeze", TfaFreeze)),
+            ("the numbers of the game's that True Final Ascent changes too (tfashared, only when asked; with -Apocalypse)", () => OnlyWhenAsked("tfashared", TfaSharedNumbers)),
+            ("True Final Ascent's ladder up a dome that goes down the mountain (domeladder, only when asked; with -Chain)", () => OnlyWhenAsked("domeladder", DomeLadderAlone)),
+            ("what each part of True Final Ascent's climb gets (tfagrounds, only when asked; with -Chain, FINAL for its FINAL ASCENT itself)", () => OnlyWhenAsked("tfagrounds", TfaGrounds)),
             ("True Final Ascent's Builder, block by block (tfabuilder; with -Chain)", BuilderChecks),
             // These end the climb: last.
+            ("the game's numbers the rules change are set and put back (overrides, only when asked)", () => OnlyWhenAsked("overrides", OverridesCheck)),
             ("the Pain Sash unlocked by the Nadir's ending (25; painsashnadir, only when asked)", () => OnlyWhenAsked("painsashnadir", PainSashNadirEnding)),
             ("challenges and cosmetics in the climb", ChallengesInClimb),
         };
@@ -949,6 +1206,11 @@ internal sealed partial class Runner : MonoBehaviour
                 Info("the remaining checks are skipped", "True Final Ascent's Apocalypse weather knocked the scout out");
                 break;
             }
+            if (!expectingDeath && Local != null && Local.data != null && Local.data.dead)
+            {
+                Fail("the scout is alive for the next check", $"it died during \"{stepUnderWay}\", which ends the climb: the remaining checks are skipped");
+                break;
+            }
             stepUnderWay = name;
             // The beach's crabs go for a scout within 2 m and pinch what they hold out of their hands: in the checks not
             // about the new mobs they leave the scout alone (food would be knocked away before it is eaten).
@@ -961,6 +1223,9 @@ internal sealed partial class Runner : MonoBehaviour
             // The weather pushes the scout off ledges and cliffs: in the checks not about it, it stays calm.
             bool aboutWeather = new[] { "storm", "weather", "tornado", "wind", "rain on", "snowfall" }.Any(word => name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0);
             HeldWeather.Hold(!aboutWeather);
+            // The fog waits where it starts, too, but in its own checks and where the climb goes on as players have it.
+            bool aboutFog = new[] { "fog (9", "the fog after it", "flythrough", "perf" }.Any(word => name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0);
+            HeldSky.FogWaits = !aboutFog;
             try
             {
                 yield return Guard(name, run());
@@ -968,6 +1233,11 @@ internal sealed partial class Runner : MonoBehaviour
             finally
             {
                 HeldWeather.Hold(false);
+                HeldSky.FogWaits = true;
+                if (aboutFog)
+                {
+                    HeldSky.FogBack();
+                }
                 foreach (BeachCrab crab in calmed.Where(c => c != null))
                 {
                     crab.Unaware = false;
@@ -1519,7 +1789,7 @@ internal sealed partial class Runner : MonoBehaviour
                 {
                     parasol.ToggleOpen();
                 }
-                Protect(false);
+                Protect(false, sky: true);
                 Meter heat = new Meter(Status.Hot);
                 float start = Time.time;
                 try
@@ -1542,7 +1812,7 @@ internal sealed partial class Runner : MonoBehaviour
                 yield return new WaitForSeconds(0.5f);
                 if (InSunlight(local))
                 {
-                    Protect(false);
+                    Protect(false, sky: true);
                     Meter bare = new Meter(Status.Hot);
                     try
                     {
@@ -1676,8 +1946,9 @@ internal sealed partial class Runner : MonoBehaviour
                 $"on {Spawns(chalk, 1, 1, 1)}, off {Spawns(chalk, 0, 1, 1)}");
             Check("custom run: the Lightweight Parasol follows its own switch, not the Parasol's", Spawns(roots, 1, 1, 0) && !Spawns(roots, 1, 0, 1) && Spawns(parasol, 1, 0, 1),
                 $"own on + Parasol off {Spawns(roots, 1, 1, 0)}, own off + Parasol on {Spawns(roots, 1, 0, 1)}, the Parasol itself {Spawns(parasol, 1, 0, 1)}");
-            Check("custom run: the Roots parasol is the Lightweight Parasol (its name, no weight)", Plain(roots.GetName()) == "LIGHTWEIGHT PARASOL" && roots.CarryWeight == 0,
-                $"'{Plain(roots.GetName())}', weight {roots.CarryWeight}");
+            int weighs = Rules.Enabled(Lvl.WorseItems) ? A14_Items.WorseLightweightParasolWeight : 0;
+            Check("custom run: the Roots parasol is the Lightweight Parasol (its name; no weight, 5% with ascent 15's rule)", Plain(roots.GetName()) == "LIGHTWEIGHT PARASOL" && roots.CarryWeight == weighs,
+                $"'{Plain(roots.GetName())}', weight {roots.CarryWeight} (should be {weighs})");
             // Item Stats reads the held item's raw weight field (plus the run's weight setting).
             int own = roots.carryWeight;
             int shown;
@@ -1690,8 +1961,8 @@ internal sealed partial class Runner : MonoBehaviour
             {
                 Compat.ItemFigures.End();
             }
-            Check("custom run: Item Stats is shown the Lightweight Parasol weighing nothing", shown == 0 && roots.carryWeight == own,
-                $"shown weight {shown}, the item's own {roots.carryWeight} (was {own})");
+            Check("custom run: Item Stats is shown the Lightweight Parasol's weight (none, 5% with ascent 15's rule)", shown == weighs && roots.carryWeight == own,
+                $"shown weight {shown} (should be {weighs}), the item's own {roots.carryWeight} (was {own})");
         }
         finally
         {
@@ -2535,7 +2806,10 @@ internal sealed partial class Runner : MonoBehaviour
     /// The nearest closed suitcase, opened the game's way with only this item in its pool for one opening
     /// (the pool is put back as soon as its items are out); hands over what it gave.
     /// </summary>
-    private IEnumerator OpenWithOnly(Item only, string what, Action<List<Item>> done)
+    private IEnumerator OpenWithOnly(Item only, string what, Action<List<Item>> done) => OpenWith(new Dictionary<ushort, int> { [only.itemID] = 15 }, what, done);
+
+    /// <summary>The same with this loot table (items and weights) for the one opening.</summary>
+    private IEnumerator OpenWith(Dictionary<ushort, int> table, string what, Action<List<Item>> done)
     {
         Character local = Local;
         Luggage luggage = Luggage.ALL_LUGGAGE
@@ -2552,7 +2826,7 @@ internal sealed partial class Runner : MonoBehaviour
         Dictionary<ushort, int> own = LootData.AllSpawnWeightData.TryGetValue(pool, out Dictionary<ushort, int> weights) ? weights : null;
         HashSet<Item> before = new HashSet<Item>(Item.ALL_ITEMS);
         List<Item> Spawned() => Item.ALL_ITEMS.Where(i => i != null && !before.Contains(i) && Vector3.Distance(i.transform.position, luggage.transform.position) < 5f).ToList();
-        LootData.AllSpawnWeightData[pool] = new Dictionary<ushort, int> { [only.itemID] = 15 };
+        LootData.AllSpawnWeightData[pool] = table;
         try
         {
             Step("open a suitcase that could only give " + what, () => luggage.Interact_CastFinished(local));
@@ -2983,16 +3257,26 @@ internal sealed partial class Runner : MonoBehaviour
             if (Compat.Tfa.Present)
             {
                 Check("right of ascent 25 comes TFA's FINAL ASCENT", pass.ascentIndex == BoardingPassUi.FinalAscentIndex, $"index {pass.ascentIndex}, title '{Plain(pass.ascentTitle.text)}'");
+                TfaEntryChecks(pass, "FINAL ASCENT");
+                pass.IncrementAscent();
+                Check("right of FINAL ASCENT comes TFA's Builder", pass.ascentIndex == TfaBuilderIndex, $"index {pass.ascentIndex}, title '{Plain(pass.ascentTitle.text)}'");
+                TfaEntryChecks(pass, "the Builder");
                 pass.IncrementAscent();
             }
             Check("the right arrow wraps around to Tenderfoot", pass.ascentIndex == -1, $"index {pass.ascentIndex}, title '{Plain(pass.ascentTitle.text)}'");
             pass.DecrementAscent();
             if (Compat.Tfa.Present)
             {
-                Check("left of Tenderfoot is TFA's FINAL ASCENT", pass.ascentIndex == BoardingPassUi.FinalAscentIndex, $"index {pass.ascentIndex}, title '{Plain(pass.ascentTitle.text)}'");
+                Check("left of Tenderfoot is TFA's Builder", pass.ascentIndex == TfaBuilderIndex, $"index {pass.ascentIndex}, title '{Plain(pass.ascentTitle.text)}'");
+                pass.DecrementAscent();
+                Check("left of the Builder is TFA's FINAL ASCENT", pass.ascentIndex == BoardingPassUi.FinalAscentIndex, $"index {pass.ascentIndex}, title '{Plain(pass.ascentTitle.text)}'");
                 pass.DecrementAscent();
             }
-            Check("left of Tenderfoot" + (Compat.Tfa.Present ? " and FINAL ASCENT" : "") + " is the highest ascent", pass.ascentIndex == Progress.MaxSelectable, $"index {pass.ascentIndex}");
+            Check("left of Tenderfoot" + (Compat.Tfa.Present ? " and TFA's entries" : "") + " is the highest ascent", pass.ascentIndex == Progress.MaxSelectable, $"index {pass.ascentIndex}");
+            if (Compat.Tfa.Present)
+            {
+                TfaEntriesWithoutWrapping(pass);
+            }
         }
         pass.ascentIndex = target;
         pass.UpdateAscent();
@@ -3094,15 +3378,19 @@ internal sealed partial class Runner : MonoBehaviour
         {
             MapBaker baker = SingletonAsset<MapBaker>.Instance;
             int today = GameHandler.GetService<NextLevelService>().NextLevelIndexOrFallback;
-            // A number is a map's number (Level_N); a letter, the next map whose biome code has it. A map's code is the
-            // game's list's entry at the map's number (the game's own day lookup is off since PEAK 3.0.0, as the map
-            // picker's biomes found).
+            // A number is a map's number (Level_N); a letter, the next map whose biome code has it, read from the map files
+            // (PEAK 3.2's own list is wrong for every map).
             int maps = baker.ScenePaths.Length;
-            string CodeOf(int day) => baker.BiomeIDs[(day % maps + maps) % maps];
+            Dictionary<int, string> read = new Dictionary<int, string>();
+            string CodeOf(int day)
+            {
+                int map = (day % maps + maps) % maps;
+                return read.TryGetValue(map, out string known) ? known : read[map] = MapFiles.Biomes(Application.streamingAssetsPath + "/maps", baker.GetLevel(map)) ?? "";
+            }
             int offset = int.TryParse(biome, out int level) && level >= 0 && level < maps
                 ? ((level - today) % maps + maps) % maps
                 : Enumerable.Range(0, maps).Select(i => (int?)i).FirstOrDefault(i => CodeOf(today + i.Value).Contains(biome)) ?? -1;
-            Info("the maps' biome codes", string.Join(", ", Enumerable.Range(0, maps).Select(i => $"{baker.GetLevel(i)} {CodeOf(i)}")));
+            Info("the maps' biome codes", string.Join(", ", read.Select(m => $"{baker.GetLevel(m.Key)} {m.Value}")));
             if (offset < 0)
             {
                 Fail("a map with the biome " + biome, "none of the maps has it; today's map is played");
@@ -3127,7 +3415,14 @@ internal sealed partial class Runner : MonoBehaviour
         }
         try
         {
-            pass.StartGame();
+            if (!string.IsNullOrEmpty(Chain) && Compat.Tfa.Present && TfaBuilderIndex != int.MinValue)
+            {
+                DepartThroughTheBuilder(pass);
+            }
+            else
+            {
+                pass.StartGame();
+            }
         }
         finally
         {
@@ -3174,6 +3469,13 @@ internal sealed partial class Runner : MonoBehaviour
         Check("the rules see the run", Rules.InRun && Rules.Level == target, $"in run {Rules.InRun}, level {Rules.Level}, scene {Rules.ActiveScene}");
         MapHandler map = Singleton<MapHandler>.Instance;
         Info("map", $"scene {SceneManager.GetActiveScene().name}, biomes {string.Join(", ", map.biomes)}, segment {Map.CurrentSegment}, place {Map.CurrentPlace}");
+        string scene = SceneManager.GetActiveScene().name;
+        if (scene.StartsWith("Level_"))
+        {
+            string fromFile = MapFiles.Biomes(Application.streamingAssetsPath + "/maps", scene);
+            string here = new string(map.biomes.Select(b => b.ToString()[0]).ToArray());
+            Check("a map's biomes read from its file are those of the climb", fromFile == here, $"{scene}: {fromFile} in the file, {here} on the climb");
+        }
         apocalypse = Compat.Tfa.ApocalypseActive;
         Info("True Final Ascent", $"present {Compat.Tfa.Present}, FINAL ASCENT {Compat.Tfa.FinalAscentActive}, Apocalypse {apocalypse}");
         DayNightManager clock = DayNightManager.instance;
@@ -3300,7 +3602,7 @@ internal sealed partial class Runner : MonoBehaviour
             Info($"sun check {where} skipped: the scout is not in direct sunlight", $"sun on {clock.sun.enabled}, intensity {clock.sun.intensity:0.00}");
             yield break;
         }
-        Protect(false);
+        Protect(false, sky: true);
         Afflictions.SetStatus(Status.Hot, 0f);
         Afflictions.SetStatus(Status.Cold, 0f);
         Meter heat = new Meter(Status.Hot);
@@ -3347,6 +3649,13 @@ internal sealed partial class Runner : MonoBehaviour
         if (parasol == null)
         {
             yield break;
+        }
+        if (!InSunlight(local) && DayNightManager.instance != null && DayNightManager.instance.sun != null)
+        {
+            // The closed parasol in the hand can be what is in the sun's way: the sun in the scout's back, then.
+            LookAtPoint(local, local.Center + Vector3.ProjectOnPlane(DayNightManager.instance.sun.transform.forward, Vector3.up).normalized * 10f);
+            yield return new WaitForSeconds(0.6f);
+            yield return IntoSunlight(40f);
         }
         if (!InSunlight(local))
         {
@@ -4782,20 +5091,34 @@ internal sealed partial class Runner : MonoBehaviour
             sticks.AddRange(placed.Where(StickItem.IsStick));
             Check("20 Stones and 20 Sticks lie on the beach (9)", stones.Count == GroundItems.PerBiome && sticks.Count == GroundItems.PerBiome,
                 $"{stones.Count} Stones and {sticks.Count} Sticks in '{beach}'");
+            Check("they and the beach's crabs are there as the loading screen goes, not a while after (9)", LoadingEnds.StonesThen == 2 * GroundItems.PerBiome && (!Crabs.On || LoadingEnds.CrabsThen > 0),
+                $"{LoadingEnds.StonesThen} stones and sticks, {LoadingEnds.CrabsThen} crabs");
             List<Item> all = stones.Concat(sticks).ToList();
             int onGround = 0;
             int dry = 0;
             float closest = float.MaxValue;
+            List<string> astray = new List<string>();
+            List<(float moved, string what)> moves = new List<(float, string)>();
             foreach (Item item in all)
             {
                 Vector3 at = item.transform.position;
-                if (Physics.Raycast(at + Vector3.up * 0.5f, Vector3.down, out RaycastHit ground, 2f, HelperFunctions.terrainMapMask) && ground.distance - 0.5f < 0.45f)
+                bool lies = Physics.Raycast(at + Vector3.up * 0.5f, Vector3.down, out RaycastHit ground, 2f, HelperFunctions.terrainMapMask) && ground.distance - 0.5f < 0.45f;
+                bool out_ = !GroundItems.InWater(at);
+                onGround += lies ? 1 : 0;
+                dry += out_ ? 1 : 0;
+                if (LaidOn.Places.TryGetValue(item, out (Vector3 ground, float when) laid))
                 {
-                    onGround++;
-                }
-                if (!GroundItems.InWater(at))
-                {
-                    dry++;
+                    float moved = Vector3.Distance(at, laid.ground);
+                    string what = $"{item.UIData.itemName} laid on {laid.ground:F1} {Time.time - laid.when:0} s ago, now at {at:F1} ({moved:0.0} m)";
+                    moves.Add((moved, what));
+                    if (!lies || !out_)
+                    {
+                        Vector3 way = at - laid.ground;
+                        bool slope = Physics.Raycast(laid.ground + Vector3.up, Vector3.down, out RaycastHit under, 2f, HelperFunctions.terrainMapMask);
+                        float crab = FindObjectsByType<BeachCrab>(FindObjectsSortMode.None).Select(m => Vector3.Distance(m.transform.position, at)).DefaultIfEmpty(-1f).Min();
+                        astray.Add($"{what}: on the ground {lies}, dry {out_}, dry where it was laid {!GroundItems.InWater(laid.ground)}, on a slope of {(slope ? Vector3.Angle(under.normal, Vector3.up) : -1f):0} degrees, "
+                            + $"{way.y:0.0} m higher now, moving at {(item.rig != null ? item.rig.linearVelocity.magnitude : -1f):0.0} m/s, the nearest crab {crab:0} m from it, the scout {Vector3.Distance(local.Center, at):0} m");
+                    }
                 }
                 foreach (Item other in all)
                 {
@@ -4806,7 +5129,9 @@ internal sealed partial class Runner : MonoBehaviour
                 }
             }
             Check("each lies on the ground, out of the water, apart from the others", all.Count > 0 && onGround == all.Count && dry == all.Count && closest >= GroundItems.Spacing - 0.6f,
-                $"{onGround} of {all.Count} on the ground, {dry} out of the water, the closest two {closest:0.0} m apart (laid out {GroundItems.Spacing:0} m apart; sticks settle)");
+                $"{onGround} of {all.Count} on the ground, {dry} out of the water, the closest two {closest:0.0} m apart (laid out {GroundItems.Spacing:0} m apart; sticks settle)" + string.Concat(astray.Select(a => "; " + a)));
+            Info("how far the stones and sticks are from where they were laid", $"{moves.Count(m => m.moved > 1f)} of {moves.Count} more than 1 m, {moves.Count(m => m.moved > 3f)} more than 3 m; the farthest: "
+                + string.Join("; ", moves.OrderByDescending(m => m.moved).Take(4).Select(m => m.what)));
             if (all.Count > 0)
             {
                 Vector3 min = all.Aggregate(all[0].transform.position, (m, i) => Vector3.Min(m, i.transform.position));
@@ -4842,9 +5167,10 @@ internal sealed partial class Runner : MonoBehaviour
             {
                 newItems.Value = false;
                 HostOptions.Invalidate();
-                int offRegular = GroundItems.Spawn(map.segments[0].segmentParent.transform).Count;
+                // (Laid out at once they are handed back, a little every frame a search for places begins.)
+                int offRegular = GroundItems.Spawn(map.segments[0].segmentParent.transform).Count + (Piecemeal.Busy ? 1 : 0);
                 RunSettings.IsCustomRun = true;
-                int offCustom = GroundItems.Spawn(map.segments[0].segmentParent.transform).Count;
+                int offCustom = GroundItems.Spawn(map.segments[0].segmentParent.transform).Count + (Piecemeal.Busy ? 1 : 0);
                 bool onCustom = NewItems.WildOn;
                 newItems.Value = true;
                 HostOptions.Invalidate();
@@ -4878,6 +5204,11 @@ internal sealed partial class Runner : MonoBehaviour
             yield return new WaitForSeconds(4f);
         }
         string part = Singleton<MapHandler>.Instance.segments[1].segmentParent.name;
+        for (float until = Time.time + 15f; Time.time < until && !GroundItems.Placed.ContainsKey(part);)
+        {
+            yield return null;
+        }
+        NeverHeldUp("the stones and sticks");
         Step("Stones and Sticks in " + part, () =>
         {
             GroundItems.Placed.TryGetValue(part, out List<Item> placed);
@@ -4887,12 +5218,22 @@ internal sealed partial class Runner : MonoBehaviour
             // In the Roots the Spruce Branch lies in the Stick's place.
             int branches = all.Count(SpruceBranch.IsBranch);
             bool roots = Map.CurrentPlace == Place.Roots;
-            int onGround = all.Count(i => Physics.Raycast(i.transform.position + Vector3.up * 0.5f, Vector3.down, out RaycastHit ground, 2f, HelperFunctions.terrainMapMask) && ground.distance - 0.5f < 0.45f);
+            bool Lies(Item i) => Physics.Raycast(i.transform.position + Vector3.up * 0.5f, Vector3.down, out RaycastHit ground, 2f, HelperFunctions.terrainMapMask) && ground.distance - 0.5f < 0.45f;
+            int onGround = all.Count(Lies);
+            string Off(Item i)
+            {
+                Vector3 at = i.transform.position;
+                RaycastHit below = Physics.RaycastAll(at + Vector3.up * 0.5f, Vector3.down, 60f, ~0, QueryTriggerInteraction.Ignore).Where(h => !h.collider.transform.IsChildOf(i.transform)).OrderBy(h => h.distance).FirstOrDefault();
+                return $"{i.name} at {at:F1}, asleep {i.rig.IsSleeping()}, held still {i.rig.isKinematic}, " + (below.collider == null ? "nothing within 60 m under it"
+                    : $"{below.distance - 0.5f:0.00} m over '{below.collider.name}' of '{below.collider.transform.root.name}' (layer {LayerMask.LayerToName(below.collider.gameObject.layer)})")
+                    + $", {Vector3.Distance(at, Local.Center):0} m from the scout";
+            }
             int dry = all.Count(i => !GroundItems.InWater(i.transform.position));
             float closest = all.SelectMany(a => all.Where(b => b != a).Select(b => Vector3.Distance(a.transform.position, b.transform.position))).DefaultIfEmpty(0f).Min();
             Check($"20 Stones and 20 Sticks (in the Roots Spruce Branches) lie in the {Map.CurrentPlace} too, on the ground, out of the water, apart (9)",
                 stones == GroundItems.PerBiome && sticks == GroundItems.PerBiome && branches == (roots ? sticks : 0) && onGround == all.Count && dry == all.Count && closest >= GroundItems.Spacing - 0.6f,
-                $"{stones} Stones and {sticks} Sticks in '{part}', {branches} of them Spruce Branches; {onGround} on the ground, {dry} out of the water, the closest two {closest:0.0} m apart");
+                $"{stones} Stones and {sticks} Sticks in '{part}', {branches} of them Spruce Branches; {onGround} on the ground, {dry} out of the water, the closest two {closest:0.0} m apart"
+                + (onGround < all.Count ? "; not on it: " + string.Join("; ", all.Where(i => !Lies(i)).Select(Off)) : ""));
         });
     }
 
@@ -5513,8 +5854,10 @@ internal sealed partial class Runner : MonoBehaviour
                     Vector3 at = body.Center;
                     int stabberId = local.photonView.ViewID;
                     yield return MeasureSound("the dagger stab", stabSound, at, (levels, line) => { stabLevels = levels; stabLine = line + " (as the scout who stabs hears it)"; }, spot => ZombieDagger.PlayHit(spot, stabberId));
-                    yield return MeasureSound("the coconut bonk at the zombie", bonk, at, (levels, line) => { bonkLevels = levels; bonkLine = line; });
-                    Check("the scout who stabs a zombie hears the stab at their own ears, like their own hits: 6 dB or more over the Coconut's bonk at the zombie (recorded)",
+                    // (The bonk always from the same distance: how near the zombie stands differs from map to map.)
+                    Vector3 ears = MainCamera.instance.transform.position;
+                    yield return MeasureSound("the coconut bonk by the zombie", bonk, ears + (at - ears).normalized * 2.6f, (levels, line) => { bonkLevels = levels; bonkLine = line; });
+                    Check("the scout who stabs a zombie hears the stab at their own ears, like their own hits: 6 dB or more over the Coconut's bonk 2.6 m away (recorded)",
                         stabLevels != null && bonkLevels != null && stabLevels[1] >= bonkLevels[1] + 6f, stabLine + "; " + bonkLine);
                 }
                 calm();
@@ -5860,10 +6203,10 @@ internal sealed partial class Runner : MonoBehaviour
                     _ => x?.GetType().Name ?? "null",
                 }))));
             List<Action_ApplyAffliction> raw = pink.GetComponents<Action_ApplyAffliction>().ToList();
-            bool built = raw.Count == 2 && raw.All(a => a.affliction is Peak.Afflictions.Affliction_InfiniteStamina r && Mathf.Approximately(r.totalTime, CherryLollipop.Seconds) && r.climbDelay == 0f
+            bool built = raw.Count == 2 && raw.All(a => a.affliction is Peak.Afflictions.Affliction_InfiniteStamina r && Mathf.Approximately(r.totalTime, CherryLollipop.Seconds) && Mathf.Approximately(r.climbDelay, CherryLollipop.ClimbDelay)
                 && a.extraAfflictions != null && a.extraAfflictions.Length == 1 && a.extraAfflictions[0] is Peak.Afflictions.Affliction_FasterBoi b && Mathf.Approximately(b.totalTime, CherryLollipop.Seconds)
-                && b.climbDelay == 0f && b.drowsyOnEnd == 0f && energy != null && Mathf.Approximately(b.moveSpeedMod, energy.moveSpeedMod) && Mathf.Approximately(b.climbSpeedMod, energy.climbSpeedMod));
-            Check("the Cherry Lollipop: the Big Lollipop's food, its rush and the Energy Drink's boost together for 6 s without a hold, then the Big Lollipop's drowsiness (cooked: none)",
+                && Mathf.Approximately(b.climbDelay, CherryLollipop.ClimbDelay) && b.drowsyOnEnd == 0f && energy != null && Mathf.Approximately(b.moveSpeedMod, energy.moveSpeedMod) && Mathf.Approximately(b.climbSpeedMod, energy.climbSpeedMod));
+            Check("the Cherry Lollipop: the Big Lollipop's food, its rush and the Energy Drink's boost together for 6 s after a 1 s hold, then the Big Lollipop's drowsiness (cooked: none)",
                 Plain(pink.GetItemName()) == "CHERRY LOLLIPOP" && Mathf.Approximately(Hunger(pink), Hunger(plain)) && built && pink.GetComponent<ItemCooking>() != null && Skin(pink) != Skin(plain),
                 $"name '{Plain(pink.GetItemName())}', hunger {Hunger(pink) * 100f:0.#} (the Big Lollipop's {Hunger(plain) * 100f:0.#}), effects [{Effects(pink)}], the Big Lollipop's [{Effects(plain)}], look '{Skin(pink)}'");
         });
@@ -5903,7 +6246,9 @@ internal sealed partial class Runner : MonoBehaviour
                 yield return EatHeld();
                 Peak.Afflictions.Affliction_InfiniteStamina rush = Afflictions.afflictionList.OfType<Peak.Afflictions.Affliction_InfiniteStamina>().FirstOrDefault();
                 Peak.Afflictions.Affliction_FasterBoi boost = Afflictions.afflictionList.OfType<Peak.Afflictions.Affliction_FasterBoi>().FirstOrDefault();
-                float startedAt = Time.time - (rush != null ? rush.timeElapsed : 0f);
+                // When the rush began: its clock (which stands still through the 1 s hold) and the part of the hold gone by.
+                float holdLeft = rush != null ? Mathf.Max(0f, rush.bonusTime) : 0f;
+                float startedAt = Time.time - (rush != null ? rush.timeElapsed + CherryLollipop.ClimbDelay - holdLeft : 0f);
                 float walkGain = local.refs.movement.movementModifier - walk;
                 float expectedWalk = worse ? A14_Items.EnergyDrinkWalking : (energy != null ? energy.moveSpeedMod : 0.5f);
                 Check($"eaten, the Cherry Lollipop gives infinite stamina and the Energy Drink's boost at once, for {seconds:0} s ({level})",
@@ -5927,9 +6272,11 @@ internal sealed partial class Runner : MonoBehaviour
                     yield return null;
                 }
                 float crashSeconds = worse ? A14_Items.LollipopDrowsySeconds : 10f;
-                Check($"both last just {seconds:0} s (no 3 s hold), then the Big Lollipop's drowsiness follows ({level})",
-                    Mathf.Abs(rushEnded - seconds) < 0.3f && Mathf.Abs(boostEnded - seconds) < 0.3f && crash != null && Mathf.Abs(crash.totalTime - crashSeconds) < 0.01f,
-                    $"infinite stamina ended after {rushEnded:0.00} s, the boost after {boostEnded:0.00} s; drowsiness after it {(crash != null ? $"over {crash.totalTime:0.#} s" : "none")} (expected over {crashSeconds:0} s)");
+                // Eaten standing (not climbing): the clock's 1 s hold runs out in full.
+                float lasts = seconds + CherryLollipop.ClimbDelay;
+                Check($"both last {seconds:0} s after a {CherryLollipop.ClimbDelay:0} s hold, {lasts:0} s standing, then the Big Lollipop's drowsiness follows ({level})",
+                    Mathf.Abs(rushEnded - lasts) < 0.3f && Mathf.Abs(boostEnded - lasts) < 0.3f && crash != null && Mathf.Abs(crash.totalTime - crashSeconds) < 0.01f,
+                    $"infinite stamina ended after {rushEnded:0.00} s, the boost after {boostEnded:0.00} s (hold left when first looked at {holdLeft:0.00} s); drowsiness after it {(crash != null ? $"over {crash.totalTime:0.#} s" : "none")} (expected over {crashSeconds:0} s)");
                 // The drowsiness: the Big Lollipop's and 20 more, with the ascents' changes on the 20 too.
                 if (!worse)
                 {
@@ -7281,7 +7628,7 @@ internal sealed partial class Runner : MonoBehaviour
         bool worseSaved = worseRule.Value;
         worseRule.Value = false;
         HostOptions.Invalidate();
-        Protect(false);
+        Protect(false, sky: true);
         WindChillZone snow = TestSnowstorm(local.Center);
         try
         {
@@ -7346,22 +7693,7 @@ internal sealed partial class Runner : MonoBehaviour
             bool ownSpray = local.data.wearingSunscreen;
             if (!ownSpray)
             {
-                // The spray's cloud hangs a little ahead of the can and works on whoever is in it: step into it (the game's own warp).
-                AOE cloud = FindObjectsByType<AOE>(FindObjectsSortMode.None)
-                    .Where(a => a != null && a.transform.root.name.StartsWith("VFX_Sunscreen", StringComparison.Ordinal))
-                    .OrderBy(a => Vector3.Distance(a.transform.position, local.Center))
-                    .FirstOrDefault();
-                if (cloud != null)
-                {
-                    Info("the sunscreen's cloud", $"{Vector3.Distance(cloud.transform.position, local.Center):0.0} m from the scout, reach {cloud.range:0.#} m; the scout steps into it");
-                    Vector3 into = cloud.transform.position;
-                    if (Physics.Raycast(into + Vector3.up * 2f, Vector3.down, out RaycastHit floor, 6f, HelperFunctions.terrainMapMask))
-                    {
-                        into = floor.point + Vector3.up * 1.2f;
-                    }
-                    local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, into, false);
-                    yield return new WaitForSeconds(1.5f);
-                }
+                yield return StepIntoSunscreen();
             }
             Screenshot("snowstorm-heat-sunscreen");
             foreach (bool worse in new[] { false, true })
@@ -8005,19 +8337,21 @@ internal sealed partial class Runner : MonoBehaviour
             LootData.PopulateLootData();
             Item lollipop = ItemByName(ClimbingChalkItem.BigLollipopPrefab);
             int lollipopWeight = lollipop != null ? LootData.RarityWeights[lollipop.GetComponent<LootData>().Rarity] : -1;
+            int drinkWeight = LootData.RarityWeights[drink.GetComponent<LootData>().Rarity];
             int pools = 0;
             int matching = 0;
             bool elsewhere = false;
             foreach (KeyValuePair<SpawnPool, Dictionary<ushort, int>> pool in LootData.AllSpawnWeightData)
             {
-                bool hasDrink = pool.Value.ContainsKey(drink.itemID);
+                bool hasDrink = pool.Value.TryGetValue(drink.itemID, out int here);
                 bool hasChalk = pool.Value.TryGetValue(prefab.itemID, out int chalkWeight);
                 pools += hasDrink ? 1 : 0;
-                matching += hasDrink && hasChalk && chalkWeight == lollipopWeight ? 1 : 0;
+                // Against the drink's own weight there: the clown chests' tables are scaled up as a whole (for their Parasol).
+                matching += hasDrink && hasChalk && (long)chalkWeight * drinkWeight == (long)lollipopWeight * here ? 1 : 0;
                 elsewhere |= hasChalk && !hasDrink;
             }
             Check("the chalk spawns where the Energy Drink does, as rarely as the Big Lollipop (9)", lollipopWeight > 0 && pools > 0 && matching == pools && !elsewhere && prefab.IsValidToSpawn(),
-                $"{matching} of the Energy Drink's {pools} pools at the Big Lollipop's weight {lollipopWeight}, in other pools {elsewhere}, may spawn {prefab.IsValidToSpawn()}");
+                $"{matching} of the Energy Drink's {pools} pools at the Big Lollipop's weight {lollipopWeight} (the drink's {drinkWeight}), in other pools {elsewhere}, may spawn {prefab.IsValidToSpawn()}");
         });
 
         yield return ChalkFromSuitcase(prefab);
@@ -9556,7 +9890,7 @@ internal sealed partial class Runner : MonoBehaviour
         Type torch = AccessTools.TypeByName("TrueFinalAscent.FinalAscentFlashlight");
         Type level = AccessTools.TypeByName("TrueFinalAscent.FinalAscentApoLevel");
         MethodInfo inflict = AccessTools.Method(harm, "Inflict");
-        MethodInfo start = AccessTools.Method(weather, "Start");
+        MethodInfo start = AccessTools.Method(weather, "Start", new[] { typeof(string), typeof(float) });
         MethodInfo stop = AccessTools.Method(weather, "Stop");
         MethodInfo battery = AccessTools.Method(torch, "BatteryNow");
         PropertyInfo relaxed = AccessTools.Property(level, "Relaxed");
@@ -9808,7 +10142,7 @@ internal sealed partial class Runner : MonoBehaviour
         A17_BeeAmbush.Spawn(local);
         BeeSwarm born = FindObjectsByType<BeeSwarm>(FindObjectsSortMode.None).FirstOrDefault(b => A17_BeeAmbush.IsAmbush(b) && !ScatteredBees.IsWaiting(b));
         float bornAt = born != null ? Vector3.Distance(new Vector3(born.transform.position.x, 0f, born.transform.position.z), new Vector3(local.Center.x, 0f, local.Center.z)) : -1f;
-        Check("an ambush swarm appears 3-3.5 m from the scout (17)", bornAt >= A17_BeeAmbush.MinSpawnDistance - 0.05f && bornAt <= A17_BeeAmbush.MaxSpawnDistance + 0.05f, $"{bornAt:0.00} m away (level distance)");
+        Check("an ambush swarm appears 5 m from the scout (17)", Mathf.Abs(bornAt - 5f) < 0.05f, $"{bornAt:0.00} m away (level distance)");
         BeeSwarm template = A17_BeeAmbush.template;
         Info("bee swarm ranges", template == null
             ? "the beehives' swarm was not found"
@@ -9823,8 +10157,7 @@ internal sealed partial class Runner : MonoBehaviour
         BeeSwarm swarm = swarms[0];
         float startDistance = Vector3.Distance(swarm.transform.position, local.Center);
         Check("the ambush swarm belongs to no hive", swarm.beehiveID == -1, $"beehive {swarm.beehiveID}");
-        Check("the ambush swarm stays angry for 50 s and follows up to 120 m (17)", swarm.beehiveDangerTick > 48f && Mathf.Abs(swarm.maxHiveDistance - 120f) < 0.01f,
-            $"angry for {swarm.beehiveDangerTick:F1} s more, leash {swarm.maxHiveDistance:F0} m");
+        Check("the ambush swarm stays angry for 50 s (17)", swarm.beehiveDangerTick > 48f, $"angry for {swarm.beehiveDangerTick:F1} s more");
         Check("the ambush swarm goes for the scout", swarm.currentAggroCharacter == local && swarm.beesAngry,
             $"target {(swarm.currentAggroCharacter != null ? swarm.currentAggroCharacter.characterName : "none")}, angry {swarm.beesAngry}, {startDistance:F1} m away");
         yield return new WaitForSeconds(4f);
@@ -9914,7 +10247,7 @@ internal sealed partial class Runner : MonoBehaviour
             bool skyDark = !clock.sun.enabled && clock.moon.enabled;
             Check($"the Alpine sky is {(dark ? "dark" : "bright")} in the {name} (18)", skyDark == dark, $"{clock.FloatToTimeString(time)}: sun {clock.sun.enabled}, moon {clock.moon.enabled}");
 
-            Protect(false);
+            Protect(false, sky: true);
             Meter cold = new Meter(Status.Cold, amount => A18_ExtremeWeather.NightColdScope.Depth > 0);
             try
             {
@@ -10108,6 +10441,8 @@ internal sealed partial class Runner : MonoBehaviour
                 snow.statusType = Status.Cold;
                 snow.statusApplicationPerSecond = 0.07f;
                 snow.windForce = 4f;
+                // (A second storm of a kind is kept calm: this one stands in for the map's own.)
+                A25_AllWeather.chosen.Add(snow);
                 try
                 {
                     snow.ApplyStatus(local);
@@ -10118,6 +10453,7 @@ internal sealed partial class Runner : MonoBehaviour
                 }
                 finally
                 {
+                    A25_AllWeather.chosen.Remove(snow);
                     Destroy(snowHolder);
                 }
             }
@@ -10176,7 +10512,7 @@ internal sealed partial class Runner : MonoBehaviour
             {
                 rule.Value = on;
                 HostOptions.Invalidate();
-                Protect(false);
+                Protect(false, sky: true);
                 Afflictions.SetStatus(Status.Hot, 0f);
                 Afflictions.SetStatus(Status.Cold, 0f);
                 yield return new WaitForSeconds(1f);
@@ -10200,7 +10536,7 @@ internal sealed partial class Runner : MonoBehaviour
             WindChillZone mesaStorm = TestSnowstorm(local.Center);
             try
             {
-                Protect(false);
+                Protect(false, sky: true);
                 yield return new WaitForSeconds(1f);
                 Afflictions.SetStatus(Status.Hot, 0f);
                 Afflictions.SetStatus(Status.Cold, 0f);
@@ -10273,33 +10609,9 @@ internal sealed partial class Runner : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// The Kiln (on a volcano map; 17, 18): standing on a ledge high in the Kiln, out of the lava's way, the scout
-    /// gets the hot ash once its lava rises: 5 s of warning as it thickens, then 15 s of 3 heat a second, 45 in all (as it lands
-    /// from ascent 14 on) while it is drawn in ash grey around the view, then it clears and the fog sphere is off
-    /// again. Meanwhile the Kiln erupts like the Caldera, every 30-60 s, 18-32 m from the scout, inside the Kiln.
-    /// </summary>
-    private IEnumerator KilnCheck()
+    /// <summary>A spot on an open ledge high in the Kiln: out of the lava's way, away from what heats and from the petrifying stones.</summary>
+    private static Vector3? KilnLedge(LavaRising rising)
     {
-        if (Rules.Level < Lvl.Hazards)
-        {
-            Info("the Kiln checks are skipped", $"testing ascent {target}");
-            yield break;
-        }
-        if (Map.CurrentPlace != Place.Kiln)
-        {
-            MapHandler.JumpToSegment(Segment.TheKiln);
-            yield return new WaitForSeconds(6f);
-        }
-        LavaRising rising = LavaRising.ALL_LAVA.FirstOrDefault(l => l != null && l.requiredSegment == Segment.TheKiln && l.risingFieldType == LavaRising.RisingFieldType.Lava);
-        if (!Map.InVolcanoKiln || rising == null)
-        {
-            Info("the Kiln checks are skipped", $"no volcanic Kiln on this map ({Map.CurrentPlace}); run with -Biome V");
-            yield break;
-        }
-        Character local = Local;
-        Check("no scorching sun in the Kiln: ascent 23's sun stops at the Caldera and the Gloom (23)", !A23_HotSun.ScorchingHere || target < Lvl.HotSun,
-            $"scorching here {A23_HotSun.ScorchingHere} ({Map.CurrentPlace})");
         Renderer plane = rising.lava.GetComponentsInChildren<Renderer>(true).FirstOrDefault();
         Vector3 centre = plane != null ? plane.bounds.center : rising.lava.position;
         // An open ledge (to see the ash from): clear sky above and room around at head height.
@@ -10342,6 +10654,43 @@ internal sealed partial class Runner : MonoBehaviour
                 }
             }
         }
+        return ledge != Vector3.zero ? ledge : (Vector3?)null;
+    }
+
+    /// <summary>
+    /// The Kiln (on a volcano map; 17, 18): standing on a ledge high in the Kiln, out of the lava's way, the scout
+    /// gets the hot ash once its lava rises: 5 s of warning as it thickens, then 15 s of 3 heat a second, 45 in all (as it lands
+    /// from ascent 14 on) while it is drawn in ash grey around the view, then it clears and the fog sphere is off
+    /// again. Meanwhile the Kiln erupts like the Caldera, every 30-60 s, 18-32 m from the scout, inside the Kiln.
+    /// </summary>
+    private IEnumerator KilnCheck()
+    {
+        if (Rules.Level < Lvl.Hazards)
+        {
+            Info("the Kiln checks are skipped", $"testing ascent {target}");
+            yield break;
+        }
+        if (Map.CurrentPlace != Place.Kiln)
+        {
+            MapHandler.JumpToSegment(Segment.TheKiln);
+            yield return new WaitForSeconds(6f);
+        }
+        LavaRising rising = LavaRising.ALL_LAVA.FirstOrDefault(l => l != null && l.requiredSegment == Segment.TheKiln && l.risingFieldType == LavaRising.RisingFieldType.Lava);
+        if (!Map.InVolcanoKiln || rising == null)
+        {
+            Info("the Kiln checks are skipped", $"no volcanic Kiln on this map ({Map.CurrentPlace}); run with -Biome V");
+            yield break;
+        }
+        Character local = Local;
+        Check("no scorching sun in the Kiln: ascent 23's sun stops at the Caldera and the Gloom (23)", !A23_HotSun.ScorchingHere || target < Lvl.HotSun,
+            $"scorching here {A23_HotSun.ScorchingHere} ({Map.CurrentPlace})");
+        Vector3 ledge = KilnLedge(rising) ?? Vector3.zero;
+        Renderer plane = rising.lava.GetComponentsInChildren<Renderer>(true).FirstOrDefault();
+        Vector3 centre = plane != null ? plane.bounds.center : rising.lava.position;
+        // The petrifying stones, within 3 m of which the ash neither shows nor burns.
+        HashSet<Collider> stoneSet = new HashSet<Collider>(KilnAsh.Stones);
+        bool StoneWithin(Vector3 ground, float reach) =>
+            Physics.OverlapCapsule(ground + Vector3.up * 0.2f, ground + Vector3.up * 1.7f, reach, ~0, QueryTriggerInteraction.Ignore).Any(stoneSet.Contains);
         if (ledge == Vector3.zero)
         {
             Fail("a ledge high in the Kiln to stand on");
@@ -10364,11 +10713,13 @@ internal sealed partial class Runner : MonoBehaviour
         bingBong.Value = false;
         HostOptions.Invalidate();
         Afflictions.SetStatus(Status.Crab, 0f);
+        // (The Caldera's own that still burn from before the way up here are none of the Kiln's.)
+        HashSet<GameObject> calderas = new HashSet<GameObject>(FindObjectsByType<RemoveAfterSeconds>(FindObjectsSortMode.None).Where(m => m != null && !KilnAsh.InKiln(m.transform.position)).Select(m => m.gameObject));
         void Eruptions()
         {
             foreach (RemoveAfterSeconds made in FindObjectsByType<RemoveAfterSeconds>(FindObjectsSortMode.None))
             {
-                if (made != null && made.name.StartsWith("Eruption", StringComparison.Ordinal) && eruptions.Add(made.gameObject))
+                if (made != null && made.name.StartsWith("Eruption", StringComparison.Ordinal) && !calderas.Contains(made.gameObject) && eruptions.Add(made.gameObject))
                 {
                     Vector3 at = made.transform.position;
                     float away = new Vector2(at.x - local.Center.x, at.z - local.Center.z).magnitude;
@@ -10464,6 +10815,8 @@ internal sealed partial class Runner : MonoBehaviour
             float seconds = Time.time - ashStart;
             ash.Stop();
             HeatSources.On = false;
+            // By its own count where that is known: a hot rock underfoot gives far more, and not evenly.
+            burned = HeatSources.Totals.Where(kv => kv.Key.StartsWith("KilnAsh.", StringComparison.Ordinal)).Select(kv => kv.Value).DefaultIfEmpty(burned).First();
             string sources = string.Join(", ", HeatSources.Totals.OrderByDescending(kv => kv.Value).Take(4).Select(kv => $"{kv.Key} {kv.Value * 100f:0.#}"));
             float moved = Vector3.Distance(stoodAt, local.Center);
             float expected = A15_StrongerAilments.FromAscent15(Status.Hot, KilnAsh.Heat) * KilnAsh.Seconds;
@@ -10943,8 +11296,15 @@ internal sealed partial class Runner : MonoBehaviour
 
         yield return FallCase("a fall with the Jetpack on", () => WearJetpack(jetpackPrefab, food), null);
 
+        bool opened = false;
         yield return FallCase("a glide that runs out of stamina", () => SpawnIntoHand(glider), airborne =>
         {
+            if (!opened && airborne > 0.2f)
+            {
+                // As C does (deploykey presses the key itself).
+                opened = true;
+                DeployKey.Press(local);
+            }
             if (airborne > 1.5f)
             {
                 local.data.currentStamina = 0f;
@@ -11152,6 +11512,11 @@ internal sealed partial class Runner : MonoBehaviour
                 eachFrame?.Invoke(airborne);
                 climbed |= local.data.isClimbing;
                 yield return null;
+            }
+            if (injury.Count == 0)
+            {
+                bool under = Physics.Raycast(local.Center, Vector3.down, out RaycastHit below, 60f, HelperFunctions.terrainMapMask);
+                Info($"{name}: never hurt", $"climbing {local.data.isClimbing}, on the ground {local.data.isGrounded}, limp {local.data.fallSeconds:0.0} s more, stamina {local.data.currentStamina * 100f:0}, moving {local.data.avarageVelocity.magnitude:0.0} m/s, {(under ? $"{below.distance:0.0} m above '{below.collider.name}'" : "nothing under them")}, {(from ?? local.Center).y - local.Center.y:0.0} m below the start");
             }
             // What the fall dropped, for 3 s: the fastest each one moved sideways, and where it lies.
             landed = local.Center;

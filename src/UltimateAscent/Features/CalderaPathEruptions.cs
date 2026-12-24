@@ -1,9 +1,12 @@
+using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using Photon.Pun;
 using UltimateAscent.Core;
 using UnityEngine;
 using Zorro.Core;
+using Object = UnityEngine.Object;
 
 namespace UltimateAscent.Features;
 
@@ -36,6 +39,13 @@ internal static class CalderaPathEruptions
 
     /// <summary>The Caldera whose stretch is known: its ground (a Builder block's), or the map.</summary>
     private static Object builtFor;
+
+    /// <summary>The one whose stretch is being looked for, a little (ms) every frame.</summary>
+    private static Object lookingFor;
+    private static IEnumerator looking;
+    private const double Share = 2.0;
+    private static readonly Stopwatch thisFrame = new Stopwatch();
+
     private static readonly List<Vector3> ground = new List<Vector3>();
     private static Vector3 campfire;
     private static Vector3 statue;
@@ -67,6 +77,8 @@ internal static class CalderaPathEruptions
     internal static void Reset()
     {
         builtFor = null;
+        lookingFor = null;
+        looking = null;
         ground.Clear();
         recent.Clear();
         hasStatue = false;
@@ -76,14 +88,9 @@ internal static class CalderaPathEruptions
     }
 
     /// <summary>Within 20 m (along the ground) of the Kiln's campfire or the Caldera's statue.</summary>
-    internal static bool TooClose(Vector3 position)
-    {
-        if (builtFor == null)
-        {
-            return false;
-        }
-        return Flat(position, campfire) < KeepClear || (hasStatue && Flat(position, statue) < KeepClear);
-    }
+    internal static bool TooClose(Vector3 position) => builtFor != null && KeptClear(position);
+
+    private static bool KeptClear(Vector3 position) => Flat(position, campfire) < KeepClear || (hasStatue && Flat(position, statue) < KeepClear);
 
     /// <summary>A scout is on the stretch or coming up to it (within 30 m of the statue's end), short of the campfire.</summary>
     internal static bool OnTheStretch(Vector3 position) => builtFor != null && position.z >= fromZ - 30f && position.z <= toZ + 5f && Mathf.Abs(position.x - LineX(position.z)) <= Wide + 20f;
@@ -99,7 +106,7 @@ internal static class CalderaPathEruptions
     /// <summary>The host, every frame: the next eruption on the stretch when it is due.</summary>
     internal static void Tick()
     {
-        if (!On || Held || !PhotonNetwork.IsMasterClient || !Map.InVolcanoCaldera || !Build() || ground.Count == 0)
+        if (!On || Held || !PhotonNetwork.IsMasterClient || !Map.InVolcanoCaldera || !Build(atOnce: false) || ground.Count == 0)
         {
             return;
         }
@@ -155,7 +162,7 @@ internal static class CalderaPathEruptions
     /// steep, above the lava, not in it, not far below the statue), within 60 m of the line between them, minus 20 m
     /// around the campfire and the statue. The Caldera is the map's, or the Builder block the scouts are in.
     /// </summary>
-    internal static bool Build()
+    internal static bool Build(bool atOnce = true)
     {
         MapHandler map = Singleton<MapHandler>.Instance;
         if (map == null)
@@ -175,19 +182,42 @@ internal static class CalderaPathEruptions
         GameObject campfireRoot = stage != null ? (stage.Exit != null ? stage.Exit : stage.Campfire) : MapHandler.GetCampfireRoot((int)Segment.Caldera);
         Campfire fire = campfireRoot != null ? campfireRoot.GetComponentInChildren<Campfire>(true) : null;
         GameObject segment = stage != null ? stage.Terrain : map.segments.Length > (int)Segment.Caldera ? map.segments[(int)Segment.Caldera].segmentParent : null;
-        if (fire == null || segment == null)
+        if (fire == null || segment == null || (stage == null && (!segment.activeInHierarchy || SmoothArrival.UnderWay)))
         {
+            // (Its ground is not there yet, or not all of it.)
             return false;
         }
+        if (lookingFor != key)
+        {
+            lookingFor = key;
+            looking = Look(fire.transform.position, segment.transform);
+        }
+        thisFrame.Restart();
+        while (looking.MoveNext())
+        {
+            if (!atOnce && thisFrame.Elapsed.TotalMilliseconds > Share)
+            {
+                return false;
+            }
+        }
         builtFor = key;
+        lookingFor = null;
+        looking = null;
+        Plugin.Debug($"Ascent 17: the Caldera's last stretch (z {fromZ:0} to {toZ:0}) has {ground.Count} spots to erupt on.");
+        return true;
+    }
+
+    /// <summary>The ground of the stretch up to this campfire, row by row.</summary>
+    private static IEnumerator Look(Vector3 fire, Transform segment)
+    {
         ground.Clear();
         recent.Clear();
         Cleared = 0;
-        campfire = fire.transform.position;
-        RespawnChest chest = segment.GetComponentsInChildren<RespawnChest>(true).OrderBy(c => Flat(c.transform.position, campfire)).FirstOrDefault();
+        campfire = fire;
+        RespawnChest chest = WholeMap.Under<Luggage>(segment).OfType<RespawnChest>().OrderBy(c => Flat(c.transform.position, campfire)).FirstOrDefault();
         hasStatue = chest != null;
         statue = hasStatue ? chest.transform.position : Vector3.zero;
-        Lava river = segment.GetComponentsInChildren<Lava>(true).FirstOrDefault(l => l.name == "River");
+        Lava river = WholeMap.Under<Lava>(segment).FirstOrDefault(l => l.name == "River");
         fromZ = hasStatue ? statue.z : campfire.z - 250f;
         toZ = campfire.z;
         float lowest = Mathf.Min(campfire.y, hasStatue ? statue.y : campfire.y) - Below;
@@ -208,16 +238,15 @@ internal static class CalderaPathEruptions
                 {
                     continue;
                 }
-                if (TooClose(hit.point))
+                if (KeptClear(hit.point))
                 {
                     Cleared++;
                     continue;
                 }
                 ground.Add(hit.point);
             }
+            yield return null;
         }
-        Plugin.Debug($"Ascent 17: the Caldera's last stretch (z {fromZ:0} to {toZ:0}) has {ground.Count} spots to erupt on.");
-        return true;
     }
 
     private static float Flat(Vector3 a, Vector3 b)

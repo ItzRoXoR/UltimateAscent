@@ -19,7 +19,7 @@ namespace UltimateAscent.Compat;
 /// <item>Items (and the cooked item's next stage): this ascent's numbers (<see cref="ItemFigures"/>),
 /// plus what the rules add: a raw egg's or tick's poison, a raw Mandrake's spores, a scorpion's poison
 /// (15). Cure-alls take at most 50 of each status (15). Cooking is not previewed from ascent 17, where
-/// it ruins the food at once; from 15 it keeps poison and spores.</item>
+/// it chars the food at once; from 15 it keeps poison and spores.</item>
 /// <item>A Remedy Fungus cloud lasts 8 s, so it heals less (15); feeding the Jetpack gives 35% less
 /// fuel (15).</item>
 /// <item>Lighting a campfire takes 10 petrification off (17); cannibalism costs 25 curse and 50
@@ -219,7 +219,7 @@ internal static class EffectPreview
         }
     }
 
-    /// <summary>From ascent 17 one cooking cycle ruins the food (the charring rule), so there is no next stage to show.</summary>
+    /// <summary>From ascent 17 one cooking cycle chars the food (the charring rule), so there is no next stage to show.</summary>
     [HarmonyPatch]
     private static class NoCookingStages
     {

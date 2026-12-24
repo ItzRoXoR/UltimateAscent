@@ -29,6 +29,13 @@ internal sealed partial class Runner
     /// <summary>The boarding pass starts TFA's FINAL ASCENT on the test's ascent, a Builder climb of the chain (in memory only).</summary>
     private void SetBuilderChain(BoardingPass pass)
     {
+        if (Chain == FinalAscentItself)
+        {
+            AccessTools.Property(TfaType("FinalAscentDifficulty"), "Chosen").SetValue(null, target);
+            attemptsBefore = RunCounts.Started(target);
+            Info("TFA's FINAL ASCENT itself", $"on ascent {target}; attempts on the ticket before: {attemptsBefore}");
+            return;
+        }
         Type block = TfaType("ChainBlock");
         MethodInfo parse = block != null ? AccessTools.Method(TfaType("FinalAscentChain"), "TryParse", new[] { typeof(string), typeof(List<>).MakeGenericType(block).MakeByRefType() }) : null;
         object[] args = { Chain, null };
@@ -43,10 +50,41 @@ internal sealed partial class Runner
             chosen.Add(one);
         }
         AccessTools.Property(TfaType("FinalAscentSetup"), "ChainOn").SetValue(null, true);
+        // What TFA reckons it (and some giant ones) will take: to choose what this computer can hold.
+        MethodInfo costOf = AccessTools.Method(TfaType("FinalAscentChain"), "CostOf");
+        List<string> reckoned = new List<string>();
+        foreach (string text in new[] { Chain, "S*500,T*300", "S*500,T*500,A*500", "A*500,C", "R*500,K*500", "S,-A*500,-T" })
+        {
+            object[] read = { text, null };
+            if (costOf == null || !(bool)parse.Invoke(null, read))
+            {
+                continue;
+            }
+            object cost = costOf.Invoke(null, new[] { read[1] });
+            object Part(string part) => AccessTools.Field(cost.GetType(), part)?.GetValue(cost);
+            reckoned.Add($"{text}: {Part("RamMb"):0} MB of memory, {Part("Top"):0} m high, {Part("Bottom"):0} m deep, {Part("PackageMb"):0} MB to send");
+        }
+        Info("what TFA reckons these chains take", string.Join("; ", reckoned));
+        if (System.Text.RegularExpressions.Regex.IsMatch(Chain, "[A-Z][0-9]"))
+        {
+            // A block of a certain variant (A1: the Alps' first): TFA draws them all by itself otherwise.
+            AccessTools.Property(TfaType("FinalAscentSetup"), "RandomVariants").SetValue(null, false);
+        }
+        // "seed4711" among the words: always the same climb (TFA draws a seed otherwise, and with it each block's variant).
+        string seed = only?.FirstOrDefault(word => System.Text.RegularExpressions.Regex.IsMatch(word, "^seed[0-9]+$"));
+        if (seed != null)
+        {
+            AccessTools.Property(TfaType("FinalAscentSetup"), "RandomSeed").SetValue(null, false);
+            AccessTools.Property(TfaType("FinalAscentSetup"), "ChosenSeed").SetValue(null, int.Parse(seed.Substring(4)));
+        }
         AccessTools.Property(TfaType("FinalAscentDifficulty"), "Chosen").SetValue(null, target);
-        BuilderConfirmed(true);
         attemptsBefore = RunCounts.Started(target);
-        pass.ascentIndex = BoardingPassUi.FinalAscentIndex;
+        if (TfaBuilderIndex == int.MinValue)
+        {
+            // Before TFA 3.2 the Builder was a switch in FINAL ASCENT's own setup window.
+            BuilderConfirmed(true);
+            pass.ascentIndex = BoardingPassUi.FinalAscentIndex;
+        }
         Info("TFA's Builder", $"FINAL ASCENT on ascent {target}, chain {Chain}; attempts on the ticket before: {attemptsBefore}");
     }
 
@@ -74,13 +112,15 @@ internal sealed partial class Runner
     /// <summary>Each block of the Builder's climb in turn, and what the mod's rules make of it.</summary>
     private IEnumerator BuilderChecks()
     {
-        if (string.IsNullOrEmpty(Chain) || !Tfa.BuilderActive)
+        if (string.IsNullOrEmpty(Chain) || !Tfa.BuilderActive && !(Chain == FinalAscentItself && Tfa.FinalAscentActive))
         {
             Info("the Builder's checks are skipped", string.IsNullOrEmpty(Chain) ? "run with -Chain" : $"no Builder climb (TFA {Tfa.Present}, FINAL ASCENT {Tfa.FinalAscentActive})");
             yield break;
         }
         MapHandler map = Singleton<MapHandler>.Instance;
-        List<Tfa.Stage> stages = Tfa.Stages().ToList();
+        List<Tfa.Stage> stages = Tfa.Parts().ToList();
+        // (In FINAL ASCENT itself the mod goes by TFA's word for the biome.)
+        bool At(Tfa.Stage stage) => Tfa.BuilderActive ? Tfa.CurrentStage != null && Tfa.CurrentStage.Terrain == stage.Terrain : Map.CurrentPlace == PlaceOf(stage.Kind);
         int GroupOf(Tfa.Stage stage) => Array.FindIndex(map.segments, segment => segment != null && segment.segmentParent == stage.Terrain);
         Info("the Builder's blocks", string.Join(", ", stages.Select(s => s.Kind + (GroupOf(s) >= 0 ? $" (first of segment {GroupOf(s)})" : ""))));
 
@@ -89,8 +129,16 @@ internal sealed partial class Runner
                 : "TFA lets this chain earn achievements: the climb counts as an attempt on its ascent's ticket",
             attemptsBefore >= 0 && RunCounts.Started(target) == attemptsBefore + (blocked ? 0 : 1),
             $"ascent {Ascents.currentAscent}; attempts {attemptsBefore} -> {RunCounts.Started(target)}");
-        WallsAndSun();
+        if (Tfa.BuilderActive)
+        {
+            // (Only there does TFA let its own sun through its walls: in FINAL ASCENT they shade it as the game's do on any map.)
+            WallsAndSun();
+        }
         MildNights();
+        GroundsBelong();
+        TfaPartsFound("at the climb's start");
+        NothingIsAnEvents("at its start");
+        huntedForms.Clear();
 
         // Keep the walk on the ground: no extra tornadoes (25).
         ExtraTornadoes.untilNext = 100000f;
@@ -101,6 +149,7 @@ internal sealed partial class Runner
             Tfa.Stage stage = stages[i];
             string name = $"block {i + 1}, {stage.Kind}";
             HashSet<int> mobsBefore = new HashSet<int>(Mobs().Select(m => m.GetInstanceID()));
+            List<Component> laidBefore = new List<Component>();
             if (i > 0)
             {
                 // As the climb goes on: at the campfire before the block, lit (it moves the climb on to the block, and TFA
@@ -120,42 +169,65 @@ internal sealed partial class Runner
                     // At the Nadir block's campfire, past its soul: TFA releases its ghosts.
                     yield return GhostsWoken();
                 }
+                laidBefore = LaidFarOff();
                 Step($"light the campfire before {name}", () => fire.Interact_CastFinished(local));
-                for (float until = Time.time + 25f; Time.time < until && (Tfa.CurrentStage == null || Tfa.CurrentStage.Terrain != stage.Terrain);)
+                for (float until = Time.time + 25f; Time.time < until && !At(stage);)
                 {
                     yield return new WaitForSeconds(0.5f);
                 }
                 int group = GroupOf(stage);
-                if ((Tfa.CurrentStage == null || Tfa.CurrentStage.Terrain != stage.Terrain) && group >= 0)
+                if (!At(stage) && group >= 0)
                 {
                     Info($"{name}: the campfire did not move the climb on", "the game's jump to its segment instead");
                     MapHandler.JumpToSegment((Segment)group);
-                    for (float until = Time.time + 25f; Time.time < until && (Tfa.CurrentStage == null || Tfa.CurrentStage.Terrain != stage.Terrain);)
+                    for (float until = Time.time + 25f; Time.time < until && !At(stage);)
                     {
                         yield return new WaitForSeconds(0.5f);
                     }
                 }
-                // The block's spawners run as it begins.
+                // The block's spawners run as it begins, the searches for places within a few seconds.
                 yield return new WaitForSeconds(5f);
+                for (float until = Time.time + 30f; Time.time < until && Piecemeal.Busy;)
+                {
+                    yield return null;
+                }
             }
-            Tfa.Stage here = Tfa.CurrentStage;
+            Tfa.Stage here = Tfa.BuilderActive ? Tfa.CurrentStage : At(stage) ? stage : null;
             Place expected = PlaceOf(stage.Kind);
             Check($"{name}: reached, and the mod takes it for the {expected}", here != null && here.Terrain == stage.Terrain && Map.CurrentPlace == expected
                     && (expected != Place.Nadir || Map.InNadir),
                 $"TFA's block now {here?.Kind} ({(here?.Terrain != null ? here.Terrain.name : "none")}); the mod's place {Map.CurrentPlace}, Nadir {Map.InNadir}, the game's segment {Map.CurrentSegment}");
+            yield return LeftWithItsPart(name, laidBefore);
             Screenshot($"builder-{i + 1}-{stage.Kind.ToLowerInvariant()}");
+            Form form = FormOf(stage);
+            if (form.Down && (stage.Kind == "Kiln" || stage.Kind == "Citadel"))
+            {
+                // At once: TFA hangs it on the block before, which goes off once the scout is well on their way.
+                yield return DomeLadder(name);
+            }
 
             switch (stage.Kind)
             {
                 case "Shore":
-                    yield return BlockMobs<BeachCrab, CrabSpawner>(stage, name, "crabs", 0, mobsBefore);
+                    yield return BlockMobs<BeachCrab, CrabSpawner>(stage, name, "crabs", 0, mobsBefore, form, Crabs.MaxCrabs, NewMobs.ClimbShare, () => Crabs.OnClimb);
+                    if (!form.Flat && Map.WayThrough(stage.Terrain.transform, 0, out Vector3 beach, out Vector3 top))
+                    {
+                        SpreadOverTheMountain(name, "crabs", form, Crabs.OnClimb, NewMobs.On ? Crabs.MaxCrabs : 0, Crabs.MaxCrabs, NewMobs.ClimbShare, NewMobs.MountainBetween(beach, top), Crabs.ClimbPlaced);
+                    }
                     yield return RestStopSun(i, name);
+                    yield return LagoonWater(stage, name);
                     break;
                 case "Tropics":
-                    yield return BlockMobs<Snake, SnakeSpawner>(stage, name, "snakes", (int)Segment.Tropics, mobsBefore);
+                    yield return BlockMobs<Snake, SnakeSpawner>(stage, name, "snakes", (int)Segment.Tropics, mobsBefore, form, Snakes.GroundCount + Snakes.TreeCount, Snakes.MountainShare, () => Snakes.OnClimb);
+                    SpreadOverTheMountain(name, "ground snakes", form, Snakes.OnClimb, NewMobs.On ? Snakes.GroundCount : 0, Snakes.GroundCount + Snakes.TreeCount, Snakes.MountainShare, Snakes.Mountain, Snakes.ClimbPlaced);
+                    StonesHere(name, stage);
+                    break;
+                case "Roots":
+                    StonesHere(name, stage);
                     break;
                 case "Alpine":
-                    yield return BlockMobs<Goat, GoatSpawner>(stage, name, "mountain goats", (int)Segment.Alpine, mobsBefore);
+                    yield return BlockMobs<Goat, GoatSpawner>(stage, name, "mountain goats", (int)Segment.Alpine, mobsBefore, form, Goats.MaxGoats, NewMobs.ClimbShare, () => Goats.OnClimb);
+                    SpreadOverTheMountain(name, "goats", form, Goats.OnClimb, NewMobs.On ? Goats.MaxGoats : 0, Goats.MaxGoats, NewMobs.ClimbShare, Goats.Mountain, Goats.ClimbPlaced);
                     // Past ascent 25's calm after waking up.
                     for (float until = Time.time + 40f; Time.time < until && Features.Weather.WeatherGrace.Blocking;)
                     {
@@ -163,6 +235,7 @@ internal sealed partial class Runner
                     }
                     OneStormEach(name);
                     yield return SnowstormHere(name);
+                    AlpineLootHere(name, stage);
                     break;
                 case "Kiln":
                     yield return BlockKiln(stage, name);
@@ -176,9 +249,21 @@ internal sealed partial class Runner
                     yield return BlockCaldera(stage, name);
                     FastFog(name);
                     break;
+                case "Citadel":
+                    yield return BlockCitadel(stage, name);
+                    break;
+                case "Gloom":
+                    yield return BlockGloom(stage, name);
+                    yield return BlockSpirits(name);
+                    yield return BlockStairs(name);
+                    break;
             }
+            yield return BlockForm(stage, name);
         }
         yield return PeakAfterTheChain();
+        Info("how long the mod's laying out held the game up, block by block", LayoutTimes.Report());
+        NothingIsAnEvents("at its end");
+        TfaPartsFound("all the way up");
     }
 
     /// <summary>A Nadir block's ghosts, asleep until TFA releases them (checked once it has: see <see cref="GhostsWoken"/>).</summary>
@@ -257,7 +342,7 @@ internal sealed partial class Runner
         bool night = Map.IsNight;
         float exposure = 0f;
         HeldWeather.Hold(false);
-        Protect(false);
+        Protect(false, sky: true);
         ClearStatuses(Afflictions);
         float cold0 = Afflictions.GetCurrentStatus(Status.Cold);
         float hot0 = Afflictions.GetCurrentStatus(Status.Hot);
@@ -526,24 +611,32 @@ internal sealed partial class Runner
             .Concat(FindObjectsByType<Snake>(FindObjectsSortMode.None))
             .Concat(FindObjectsByType<Goat>(FindObjectsSortMode.None));
 
-    /// <summary>A Shore, Tropics or Alpine block has its own spawner of the new mobs, and its mobs live along its own way.</summary>
-    private IEnumerator BlockMobs<TMob, TSpawner>(Tfa.Stage stage, string name, string mobs, int segment, HashSet<int> before) where TMob : Component where TSpawner : Component
+    /// <summary>
+    /// A Shore, Tropics or Alpine block has its own spawner of the new mobs, and its mobs live along its own way: so many in a
+    /// block of the normal size (or a smaller one), as many times more in a larger one, up to twice as many. Where TFA made it
+    /// higher, its foot has as many as ever, the rest live up the mountain.
+    /// </summary>
+    private IEnumerator BlockMobs<TMob, TSpawner>(Tfa.Stage stage, string name, string mobs, int segment, HashSet<int> before, Form form, int normal, float share, Func<int> onIt) where TMob : Component where TSpawner : Component
     {
         if (!NewMobs.On)
         {
             Info($"{name}: the {mobs} checks are skipped", "the new mobs are switched off");
             yield break;
         }
+        int wanted = Mathf.RoundToInt(normal * Mathf.Clamp(form.Percent / 100f, 1f, 2f));
         List<TMob> fresh = new List<TMob>();
-        for (float until = Time.time + 10f; Time.time < until; )
+        float asked = Time.time;
+        // (They come one after another once the search for their places is over.)
+        while (Time.time < asked + 10f || (Piecemeal.Busy && Time.time < asked + 60f))
         {
             fresh = FindObjectsByType<TMob>(FindObjectsSortMode.None).Where(m => !before.Contains(m.GetInstanceID())).ToList();
-            if (fresh.Count > 0)
+            if (fresh.Count >= wanted || stage.First)
             {
                 break;
             }
             yield return new WaitForSeconds(0.5f);
         }
+        float waited = Time.time - asked;
         bool spawner = stage.Terrain != null && stage.Terrain.GetComponentInChildren<TSpawner>(true) != null;
         if (stage.First)
         {
@@ -554,6 +647,12 @@ internal sealed partial class Runner
         int along = fresh.Count(m => way && Crabs.Share(m.transform.position, a, b) > -0.3f && Crabs.Share(m.transform.position, a, b) < 1.3f && Across(m.transform.position, a, b) < 150f);
         Check($"{name}: its own {mobs} (a spawner of its own, the {mobs} along its own way)", spawner && fresh.Count > 0 && along >= fresh.Count * 0.8f,
             $"spawner {spawner}; {fresh.Count} new {mobs}, {along} along this block's way ({(way ? $"{a:F0} to {b:F0}" : "way not found")})");
+        int inTrees = fresh.OfType<Snake>().Count(s => s.IsTree);
+        int regular = normal - inTrees, foot = form.Flat ? wanted - Mathf.RoundToInt(wanted * share) : regular - Mathf.RoundToInt(regular * share);
+        // (One or two can be lost to a scout's test or a crack in the map; the foot's are where the mountain has no room for more.)
+        Check($"{name}: as many times more {mobs} as TFA made it larger, up to twice as many, the more of them up the mountain", fresh.Count <= wanted && fresh.Count >= wanted * 0.95f
+                && Mathf.Abs(fresh.Count - inTrees - onIt() - foot) <= Mathf.Max(2, wanted / 10),
+            $"{form}: {fresh.Count} {mobs} ({normal} in a normal one, {wanted} wanted here){(inTrees > 0 ? $", {inTrees} of them in trees" : "")}; {onIt()} on the mountain, {fresh.Count - inTrees - onIt()} at its foot ({foot} wanted); waited {waited:0.0} s for them");
     }
 
     /// <summary>How far a point is from the line between two others, across it (level).</summary>
@@ -564,6 +663,24 @@ internal sealed partial class Runner
         Vector3 from = point - a;
         from.y = 0f;
         return along.sqrMagnitude < 1f ? from.magnitude : Vector3.Cross(along.normalized, from).magnitude;
+    }
+
+    /// <summary>The Alpine's own loot: its suitcases in this block and in the others, and what the whole mountain's hold on average.</summary>
+    private void AlpineLootHere(string name, Tfa.Stage stage)
+    {
+        Luggage[] cases = FindObjectsByType<Luggage>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(l => l != null && !(l is RespawnChest) && !Tfa.Spawned(l)).ToArray();
+        Transform here = stage.Terrain != null ? stage.Terrain.transform : stage.Root.transform;
+        int inside = cases.Count(l => l.transform.IsChildOf(here)), counted = cases.Count(l => l.transform.IsChildOf(here) && AlpineLoot.InAlpine(l)), all = cases.Count(AlpineLoot.InAlpine);
+        AlpineLoot.Tables();
+        Check($"{name}: its suitcases count as the Alpine's, with the Alpine's own loot", inside > 0 && counted == inside && AlpineLoot.Expected.Count > 0,
+            $"{inside} suitcases in this block, {counted} of them the Alpine's; {all} on the whole mountain ({Tfa.Parts().Count(s => s.Kind == "Alpine")} Alpine blocks), which hold on average: "
+            + string.Join(", ", AlpineLoot.Targets.Select(t => $"{t.prefab} {(AlpineLoot.Expected.TryGetValue(t.prefab, out float expected) ? expected.ToString("0.0") : "-")} (a normal Alpine: {t.count:0})")));
+        List<Form> blocks = Tfa.Parts().Where(s => s.Kind == "Alpine").Select(FormOf).ToList();
+        float times = Mathf.Max(1f, blocks.Sum(b => b.Percent) / 100f), asked = AlpineLoot.Targets.Sum(t => t.count);
+        Check($"{name}: the Alpine's own loot grows with its suitcases: once for each Alpine block, as many times more for one TFA made larger",
+            AlpineLoot.Targets.All(t => AlpineLoot.Expected.TryGetValue(t.prefab, out float expected) && Mathf.Abs(expected - t.count * times) < 0.02f * t.count * times),
+            $"Alpine blocks: {string.Join("; ", blocks)}: {times:0.##} times a normal Alpine's {asked:0} of ours; expected {AlpineLoot.Expected.Values.Sum():0.0} in {all} suitcases, {AlpineLoot.Expected.Values.Sum() / Mathf.Max(all, 1):0.00} in each "
+            + $"(a normal Alpine's 21-23 hold 0.87-0.95 each)");
     }
 
     /// <summary>At ascent 25: one storm of each kind blows, however many copies of a biome the chain has (each copy has its own).</summary>
@@ -619,7 +736,13 @@ internal sealed partial class Runner
             yield break;
         }
         float original = Overrides.Original(lava, "travelTime", lava.travelTime);
-        if (Rules.Enabled(Lvl.FogAndKiln))
+        if (Tfa.Descending)
+        {
+            // TFA lets nothing rise towards scouts who climb down.
+            Check($"{name}: its lava stays down, as TFA has it where the way goes down, and with it the mod's ash (9, 18)", !lava.started && !lava.ReadyToStart() && KilnAsh.Phase < 0f,
+                $"started {lava.started}, ready to {lava.ReadyToStart()}; the ash's clock {(KilnAsh.Phase < 0f ? "stands" : $"at {KilnAsh.Phase:0} s")}");
+        }
+        else if (Rules.Enabled(Lvl.FogAndKiln))
         {
             float wanted = original * A09_FogAndKiln.RiseSeconds / A09_FogAndKiln.GameRiseSeconds;
             Check($"{name}: its lava starts within 30 s and rises at ascent 9's pace, 700 s where the game takes 1,200 (9)",
@@ -654,6 +777,11 @@ internal sealed partial class Runner
         if (ghosts == null || !Rules.Enabled(Lvl.FogAndKiln))
         {
             Info($"{name}: the ghosts' check is skipped", ghosts == null ? "no rising ghosts in this block" : $"ascent {target}");
+            return;
+        }
+        if (Tfa.Descending)
+        {
+            Check($"{name}: its ghosts stay off, as TFA has it where the way goes down (9)", !ghosts.enabled && !ghosts.started, $"enabled {ghosts.enabled}, started {ghosts.started}");
             return;
         }
         if (!ghosts.isActiveAndEnabled)
@@ -701,6 +829,40 @@ internal sealed partial class Runner
             float off = end != null ? Vector3.Distance(CalderaPathEruptions.Campfire, end.transform.position) : -1f;
             Check($"{name}: its own last stretch is ablaze, up to its own campfire (17)", built && CalderaPathEruptions.Ground.Count > 0 && off >= 0f && off < 15f,
                 $"built {built}, {CalderaPathEruptions.Ground.Count} spots; the stretch's campfire {off:0.0} m from this block's");
+
+            // TFA's eruptions in a larger Caldera are sent at the lava's lowest level, as the game's own are: five such
+            // messages, over the basin, off the campfire and the statue.
+            EruptionSpawner spawner = FindObjectsByType<EruptionSpawner>(FindObjectsSortMode.None).Where(s => s.isActiveAndEnabled && s.GetComponent<PhotonView>() != null).OrderBy(s => Flat(s.transform.position, river.transform.position)).FirstOrDefault();
+            if (spawner != null)
+            {
+                List<string> spots = new List<string>();
+                int right = 0;
+                for (int tries = 0; tries < 60 && spots.Count < 5; tries++)
+                {
+                    Vector3 sent = river.transform.position + new Vector3(UnityEngine.Random.Range(-90f, 90f), 0f, UnityEngine.Random.Range(-90f, 90f));
+                    sent.y = spawner.transform.position.y;
+                    if (CalderaPathEruptions.TooClose(sent))
+                    {
+                        continue;
+                    }
+                    int seen = EruptionsSeen.All.Count;
+                    spawner.GetComponent<PhotonView>().RPC("RPCA_SpawnEruption", RpcTarget.All, sent);
+                    yield return null;
+                    if (EruptionsSeen.All.Count <= seen)
+                    {
+                        spots.Add("none came");
+                        continue;
+                    }
+                    float lava = river.transform.position.y, ground = EruptionsSeen.Ground[seen], at = EruptionsSeen.All[seen].where.y;
+                    right += Mathf.Abs(at - Mathf.Max(lava, float.IsNaN(ground) ? float.MinValue : ground)) < 0.6f ? 1 : 0;
+                    spots.Add($"{at - sent.y:0.0} m over the message's height (lava {lava - sent.y:0.0}, ground {(float.IsNaN(ground) ? "none" : (ground - sent.y).ToString("0.0"))})");
+                }
+                Check($"{name}: an eruption sent at the lava's lowest level, as TFA's are here, breaks out on the surface (17)", spots.Count == 5 && right == 5, string.Join("; ", spots));
+            }
+            else
+            {
+                Info($"{name}: no eruption spawner runs here");
+            }
         }
         Transform island = river.transform.parent != null ? river.transform.parent.Find("TFA_CalderaRest") : null;
         Collider[] parts = island != null ? island.GetComponentsInChildren<Collider>(true) : Array.Empty<Collider>();

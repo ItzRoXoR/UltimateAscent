@@ -4,7 +4,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>UltimateAscent</AssemblyName>
     <RootNamespace>UltimateAscent</RootNamespace>
-    <Version>1.6.8</Version>
+    <Version>1.7.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -75,13 +75,15 @@
     <EmbeddedResource Include="Resources\Crab_click_1.wav" LogicalName="UltimateAscent.Crab_click_1.wav" />
     <EmbeddedResource Include="Resources\Crab_click_2.wav" LogicalName="UltimateAscent.Crab_click_2.wav" />
     <EmbeddedResource Include="Resources\Crab_click_3.wav" LogicalName="UltimateAscent.Crab_click_3.wav" />
-    <EmbeddedResource Include="Resources\Crab_click_4.wav" LogicalName="UltimateAscent.Crab_click_4.wav" />
     <EmbeddedResource Include="Resources\Crab_scuttle.wav" LogicalName="UltimateAscent.Crab_scuttle.wav" />
     <EmbeddedResource Include="Resources\Goat_bleat_2.wav" LogicalName="UltimateAscent.Goat_bleat_2.wav" />
     <EmbeddedResource Include="Resources\Goat_hooves.wav" LogicalName="UltimateAscent.Goat_hooves.wav" />
     <EmbeddedResource Include="Resources\Goat_gallop.wav" LogicalName="UltimateAscent.Goat_gallop.wav" />
     <EmbeddedResource Include="Resources\Goat_land.wav" LogicalName="UltimateAscent.Goat_land.wav" />
     <EmbeddedResource Include="Resources\Goat_ram.wav" LogicalName="UltimateAscent.Goat_ram.wav" />
+    <!-- The Gloom spirits' two voices: the two takes of the user's spirit wail, cut apart (mono, 16-bit PCM). -->
+    <EmbeddedResource Include="Resources\Spirit_voice_1.wav" LogicalName="UltimateAscent.Spirit_voice_1.wav" />
+    <EmbeddedResource Include="Resources\Spirit_voice_2.wav" LogicalName="UltimateAscent.Spirit_voice_2.wav" />
     <EmbeddedResource Include="Resources\PinkLollipop.png" LogicalName="UltimateAscent.PinkLollipop.png" />
     <EmbeddedResource Include="Resources\PinkLollipop_icon.png" LogicalName="UltimateAscent.PinkLollipop_icon.png" Condition="Exists('Resources\PinkLollipop_icon.png')" />
     <EmbeddedResource Include="Resources\ToxicDrink.png" LogicalName="UltimateAscent.ToxicDrink.png" />
@@ -97,12 +99,28 @@
       <HintPath>$(ManagedDir)\Zorro.Core.Runtime.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="LightVolume.Runtime" Publicize="true">
+      <HintPath>$(ManagedDir)\LightVolume.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.Splines" Publicize="true">
+      <HintPath>$(ManagedDir)\Unity.Splines.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Zorro.PhotonUtility">
       <HintPath>$(ManagedDir)\Zorro.PhotonUtility.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Zorro.Settings.Runtime">
       <HintPath>$(ManagedDir)\Zorro.Settings.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Zorro.ControllerSupport">
+      <HintPath>$(ManagedDir)\Zorro.ControllerSupport.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.InputSystem">
+      <HintPath>$(ManagedDir)\Unity.InputSystem.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="pworld">
@@ -127,6 +145,10 @@
     </Reference>
     <Reference Include="Sirenix.Serialization">
       <HintPath>$(ManagedDir)\Sirenix.Serialization.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.RenderPipelines.Core.Runtime">
+      <HintPath>$(ManagedDir)\Unity.RenderPipelines.Core.Runtime.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Unity.Mathematics">

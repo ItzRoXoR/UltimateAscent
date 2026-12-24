@@ -13,11 +13,12 @@ namespace UltimateAscent.Features;
 /// <summary>
 /// The game's own boarding pass selects ascents 9-25 (no extra panel):
 /// <list type="bullet">
-/// <item>The arrows go up to the highest unlocked ascent. With True Final Ascent installed, its
-/// FINAL ASCENT entry stays right after that, exactly where TFA puts it.</item>
+/// <item>The arrows go up to the highest unlocked ascent. With True Final Ascent installed, its own
+/// entries stay right after that, exactly where TFA puts them: FINAL ASCENT and (TFA 3.2 on) its Builder.</item>
 /// <item>The arrows wrap around: left from Tenderfoot jumps to the end of the list (True Final
-/// Ascent's FINAL ASCENT when it is installed, otherwise the highest unlocked ascent), right from the
-/// end of the list goes back to Tenderfoot.</item>
+/// Ascent's last entry when it is installed, otherwise the highest unlocked ascent), right from the
+/// end of the list goes back to Tenderfoot. The list ends where TFA's own right arrow goes no farther,
+/// so whatever entries it has, or gets, none is skipped.</item>
 /// <item>The boarding pass opens on the ascent chosen in the config ("Default Ascent").</item>
 /// <item>Ascent 25 shows the Pain Sash on the reward line while the player has not unlocked it; the other ascents from 9
 /// show none. The reward line, the game's own ascents' too,
@@ -28,7 +29,10 @@ namespace UltimateAscent.Features;
 /// </summary>
 internal static class BoardingPassUi
 {
-    /// <summary>True Final Ascent marks its FINAL ASCENT entry with this ascent index.</summary>
+    /// <summary>
+    /// True Final Ascent marks its FINAL ASCENT entry with this ascent index. Its other entries have higher ones (its
+    /// Builder's, 7331): whatever lies above the last ascent is an entry of its own, no ascent.
+    /// </summary>
     internal const int FinalAscentIndex = 1337;
 
     internal const string VersionKey = Net.Prefix + "v";
@@ -135,35 +139,68 @@ internal static class BoardingPassUi
         }
     }
 
+    private static bool Wraps => Plugin.WrapAround.Value && !RunSettings.IsCustomRun && AscentCatalog.Registered;
+
+    /// <summary>The end of the list is being looked for (<see cref="GoToTheEnd"/>): the right arrow stops there instead of going round.</summary>
+    private static bool looking;
+
+    /// <summary>The right arrow at the end of the list: where it leads nowhere any more, back to Tenderfoot.</summary>
     [HarmonyPatch(typeof(BoardingPass), nameof(BoardingPass.IncrementAscent))]
     private static class WrapForward
     {
         [HarmonyPriority(Priority.First)]
-        private static bool Prefix(BoardingPass __instance)
+        private static bool Prefix(BoardingPass __instance, out int __state)
         {
-            if (!Plugin.WrapAround.Value || RunSettings.IsCustomRun || !AscentCatalog.Registered)
+            __state = __instance.ascentIndex;
+            // The game's own arrow would go on past the highest ascent. With TFA, TFA's takes over there, up to its last entry.
+            return !Wraps || Compat.Tfa.Present || __instance.ascentIndex < Progress.MaxSelectable;
+        }
+
+        private static void Postfix(BoardingPass __instance, int __state)
+        {
+            if (looking || !Wraps || __instance.ascentIndex != __state)
             {
-                return true;
+                return;
             }
-            bool atEnd = Compat.Tfa.Present ? __instance.ascentIndex == FinalAscentIndex : __instance.ascentIndex >= Progress.MaxSelectable;
-            if (!atEnd)
+            if (__state > Lvl.Last)
             {
-                return true;
-            }
-            if (__instance.ascentIndex == FinalAscentIndex)
-            {
-                // What TFA's own left arrow does when it leaves FINAL ASCENT.
+                // What TFA's own left arrow does when it leaves its entries.
                 Compat.Tfa.LeaveFinalAscent();
             }
             __instance.ascentIndex = -1;
             __instance.UpdateAscent();
-            return false;
         }
     }
 
     /// <summary>
+    /// The end of the list: the highest ascent, and from there on as far as TFA's own right arrow goes (one of its entries
+    /// after the other: a few at most).
+    /// </summary>
+    private static void GoToTheEnd(BoardingPass pass)
+    {
+        pass.ascentIndex = Progress.MaxSelectable;
+        if (Compat.Tfa.Present)
+        {
+            looking = true;
+            try
+            {
+                for (int i = 0, before = int.MinValue; i < 10 && pass.ascentIndex != before; i++)
+                {
+                    before = pass.ascentIndex;
+                    pass.IncrementAscent();
+                }
+            }
+            finally
+            {
+                looking = false;
+            }
+        }
+        pass.UpdateAscent();
+    }
+
+    /// <summary>
     /// After TFA's own left arrow: every prefix runs even once one has skipped the game's method, and
-    /// TFA's moves FINAL ASCENT on to the highest ascent, so going there first would land on that.
+    /// TFA's moves its entries on to the one before, so going to the end first would land on that.
     /// </summary>
     [HarmonyPatch(typeof(BoardingPass), nameof(BoardingPass.DecrementAscent))]
     private static class WrapBackward
@@ -171,14 +208,11 @@ internal static class BoardingPassUi
         [HarmonyPriority(Priority.Last)]
         private static bool Prefix(BoardingPass __instance)
         {
-            if (!Plugin.WrapAround.Value || RunSettings.IsCustomRun || !AscentCatalog.Registered || __instance.ascentIndex != -1)
+            if (!Wraps || __instance.ascentIndex != -1)
             {
                 return true;
             }
-            // TFA offers its FINAL ASCENT right after the highest ascent whenever it is installed (its
-            // own arrows go there the same way: the index, then the pass is redrawn).
-            __instance.ascentIndex = Compat.Tfa.Present ? FinalAscentIndex : Progress.MaxSelectable;
-            __instance.UpdateAscent();
+            GoToTheEnd(__instance);
             return false;
         }
     }
@@ -197,7 +231,7 @@ internal static class BoardingPassUi
             bool custom = RunSettings.IsCustomRun;
             if (!custom)
             {
-                if (index != FinalAscentIndex)
+                if (index <= Lvl.Last)
                 {
                     __instance.incrementAscentButton.interactable = index < Progress.MaxSelectable || Plugin.WrapAround.Value || Compat.Tfa.Present;
                 }

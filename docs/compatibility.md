@@ -2,31 +2,66 @@
 
 [Ultimate Ascent](../README.md) documentation.
 
-* **True Final Ascent 3.0.4** — supported (its FINAL ASCENT on the boarding pass: see [choosing an ascent](boarding-pass.md)); the Builder maps are there too. TFA's Final Ascent map stacks all biomes; the mod
-  uses TFA's own stage tracking there, keeps each Caldera's lava tide in its own basin,
+* **True Final Ascent 3.4.2** — supported (its FINAL ASCENT and its Builder on the boarding pass: see [choosing an ascent](boarding-pass.md)); the Builder maps are there too. TFA's Final Ascent map stacks all biomes; the mod
+  uses TFA's own stage tracking there (its Tropics and its Roots each have their own stones and sticks, its Alpine's goats
+  live all the way up from the Roots' campfire), keeps each Caldera's lava tide in its own basin,
   ends the nights where TFA ends its cold nights (TFA 2.9 on: at the Mesa's campfire; not where another
   mod's biome has mild nights), and leaves TFA's fog, weather and network keys alone. Its run records,
-  daily board and Continue panel show ascents 9–25 by name.
+  daily board and Continue panel show ascents 9–25 by name. TFA ranks its daily map only for players whose mods are all on
+  [its list](https://tfa.pichuclub.de/board/mods); this mod isn't on it (December 2026), so by TFA's word you can play the
+  daily map but the run isn't ranked.
   * **Builder:** in a chain of TFA's Builder every block plays by its own biome's rules wherever it
     stands in the chain, repeats included: a Nadir block is the Nadir (ascents 9, 17, 18 and 25), a
-    Kiln anywhere has its ash and eruptions, every Caldera its own tide and last stretch ablaze, every
-    Shore, Tropics and Alpine block its own crabs, snakes or goats (and stones and sticks), and the peak after the
-    chain's last block its zombies and bees. One storm of
+    Kiln anywhere has its ash and eruptions, every Caldera its own tide and last stretch ablaze (in one TFA made
+    larger the eruptions elsewhere are TFA's, on the surface like this mod's), every
+    Gloom its upper fog from its own sleepy fog up, every
+    Shore, Tropics and Alpine block its own crabs, snakes or goats, every Shore, Tropics and Roots its own stones and
+    sticks, and the peak after the chain's last block its zombies and bees. One storm of
     each kind blows at ascent 25 however often a biome repeats. TFA's rest stops spare the resting scouts
     from this mod's storms, suns and extra tornadoes too, its rest island stands clear of ascent 18's
     higher tide, and its invisible walls between blocks do not shade this mod's suns. A climb counts on
     the ticket, and unlocks the mod's cosmetics, only where TFA lets the chain earn achievements.
+  * **Blocks that go down, giant blocks and the lagoon** (TFA 3.2 on): on a mountain you climb down, the snakes and
+    goats live all over it as on any other, and the storms blow a little down the way instead of up it. TFA lets no
+    lava, fog or ghosts rise there, so a Kiln you climb down has no hot ash either. Ascent 11's Scoutmaster keeps to the
+    rules of TFA's own: he hunts nobody where the way goes down, at a rest stop or in the lagoon, and in a block made
+    higher the lead he needs (150 m) is as many times bigger. The ladder TFA puts up the dome of a Kiln or a Citadel you
+    climb down stays as easy as TFA makes it: ascent 17's worse ladders are the game's own. A block made larger has twice
+    as many crabs, snakes and goats (50, 68 and 30), whatever its size, the added ones up the mountain, which is what TFA
+    makes higher (a larger lagoon's along its shores and islands). Every Alpine block holds [the Alpine's loot](items.md)
+    once, a larger one as many times more as it has more suitcases (at 500% about 20 Portable Stoves and 10 Lanterns
+    instead of 4 and 2). In the lagoon's water neither this mod's storms, nor its suns, nor the wind's debris reach you.
+    There, and in the Apocalypse's flood, the Auto-Parachute stays shut and the Glider folds (C does nothing in the
+    water), and a burning Torch goes out after 3 s, as TFA's Candles do. The crabs, stones and sticks are on the lagoon's
+    islands and shores, not in its water, and the Warp Compass sets nobody down in it.
   * **Apocalypse mode:** TFA decides how hard its own events are, so the ascent rules leave them alone.
     Whatever TFA's events do to a scout lands as TFA gives it: no ascent 14 boost on their statuses,
     their faints stay faints at ascent 24, TFA's own cures work in full. Falls are the exception: a
     fall the game hurts you for brings ascent 12's drowsiness and ascent 13's drop whatever made you
     fall, TFA's gusts, rain, antigravity, knock-downs and throws included. What they spawn (the blood moon's creatures, the
-    cactus rain, the poison fog's mines, supply drops) keeps TFA's numbers, without ascents 10, 17 and
-    21. During TFA's Blackout and Watch, ascent 11's Scoutmaster hunt steps aside; the Sleep Fog's
-    Early Worms wake you fully. While an Apocalypse weather runs, the sun rules rest (ascent 23's
+    cactus rain, the poison fog's mines, supply drops, the Pollen Storm's bees, the Wisp Swarm's ghosts, High Noon's
+    tumbleweeds, the Supercell's tornado) keeps TFA's numbers, without ascents 10, 17, 18 and
+    21. During TFA's Blackout, Watch and Crimson Hunt, ascent 11's Scoutmaster hunt steps aside; the Sleep Fog's
+    Early Worms wake you fully. The break a lit campfire brings in TFA's weather holds for ascent 25's storms and
+    tornadoes too. While an avalanche has buried you, lightning has struck you or the Spore Bloom has made you a
+    zombie, this mod's keys (C for the Glider, X to pick up a scout) do nothing either. A warp (a Warp Fungus, the Warp
+    Compass) sets a scout who is a Cactus Ball down where it should; without this mod it flings them thousands of metres
+    off the map. What TFA's weathers change for a while works on top of the ascent's own rules: in its extreme Sandstorm
+    you climb as slowly as TFA makes you (and as fast as before once it is over), in its extreme Hot Sun your heat heals
+    half as fast, and in its reversed gravity a balloon tied to you pulls down. While an Apocalypse weather runs, the sun rules rest (ascent 23's
     heat, the roasting of ascents 18 and 23, ascent 15's leaky sunscreen), the way TFA rests More
     Ascents' sun, and so do ascent 25's storms, which run in the breaks between TFA's weather events. Once a status is on your bar it is yours, wherever it came from: how it heals and
     what it does (ascents 16 and 22) stay the ascent's.
+  * **Spike Boots and scouts' sizes:** with TFA's Spike Boots on, what they hold out against (a jellyfish, a banana peel,
+    a tumbleweed, a beetle, an explosion, the Rescue Claw) does not knock you down by this mod's rules either, and a
+    suitcase too heavy for a Mini scout alone does not hurt them. Sea urchins and thorny vines poison no Mini scout, as
+    TFA has it, and the Rescue Claw's shorter reach (ascent 15) shrinks and grows with the scout. A scout rolled up into
+    TFA's Cactus Ball shows no Auto-Parachute on their back. In TFA's extreme Food Frenzy the Toxic Drink poisons nobody.
+  * **Flash Freeze:** this mod's crabs, snakes and goats freeze too, silent and harmless, and go on where they were when
+    it thaws (a frozen crab shatters when touched, as TFA's scorpions do). Meanwhile the Caldera's tide stands still, eruptions
+    under way go out and no new ones come, hot rock burns nobody, waterfalls do not push, the Kiln has no hot ash (what was
+    left of it falls after the thaw), and with the sleepy fog gone the Gloom has neither spirits nor its upper fog and stops
+    no shots.
   * **Other mods' weather:** a TFA weather another mod starts through TFA (TFA 3.0 on) is handled the same
     way, in any climb, with or without Apocalypse: what it does lands as TFA gives it, the sun rules rest,
     ascent 11's Scoutmaster hunt steps aside for its Blackout and Watch, and ascent 25's storms keep calm
@@ -34,9 +69,10 @@
 * **Item Stats 0.6.1** and **Effect Preview 1.2.0** — supported: they show what items do on the ascent
   you climb (half food, weaker cures, partial cure-alls, ascent 14's boost and exact poison totals, the
   rules' crashes, weights and durations, suitcase pain, cannibalism, campfire petrification, Jetpack
-  fuel, the Toxic Drink's poison, Scout's Generosity's price for the Warp Compass and the Toxic Drink)
-  instead of the game's numbers; Item Stats also shows the Lightweight Parasol weighing nothing
-  in custom runs. From ascent 17 Effect Preview shows no cooking stages, since cooking ruins the food
+  fuel, the Toxic Drink's poison and the drowsiness it takes off, Scout's Generosity's price for the Warp Compass
+  and the Toxic Drink) instead of the game's numbers; Item Stats also shows the Lightweight Parasol weighing nothing
+  in custom runs, and the drowsiness a Toxic Drink (below ascent 15 a cooked Energy Drink too) takes off: on its own
+  it writes "+0%" over it. From ascent 17 Effect Preview shows no cooking stages, since cooking ruins the food
   at once. Item Stats on its own rebuilds all its numbers on every inventory slot every frame (the game redraws
   the slots every frame), which costs 4–5 ms a frame (on the Shore 82 FPS without it, about 60 with it); with
   Ultimate Ascent it rebuilds a slot only when what it shows there changes (the held item, its cooking, the slot's
@@ -46,9 +82,24 @@
   Gloom and the Citadel, no drowsiness recovery at night from ascent 22), for your teammates too;
   Effect Preview reads the same. Thorns that never fall out by themselves (ascent 17's thorns on the body)
   show **∞** (its clock showed -2147483648:-2147483648 for any endless time).
+* **PeakOptimizer 2.1.3** — supported, and running again. Since PEAK 3.1 it gives up at its start (it hooks a camera
+  function the game no longer has) and none of it works. Ultimate Ascent then starts all of it, with its own settings;
+  its error still shows in the log, followed by a line saying it was started. What would go wrong with it is put right:
+  * The game's **Ambient Occlusion** and **Voice Effects** switches keep working. PeakOptimizer's cheaper ambient
+    occlusion went where the switch could not reach it, and it does not know Voice Effects at all.
+  * **Rain and snow** are seen wherever a storm blows. PeakOptimizer hides particles by how far you are from where they
+    stood when the map was loaded, and a storm's go along with you, so in most of its area they were gone. Other
+    particles that go along with you or fill a wide space (the rings of cloud round the summit, the spray under the
+    Tropics' waterfalls, the hot springs' steam) stay in sight too.
+  * **Arrow traps** are awake for a scout within their reach, 80 m. PeakOptimizer has them sleep from 50 m, and since
+    each player's own game decides whether an arrow hits them, whoever had it could not be hit from further away.
+
+  The rest is as its author made it: far-off things are drawn with simpler models (palms from about 40 m; trees on a
+  distant mountain disappear; its *TerrainLodBias* setting), the Caldera's lava has no bubbles, small effects beyond about
+  50 m are off. Measured, it brings 2–6% more frames a second, nearly all of them from the simpler models.
 * **More Ascents** and **13 Downright Dastardly Ascents** (incl. Continued) — *incompatible* (they would
   fight over the same ascent slots); BepInEx refuses to load Ultimate Ascent next to them.
-* **Russian:** the new items (and the swing prompt) have Russian names; the game's cut items it brings back
+* **Russian:** the new items (and the swing and fold prompts) have Russian names; the game's cut items it brings back
   use the game's own Russian names. Other languages show the English names.
 * **Six-slot Backpack (single-player):** in solo play the Backpack holds **six items** instead of four, at
   every ascent. It has four orange pouches on its sides (two stacked on each) and no side handles, and
@@ -86,7 +137,8 @@
 * **Starting curse** (on every ascent): the game gives it only to scouts who wake up on the beach, so a scout
   on a plane seat that does not start passed out began without it. They get it as they appear.
 * **The Scoutmaster** (on every ascent): he gives up on his target when another scout is within 35 m of them (the
-  game: 15 m).
+  game: 15 m); not while a hunt called by his Bugle or a Looker lasts.
+* **The Gloom ghost's explosion** (on every ascent): it reaches 8 m (the game: 10 m).
 * **Scouts warm each other** (on every ascent): a scout gives off warmth once nothing has made them cold for 2 s
   (the game: 3 s).
 * **Waterfalls** (on every ascent): the falling water knocks you down when it hits you and washes you out of it at

@@ -15,7 +15,8 @@ namespace UltimateAscent.Features;
 /// <item>On average the whole Alpine (every suitcase opened) holds 4 Portable Stoves, 2 Lanterns, 7 Heat Packs, 4
 /// Fortified Milks and 3 Torches, whatever the map: their weights in the Alpine's suitcases are worked out from that
 /// map's own Alpine suitcases (how many, how many items each holds, ascent 10's lighter ones, no item twice in one
-/// suitcase), with what the Explorer's suitcases there bring counted in.</item>
+/// suitcase), with what the Explorer's suitcases there bring counted in. In a climb of True Final Ascent's Builder every
+/// Alpine block brings as much, a larger one as many times more as it has more suitcases (see <see cref="Times"/>).</item>
 /// <item>The Explorer's suitcases in the Alpine hold the four too, each at its rarity's weight (as the game weighs any item
 /// in a table); the Torch with them, as it turns up wherever the Lantern does (<see cref="MoreLanterns"/>).</item>
 /// <item>The Ancient Luggage in the Alpine gives the Faerie Lantern and the Cure-All twice as often a pick (the rest of
@@ -93,6 +94,16 @@ internal static class AlpineLoot
         return tables != null && tables.TryGetValue(pool, out Dictionary<ushort, int> table) ? table : null;
     }
 
+    /// <summary>The tables, ahead of the first suitcase opened there (see <see cref="WarmUp"/>).</summary>
+    internal static void Prepare()
+    {
+        if (LootData.AllSpawnWeightData == null)
+        {
+            LootData.PopulateLootData();
+        }
+        Tables();
+    }
+
     /// <summary>The Alpine's tables for this map and room, worked out again when the game's tables or what may spawn change.</summary>
     internal static Dictionary<SpawnPool, Dictionary<ushort, int>> Tables()
     {
@@ -103,7 +114,7 @@ internal static class AlpineLoot
         Dictionary<ushort, int> tundra = LootData.AllSpawnWeightData.TryGetValue(SpawnPool.LuggageTundra, out Dictionary<ushort, int> t) ? t : null;
         Dictionary<ushort, int> climber = LootData.AllSpawnWeightData.TryGetValue(SpawnPool.LuggageClimber, out Dictionary<ushort, int> c) ? c : null;
         Dictionary<ushort, int> cursed = LootData.AllSpawnWeightData.TryGetValue(SpawnPool.LuggageCursed, out Dictionary<ushort, int> a) ? a : null;
-        string key = $"{SceneManager.GetActiveScene().handle}|{Rules.Enabled(Lvl.LightLuggage)}|{Signature(tundra)}|{Signature(climber)}|{Signature(cursed)}";
+        string key = $"{SceneManager.GetActiveScene().handle}|{Times()}|{Rules.Enabled(Lvl.LightLuggage)}|{Signature(tundra)}|{Signature(climber)}|{Signature(cursed)}";
         if (key == cachedKey && cachedTables != null)
         {
             return cachedTables;
@@ -154,6 +165,12 @@ internal static class AlpineLoot
     }
 
     private static int RarityWeight(ushort id) => ItemDatabase.TryGetItem(id, out Item item) && item != null && item.TryGetComponent(out LootData loot) ? LootData.RarityWeights[loot.Rarity] : 0;
+
+    /// <summary>
+    /// How many times the targets the Alpine holds: once on a regular map (and where TFA's Builder has only a smaller one);
+    /// in the Builder's climbs once for each Alpine block, five times for one of 500%, as TFA puts that many more suitcases there.
+    /// </summary>
+    internal static float Times() => Mathf.Max(1f, Compat.Tfa.Stages().Where(block => block.Kind == "Alpine" && !block.OtherMods).Sum(block => block.Size));
 
     /// <summary>The Explorer's suitcases' table in the Alpine: the game's, with the four (and the Torch beside the Lantern) at their rarity's weight.</summary>
     private static Dictionary<ushort, int> ExplorersTable(Dictionary<ushort, int> climber, Dictionary<ushort, int> tundra)
@@ -243,7 +260,7 @@ internal static class AlpineLoot
     private static List<Kind> AlpineKinds()
     {
         Dictionary<string, Kind> kinds = new Dictionary<string, Kind>();
-        foreach (Spawner spawner in Object.FindObjectsByType<Spawner>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (Spawner spawner in WholeMap.All<Spawner>())
         {
             if (spawner == null || !spawner.gameObject.scene.IsValid() || spawner is RespawnChest || Compat.Tfa.Spawned(spawner) || !InAlpine(spawner))
             {
@@ -294,11 +311,12 @@ internal static class AlpineLoot
     {
         Dictionary<ushort, int> table = tundra.ToDictionary(e => e.Key, e => e.Value * Scale);
         List<(ushort id, string prefab, float target)> wanted = new List<(ushort, string, float)>();
+        float times = Times();
         foreach ((string prefab, float count) in Targets)
         {
             if (TryId(prefab, out ushort id) && tundra.ContainsKey(id) && Valid(id))
             {
-                wanted.Add((id, prefab, count));
+                wanted.Add((id, prefab, count * times));
             }
         }
         List<Kind> kinds = AlpineKinds();
