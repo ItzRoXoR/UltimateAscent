@@ -12,10 +12,107 @@ using UnityEngine;
 
 namespace UltimateAscent.SmokeTest;
 
-/// <summary>Where an ambush swarm appears, when it loses its scout, when it disperses (beereach, 17), and the bees' sound on a guest's game (beesound).</summary>
+/// <summary>
+/// An ambush swarm's first moments: it hovers and buzzes for 2 s, then sets off (beeambush, 17). Where it appears, when it loses its
+/// scout, when it disperses (beereach, 17), and the bees' sound on a guest's game (beesound).
+/// </summary>
 internal sealed partial class Runner
 {
     private static readonly MethodInfo setMine = AccessTools.PropertySetter(typeof(PhotonView), nameof(PhotonView.IsMine));
+
+    /// <summary>
+    /// An ambush from its first moment on: 5 m away it stays where it is and buzzes, after nobody, for 2 s; then it sets off, and from
+    /// there on its times run. (The swarm is left out there for the checks after this one.)
+    /// </summary>
+    private IEnumerator BuzzesFirst(string where)
+    {
+        Character local = Local;
+        ListenerRecorder ears = ListenerRecorder.Attach();
+        Caption caption = Caption.Show();
+        caption.Title = "Bee ambush";
+        caption.Under = "2 seconds of buzzing in place, then the chase";
+        BeeSwarm swarm = null;
+        try
+        {
+            ears.Begin();
+            yield return new WaitForSeconds(1.5f);
+            ears.End(LoudnessFile("around-" + where));
+            StartCoroutine(Hush(s => swarm != null && (s == swarm.beeIdleLoop || s == swarm.beeAngryLoop)));
+            yield return null;
+            HashSet<BeeSwarm> before = new HashSet<BeeSwarm>(FindObjectsByType<BeeSwarm>(FindObjectsSortMode.None));
+            ears.Begin();
+            A17_BeeAmbush.Spawn(local);
+            float born = Time.time;
+            swarm = FindObjectsByType<BeeSwarm>(FindObjectsSortMode.None).FirstOrDefault(b => !before.Contains(b) && A17_BeeAmbush.IsSent(b));
+            if (swarm == null)
+            {
+                Fail("an ambush swarm");
+                yield break;
+            }
+            Vector3 place = swarm.transform.position;
+            float away = Vector3.Distance(new Vector3(place.x, 0f, place.z), new Vector3(local.Center.x, 0f, local.Center.z));
+            Check("an ambush swarm appears 5 m from the scout (17)", Mathf.Abs(away - 5f) < 0.05f, $"{away:0.00} m away (level distance)");
+            Info("the bees' sounds", $"hovering: {PlayedWith(swarm.beeIdleLoop)}, heard {swarm.beeIdleLoop.minDistance:0.#}-{swarm.beeIdleLoop.maxDistance:0} m, {swarm.beeIdleLoop.rolloffMode}; after somebody: {PlayedWith(swarm.beeAngryLoop)}, heard {swarm.beeAngryLoop.minDistance:0.#}-{swarm.beeAngryLoop.maxDistance:0} m, {swarm.beeAngryLoop.rolloffMode}");
+            (float near, float far) asInTheGame = (swarm.beeAngryLoop.minDistance, swarm.beeAngryLoop.maxDistance);
+            float strayed = 0f, softest = 1f, calm = 0f;
+            bool angry = false, playing = true, shown = false;
+            yield return null;
+            while (Time.time - born < 8f && swarm != null && swarm.currentAggroCharacter == null)
+            {
+                strayed = Mathf.Max(strayed, Vector3.Distance(swarm.transform.position, place));
+                softest = Mathf.Min(softest, swarm.beeAngryLoop.volume);
+                calm = Mathf.Max(calm, swarm.beeIdleLoop.volume);
+                playing &= swarm.beeAngryLoop.isPlaying;
+                angry |= swarm.beesAngry;
+                if (!shown && Time.time - born > 1.2f)
+                {
+                    shown = true;
+                    Screenshot("bees-hover-" + where);
+                }
+                yield return null;
+            }
+            float setOff = Time.time - born;
+            ears.End(LoudnessFile("bees-hover-" + where));
+            if (swarm == null)
+            {
+                Fail("the ambush swarm sets off", $"gone after {setOff:0.0} s");
+                yield break;
+            }
+            A17_BeeAmbush.chases.TryGetValue(swarm, out A17_BeeAmbush.Chase chase);
+            Check("for its first 2 s an ambush swarm stays where it appeared, after nobody (17)", swarm.currentAggroCharacter == local && setOff > 1.95f && setOff < 2.15f && strayed < 0.5f && !angry,
+                $"it set off after {setOff:0.00} s, for {(swarm.currentAggroCharacter == local ? "the scout" : "nobody")}; until then {strayed:0.00} m from its place at most, angry {angry}");
+            Check("and buzzes loudly all the while, from its first moment on (17)", softest > 0.7f && playing && calm < 0.05f, $"its angry sound turned up to {softest:0.00} at least (the game: 0.75), playing {playing}; that of calm bees at most {calm:0.00}");
+            Check("its times run from the moment it sets off: 12 s in which it cannot be shaken off, 50 s of anger (17)", chase != null && Mathf.Abs(chase.until - Time.time - 12f) < 0.1f && swarm.beehiveDangerTick > 49.8f && swarm.beeDispersalTick < 0.05f,
+                $"{(chase != null ? chase.until - Time.time : -1f):0.00} s, {swarm.beehiveDangerTick:0.00} s, without anybody so far {swarm.beeDispersalTick:0.00} s");
+            ears.Begin();
+            float began = Time.time, reached = -1f;
+            List<string> way = new List<string>();
+            for (float tell = 0f; Time.time - began < 3f && swarm != null;)
+            {
+                float off = Vector3.Distance(swarm.transform.position, local.Center);
+                reached = reached < 0f && off < 2f ? Time.time - began : reached;
+                if (Time.time - began >= tell)
+                {
+                    tell += 0.5f;
+                    way.Add($"{Time.time - began:0.0}s {off:0.0} m");
+                }
+                yield return null;
+            }
+            ears.End(LoudnessFile("bees-come-" + where));
+            yield return new WaitForSeconds(0.8f);
+            Check("and from then on it is heard from as far as the game's bees (17)", swarm != null && Mathf.Approximately(swarm.beeAngryLoop.minDistance, asInTheGame.near) && Mathf.Approximately(swarm.beeAngryLoop.maxDistance, asInTheGame.far),
+                swarm == null ? "the swarm is gone" : $"{swarm.beeAngryLoop.minDistance:0.##}-{swarm.beeAngryLoop.maxDistance:0.#} m, as it appeared {asInTheGame.near:0.##}-{asInTheGame.far:0.#} m");
+            Check("then it comes for the scout, angry (17)", swarm != null && swarm.beesAngry && reached >= 0f, $"at them {reached:0.0} s after it set off: {string.Join(", ", way)}; its sounds now: hovering {(swarm != null ? swarm.beeIdleLoop.volume : 0f):0.00}, after somebody {(swarm != null ? swarm.beeAngryLoop.volume : 0f):0.00}");
+            Heard around = Heard.Of(LoudnessFile("around-" + where)), hover = Heard.Of(LoudnessFile("bees-hover-" + where)), come = Heard.Of(LoudnessFile("bees-come-" + where));
+            Check($"in the {where} the bees' hum stands out from everything else there while they hover (17)", hover.Hum > around.Hum + 6f && hover.Whole > around.Whole,
+                $"{hover.Hum:0.0} dB against {around.Hum:0.0} dB where bees hum; hovering {hover}; coming {come}; everything else there before {around}");
+        }
+        finally
+        {
+            hush = false;
+            caption.Over();
+        }
+    }
 
     private IEnumerator BeeReachCheck()
     {
@@ -109,8 +206,8 @@ internal sealed partial class Runner
             A17_BeeAmbush.chases.Remove(swarm);
             foreach ((bool angry, float gap, float away, bool keeps) in new[]
             {
-                (true, 11f, 160f, true), (true, 13f, 160f, false), (true, 13f, 140f, true), (true, 60f, 140f, true),
-                (false, 7f, 160f, true), (false, 9f, 160f, false), (false, 9f, 140f, true), (false, 60f, 140f, true),
+                (true, 11f, 105f, true), (true, 13f, 105f, false), (true, 13f, 95f, true), (true, 60f, 95f, true),
+                (false, 7f, 105f, true), (false, 9f, 105f, false), (false, 9f, 95f, true), (false, 60f, 95f, true),
             })
             {
                 swarm.beehiveDangerTick = angry ? 50f : 0f;
@@ -164,7 +261,8 @@ internal sealed partial class Runner
 
             // As on a guest's game: swarms another player's game runs. One sent after the scout, one like a hive's, calm.
             MethodInfo behave = AccessTools.Method(typeof(BeeSwarm), nameof(BeeSwarm.UpdateBeehavior));
-            mod.Unpatch(behave, HarmonyPatchType.Postfix, Plugin.Guid);
+            // (Only that fix: what else the mod does there stays.)
+            mod.Unpatch(behave, AccessTools.Method(typeof(BeeFixes.HeardByEveryone), "Postfix"));
             silent = true;
             BeeSwarm ambush = Send();
             BeeSwarm hive = PhotonNetwork.Instantiate(A17_BeeAmbush.PrefabName(), local.Center + Vector3.up * 4f, Quaternion.identity, 0).GetComponent<BeeSwarm>();
@@ -173,6 +271,9 @@ internal sealed partial class Runner
             setMine.Invoke(ambush.photonView, new object[] { false });
             setMine.Invoke(hive.photonView, new object[] { false });
             ambush.SetBeesAngryRPC(true);
+            // (An ambush is heard at once; here as the game has them, silent at first.)
+            yield return null;
+            ambush.beeAngryLoop.volume = 0f;
             float gapNow = 4f;
             void Hold()
             {
@@ -193,11 +294,25 @@ internal sealed partial class Runner
             gapNow = 20f;
             yield return Wait(3f, Hold);
             Check("a guest hears hive bees only hover once they lost the scout, an ambush swarm still come", Chase(ambush) && Hover(hive), $"20 m away: ambush: {Says(ambush)}; a hive's: {Says(hive)}");
-            ambush.lastSawBeehivePosition = local.Center + Vector3.right * 160f;
+            ambush.lastSawBeehivePosition = local.Center + Vector3.right * 105f;
             yield return Wait(3f, Hold);
-            Check("a guest hears an ambush swarm hover once it lost the scout", Hover(ambush), $"20 m away, 160 m from where it appeared: {Says(ambush)}");
+            Check("a guest hears an ambush swarm hover once it lost the scout", Hover(ambush), $"20 m away, 105 m from where it appeared: {Says(ambush)}");
             Remove(ambush);
             Remove(hive);
+            // An ambush from its first moment on: a guest hears it buzz as the host does, and then come.
+            BeeSwarm fresh = Send();
+            setMine.Invoke(fresh.photonView, new object[] { false });
+            yield return null;
+            float softest = 1f, calm = 0f;
+            yield return Wait(1.9f, () =>
+            {
+                softest = Mathf.Min(softest, fresh.beeAngryLoop.volume);
+                calm = Mathf.Max(calm, fresh.beeIdleLoop.volume);
+            });
+            fresh.SetBeesAngryRPC(true);
+            yield return Wait(1f, () => Move(fresh, local.Center + Vector3.up * 5f));
+            Check("a guest hears a new ambush swarm buzz loudly from its first moment on, and then come (17)", softest > 0.7f && calm < 0.05f && Chase(fresh), $"in the first 2 s its angry sound {softest:0.00} at least, that of calm bees {calm:0.00} at most; then {Says(fresh)}");
+            Remove(fresh);
             while (ended < 0f && Time.time - left < 40f)
             {
                 yield return Wait(0.2f, null);

@@ -1239,9 +1239,9 @@ internal static class A17_Hazards
     [HarmonyPatch(typeof(ZombieManager), nameof(ZombieManager.Update))]
     private static class MoreZombies
     {
-        private static void Prefix(ZombieManager __instance)
+        private static void Prefix(ZombieManager __instance, bool __runOriginal)
         {
-            if (On)
+            if (__runOriginal && On)
             {
                 Overrides.Set(__instance, nameof(ZombieManager.maxActiveZombies), Math.Max(MaxZombies, (int)Overrides.Original(__instance, "max", __instance.maxActiveZombies)));
             }
@@ -1394,7 +1394,7 @@ internal static class A17_Hazards
             freezeLooks = 0;
             return;
         }
-        if (!On || freezeLooks > 3 || (freezeLooks > 0 && Time.time < freezeLookedAt + 1f))
+        if (!On && StrayEruptions.Burning.Count == 0 || freezeLooks > 3 || (freezeLooks > 0 && Time.time < freezeLookedAt + 1f))
         {
             return;
         }
@@ -1694,28 +1694,28 @@ internal static class A17_Hazards
 
     private static EruptionHeat HeatOf(GameObject eruption) => eruptionHeat.GetValue(eruption, e => new EruptionHeat { zones = e.GetComponentsInChildren<StatusEmitter>(true) });
 
-    /// <summary>Once a frame per eruption: its heat on the local scout, from the zones that reach them.</summary>
-    private static void BurnFrom(GameObject eruption)
+    /// <summary>
+    /// What an eruption burns at this spot, in a second, as it lands on the bar: from the zones that reach it (with this
+    /// ascent switched off by the host, as much as the game's do). <paramref name="asleep"/>: its zones are switched off, as
+    /// ascent 25's are, whose heat is worked out there.
+    /// </summary>
+    internal static float HeatAt(GameObject eruption, Vector3 at, bool asleep = false)
     {
+        const CharacterAfflictions.STATUSTYPE Hot = CharacterAfflictions.STATUSTYPE.Hot;
         EruptionHeat heat = HeatOf(eruption);
-        if (heat.frame == Time.frameCount || heat.putOut)
+        if (heat.putOut)
         {
-            return;
-        }
-        heat.frame = Time.frameCount;
-        Character local = Character.localCharacter;
-        if (local == null || local.data.dead)
-        {
-            return;
+            return 0f;
         }
         bool strong = false;
-        float mild = 0f;
+        float mild = 0f, all = 0f;
         foreach (StatusEmitter zone in heat.zones)
         {
-            if (zone == null || !zone.isActiveAndEnabled || zone.amount <= 0f || zone.statusType != CharacterAfflictions.STATUSTYPE.Hot || Vector3.Distance(local.Center, zone.transform.position) >= zone.radius + zone.outerFade)
+            if (zone == null || !(asleep ? zone.gameObject.activeInHierarchy : zone.isActiveAndEnabled) || zone.amount <= 0f || zone.statusType != Hot || Vector3.Distance(at, zone.transform.position) >= zone.radius + zone.outerFade)
             {
                 continue;
             }
+            all += zone.amount;
             if (zone.amount >= EruptionStrongZone)
             {
                 strong = true;
@@ -1725,11 +1725,23 @@ internal static class A17_Hazards
                 mild += zone.amount * 4f;
             }
         }
-        const CharacterAfflictions.STATUSTYPE Hot = CharacterAfflictions.STATUSTYPE.Hot;
-        float landing = strong ? A15_StrongerAilments.FromAscent15(Hot, EruptionPeakHeat) : mild * A15_StrongerAilments.Factor(Hot);
+        return strong && On ? A15_StrongerAilments.FromAscent15(Hot, EruptionPeakHeat) : (On ? mild : all) * A15_StrongerAilments.Factor(Hot);
+    }
+
+    /// <summary>Once a frame per eruption: its heat on the local scout, from the zones that reach them.</summary>
+    private static void BurnFrom(GameObject eruption)
+    {
+        EruptionHeat heat = HeatOf(eruption);
+        Character local = Character.localCharacter;
+        if (heat.frame == Time.frameCount || local == null || local.data.dead)
+        {
+            return;
+        }
+        heat.frame = Time.frameCount;
+        float landing = HeatAt(eruption, local.Center);
         if (landing > 0f)
         {
-            ExactStatus.Add(local.refs.afflictions, Hot, landing * Time.deltaTime, "eruption");
+            ExactStatus.Add(local.refs.afflictions, CharacterAfflictions.STATUSTYPE.Hot, landing * Time.deltaTime, "eruption");
         }
     }
 

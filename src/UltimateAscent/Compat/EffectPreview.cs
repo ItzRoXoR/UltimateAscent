@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using BepInEx.Bootstrap;
+using BepInEx.Configuration;
 using HarmonyLib;
 using Peak;
 using UltimateAscent.Core;
@@ -27,6 +28,8 @@ namespace UltimateAscent.Compat;
 /// <item>The Ritual Dagger aimed at a zombie (9+) gives nothing, so nothing is previewed.</item>
 /// <item>Scout's Generosity aimed at the Warp Compass or the Toxic Drink costs what a mystical item costs
 /// (<see cref="MysticalItems"/>).</item>
+/// <item>An arrow stuck in you: what pulling it out does is shown while you are pulling it out, whatever is in your hands, on
+/// every ascent (<see cref="PulledArrow"/>).</item>
 /// </list>
 /// </summary>
 internal static class EffectPreview
@@ -354,6 +357,125 @@ internal static class EffectPreview
                 __result = action.petrifyMystical / 100f;
             }
         }
+    }
+
+    /// <summary>
+    /// The own arrow being pulled out at this moment (the user, 2026-12-25: "show how stamina will change when removing an
+    /// arrow, but only once you actually start removing it"). On its own Effect Preview shows it for as long as the game offers
+    /// to pull it out, which is nearly always (an arrow need not be looked at closely), but never with an item in the hand.
+    /// </summary>
+    private static ThornOnMe PulledArrow
+    {
+        get
+        {
+            Interaction hand = Interaction.instance;
+            // (Someone knocked out while pulling still "holds" the arrow, but nothing is offered to them any more.)
+            return hand != null && hand.currentHovered is ThornOnMe { isArrow: true } arrow && ReferenceEquals(hand.currentHeldInteractible, arrow)
+                && Character.localCharacter != null && arrow.character == Character.localCharacter ? arrow : null;
+        }
+    }
+
+    /// <summary>Previews of an arrow, and that arrow.</summary>
+    private static readonly ConditionalWeakTable<object, ThornOnMe> arrows = new ConditionalWeakTable<object, ThornOnMe>();
+
+    [HarmonyPatch]
+    private static class ArrowOnlyWhilePulled
+    {
+        private static bool Prepare() => Present;
+
+        private static MethodBase TargetMethod() => Method("Preview.HeldItemPreviewTracker", "TryGetEmptyHandedPreviewSource", typeof(Character));
+
+        private static void Postfix(ref UnityEngine.Object __result)
+        {
+            if (__result is ThornOnMe { isArrow: true } arrow && arrow != PulledArrow)
+            {
+                __result = null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Effect Preview looks at what is in the hand first, and only with empty hands at anything else: while an arrow is being
+    /// pulled out it finds them empty (unless its own switch for what sticks in the body is off).
+    /// </summary>
+    [HarmonyPatch]
+    private static class ArrowBeforeTheItem
+    {
+        private static bool Prepare() => Present;
+
+        private static MethodBase TargetMethod() => Method("Preview.HeldItemPreviewTracker", "Update");
+
+        private static bool Wanted => !Chainloader.PluginInfos[Guid].Instance.Config.TryGetEntry("Interactions", "enable-player-entity-previews", out ConfigEntry<bool> body) || body.Value;
+
+        private static void Prefix(out Item __state)
+        {
+            __state = null;
+            if (PulledArrow != null && Wanted)
+            {
+                CharacterData data = Character.localCharacter.data;
+                __state = data._currentitem;
+                data._currentitem = null;
+            }
+        }
+
+        private static Exception Finalizer(Exception __exception, Item __state)
+        {
+            if (__state != null)
+            {
+                Character.localCharacter.data._currentitem = __state;
+            }
+            return __exception;
+        }
+    }
+
+    [HarmonyPatch]
+    private static class ArrowPreviews
+    {
+        private static bool Prepare() => Present;
+
+        private static MethodBase TargetMethod() => Method("Preview.ThornPreviewCalculator", "Compute", typeof(ThornOnMe));
+
+        private static void Postfix(ThornOnMe thorn, object __result)
+        {
+            if (thorn != null && thorn.isArrow && __result != null)
+            {
+                arrows.Add(__result, thorn);
+            }
+        }
+    }
+
+    /// <summary>The injury for pulling an arrow out, as it would land in this frame.</summary>
+    [HarmonyPatch]
+    private static class ArrowInjury
+    {
+        private static bool Prepare() => Present;
+
+        private static MethodBase TargetMethod() => Method("Ui.GhostBarOverlay", "GetStatusPreview");
+
+        private static void Postfix(object preview, CharacterAfflictions.STATUSTYPE type, ref float increase)
+        {
+            if (increase > 0f && preview != null && arrows.TryGetValue(preview, out ThornOnMe arrow) && arrow != null && type == arrow.statusToAddOnRemove)
+            {
+                increase = PullCost(arrow);
+            }
+        }
+    }
+
+    /// <summary>
+    /// What pulling an arrow out puts on the bar. Effect Preview shows the bare number (the game: 12.5, from ascent 17 25); the
+    /// game puts it through a custom run's damage setting, gives a skeleton eight times as much and the invincible nothing
+    /// (from ascent 15 a quarter).
+    /// </summary>
+    private static float PullCost(ThornOnMe arrow)
+    {
+        CharacterData scout = arrow.character.data;
+        float cost = arrow.statusToAddOnRemoveAmt * Ascents.etcDamageMultiplier * (scout.isSkeleton ? 8f : 1f);
+        if (scout.isInvincible)
+        {
+            cost *= Rules.Enabled(Lvl.WorseItems) ? 0.25f : 0f;
+        }
+        const float Step = A15_StrongerAilments.Step;
+        return Mathf.Min(1f, Mathf.FloorToInt(cost / Step + 0.01f) * Step);
     }
 
     [HarmonyPatch]

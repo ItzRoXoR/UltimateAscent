@@ -25,7 +25,7 @@ internal static class A14_Shroomberries
 {
     private static bool On => Rules.Enabled(Lvl.WorseItems);
 
-    private const string SporeBurst = "VFX_SporeExploExploEdibleSpawn";
+    internal const string SporeBurst = "VFX_SporeExploExploEdibleSpawn";
     private const string SporeBurstNoKnockback = "VFX_SporeExploExploEdibleSpawn_NoKnockback";
 
     private const float LowGravitySeconds = 8f;

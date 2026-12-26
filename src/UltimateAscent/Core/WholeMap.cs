@@ -68,8 +68,13 @@ internal static class WholeMap
     }
 
     /// <summary>All of a kind in one part of the map, those asleep too (some may be gone by now, and be left out).</summary>
-    internal static T[] Under<T>(Component part) where T : Component =>
-        known.TryGetValue(typeof(T), out Component[] found) ? Array.FindAll((T[])found, one => one != null && one.transform.IsChildOf(part.transform)) : part.GetComponentsInChildren<T>(true);
+    internal static T[] Under<T>(Component part) where T : Component
+    {
+        Transform place = part.transform;
+        // (What hangs by itself by now is not found from there.)
+        return known.ContainsKey(typeof(T)) || Features.OwnTrees.Pegs.Count > 0
+            ? Array.FindAll(All<T>(), one => one != null && Features.OwnTrees.IsBelow(one.transform, place)) : part.GetComponentsInChildren<T>(true);
+    }
 
     /// <summary>
     /// What comes and goes of a kind (creatures, ropes), those awake: anything the players share has a network number, and the

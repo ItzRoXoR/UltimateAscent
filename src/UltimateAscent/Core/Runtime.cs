@@ -16,8 +16,16 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
         WarmUp.Tick,
         QuietCleanup.Tick,
         SmallSavings.Tick,
+        LeanPoints.Tick,
+        FarAnimations.Tick,
+        FarGeysers.Tick,
+        AtRest.Tick,
+        ManyAtOnce.Tick,
+        OwnTrees.Tick,
+        SilentLoops.Tick,
         SmoothArrival.Tick,
         Piecemeal.Tick,
+        Brightness.Tick,
         BoardingPassUi.Tick,
         Features.Fixes.RopeFixes.Tick,
         Features.Fixes.ItemFixes.Tick,
@@ -40,6 +48,7 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
         CitadelCorridor.Tick,
         GloomCrows.Tick,
         PeakZombies.Tick,
+        ZombieBursts.Tick,
         Crabs.Tick,
         A22_Episodes.Tick,
         ClimbingChalkHands.Tick,
@@ -50,11 +59,16 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
         GloomStairs.Tick,
         GloomUpperFog.Tick,
         GloomSpirits.Tick,
+        ArrowRain.Tick,
         A17_Hazards.Tick,
         AlpineSnowfall.Tick,
         WeatherGrace.Tick,
         A25_AllWeather.Tick,
+        StormFactory.Tick,
+        Sandstorm.Tick,
+        StormsInside.Tick,
         ExtraTornadoes.Tick,
+        StrayEruptions.Tick,
         WindDebris.Tick,
         SixSlotBackpack.Tick,
         DeployKey.Tick,
@@ -97,6 +111,12 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
         base.OnDisable();
         QuietCleanup.GiveBack();
         SmallSavings.GiveBack();
+        FarAnimations.GiveBack();
+        FarGeysers.GiveBack();
+        AtRest.GiveBack();
+        ManyAtOnce.GiveBack();
+        OwnTrees.GiveBack();
+        SilentLoops.GiveBack();
     }
 
     public void OnEvent(EventData photonEvent)
@@ -105,6 +125,8 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
         Features.Fixes.HostLossCampfires.Heard(photonEvent);
         Net.Receive(photonEvent);
     }
+
+    public override void OnPlayerEnteredRoom(Photon.Realtime.Player newPlayer) => AtRest.Greet(newPlayer);
 
     public override void OnJoinedRoom()
     {

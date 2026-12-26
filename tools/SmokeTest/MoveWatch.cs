@@ -39,7 +39,7 @@ internal static class MoveWatch
     private static string Plain(string name) => Regex.Replace(name.Replace("(Clone)", ""), @"[\s_]*[\(\d]+[\d\)\.]*$", "").Trim();
 
     /// <summary>Whose it is: the nearest object above it with a script of the game's or the mod's, or else its first two parents.</summary>
-    private static string Owner(Transform at)
+    internal static string Owner(Transform at)
     {
         for (Transform up = at; up != null; up = up.parent)
         {
@@ -143,6 +143,12 @@ internal static class MoveWatch
         Top("more of these move in slow frames", s => s.movers);
         Top("more of these are shown or hidden in slow frames", s => s.toggles);
         Top("more of these bodies are awake in slow frames", s => s.wakers);
+        // What there is of it in every frame, slow or not.
+        void Usual(string what, Func<Seen, Dictionary<int, int>> of) => say($"fly: what moves, {where}, {what} in a usual frame", string.Join("; ", frames.SelectMany(s => of(s)).GroupBy(p => p.Key)
+            .Select(g => (g.Key, share: g.Sum(p => p.Value) / (double)Math.Max(1, frames.Count))).OrderByDescending(p => p.share).Take(24).Select(p => $"{names[p.Key]} {p.share:0.0}")));
+        Usual("things drawn that move", s => s.movers);
+        Usual("things shown or hidden", s => s.toggles);
+        Usual("bodies awake", s => s.wakers);
         // How it goes over time, a third of a second at a time.
         say($"fly: what moves, {where}, over time", string.Join(" ", frames.GroupBy(s => (int)(FrameBook.Frames[Math.Min(s.frame, FrameBook.Frames.Count - 1)].at / 0.33f))
             .Select(g => $"{g.Average(Took):0.0}|{g.Average(s => s.moved):0}|{g.Average(s => s.awake):0}")));

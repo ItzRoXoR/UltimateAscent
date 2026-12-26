@@ -441,6 +441,9 @@ internal static class FrameBook
         return at < 0 || frame < 0 || frame >= stages.Count ? 0.0 : stages[frame][at];
     }
 
+    /// <summary>The same by the stage's place in <see cref="LoopClock.Names"/>.</summary>
+    internal static double StageAt(int frame, int at) => frame < 0 || frame >= stages.Count ? 0.0 : stages[frame][at];
+
     internal static void Begin()
     {
         Frames.Clear();

@@ -5,12 +5,69 @@ using Photon.Pun;
 using UltimateAscent.Core;
 using UnityEngine;
 using Zorro.Core;
+using Status = CharacterAfflictions.STATUSTYPE;
 
 namespace UltimateAscent.SmokeTest;
 
 /// <summary>A look at the game's Venus fly traps (for the clown chest's fly trap built from one).</summary>
 internal sealed partial class Runner
 {
+    /// <summary>"flytrapbite" (a Gloom map): a fly trap, which the mod hangs out of the mountain's tree, bites a scout who touches it, turns to them, and lets go.</summary>
+    private IEnumerator FlyTrapBites()
+    {
+        if (Singleton<MapHandler>.Instance.currentSegment != (int)Segment.Caldera)
+        {
+            MapHandler.JumpToSegment(Segment.Caldera);
+            yield return new WaitForSeconds(9f);
+        }
+        // (The game switches the scripts of those with no scout near off itself, and on again as one comes.)
+        VenusFlyTrap trap = FindObjectsByType<VenusFlyTrap>(FindObjectsSortMode.None).OrderBy(t => t.GetInstanceID()).FirstOrDefault();
+        if (trap == null)
+        {
+            Info("a fly trap's bite is skipped", $"none in {Map.CurrentPlace}");
+            yield break;
+        }
+        bool hungOut = Features.OwnTrees.Things.Contains(trap.transform);
+        Quaternion before = trap.trapRoot.rotation;
+        Protect(false);
+        bool bitten = false;
+        float turned = 0f, held = 0f;
+        for (int tries = 0; tries < 4 && !bitten; tries++)
+        {
+            Vector2 aside = Random.insideUnitCircle * 0.4f;
+            Local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, trap.trapRoot.position + new Vector3(aside.x, 1.6f, aside.y), false);
+            for (float until = Time.time + 4f; Time.time < until && !bitten;)
+            {
+                yield return null;
+                bitten = trap._targetPlayer == Local;
+            }
+        }
+        for (float until = Time.time + 2.5f; bitten && Time.time < until;)
+        {
+            yield return null;
+            turned = Mathf.Max(turned, Quaternion.Angle(before, trap.trapRoot.rotation));
+            held = Mathf.Max(held, Afflictions.GetCurrentStatus(Status.FlyTrap));
+        }
+        float off = Vector3.Distance(Local.Center, trap.dragToPoint.position);
+        Screenshot("flytrap-bite");
+        yield return null;
+        Afflictions.SubtractStatus(Status.FlyTrap, 1f);
+        yield return new WaitForSeconds(1f);
+        bool free = trap._targetPlayer == null;
+        Check("a fly trap bites a scout who touches it, turns to them and holds them, and lets go of one who breaks free", bitten && turned > 3f && held > 0.05f && off < 4f && free,
+            $"hung out {hungOut}; bitten {bitten}, its grip {held * 100f:0}, turned {turned:0} degrees, {off:0.0} m from where it drags to; free again {free}");
+        ClearStatuses(Afflictions);
+        Protect(true);
+        yield return HangFree();
+    }
+
+    /// <summary>Away from what bites.</summary>
+    private IEnumerator HangFree()
+    {
+        Local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, Local.Center + Vector3.up * 30f, false);
+        yield return new WaitForSeconds(0.5f);
+    }
+
     /// <summary>
     /// The game's Venus fly traps: how many the map has and where (scene objects, by biome and part of the map), any
     /// held as assets, and one of them part by part (where each part sits, its components: renderers, the animator's

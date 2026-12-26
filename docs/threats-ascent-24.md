@@ -1,7 +1,7 @@
 # Threats at ascent 24
 
 Every value below is from PEAK 3.0.0 (read from the game code and the game data) and from
-Ultimate Ascent 1.7.0's rules. Status amounts use the stamina bar's scale: **100 = the whole bar**. A rule
+Ultimate Ascent 1.7.1's rules. Status amounts use the stamina bar's scale: **100 = the whole bar**. A rule
 marked *(17)* comes from that ascent; ascent 24 contains every ascent up to 24. Ultimate Ascent's
 numbers are what lands on the bar, ascent 14's boost included; below ascent 14 the same rules land
 them without that boost, so they are always lower there. Distances are the game's own units,
@@ -71,11 +71,11 @@ nothing below the minimum factor. "Knocked down" is ragdoll time.
 ### Bees
 | | Game | Ultimate Ascent at 24 |
 |---|---|---|
-| Swarms | one per beehive | the same, plus **ambushes**: as every day and every night begins, each scout has a **50%** chance of one at a moment of their own within it (at random, at least 30 s from anyone else's, so never two at once), if they are in the Tropics then, and never more than one a day (ambushed in the day's first roll, no second roll that day), and none once the Tropics' campfire is lit (also by that fire; a swarm still out then disperses); the swarm appears 5 m away (where there is no room, 4 m above the scout's head, or under a ceiling lower than that), angry, chases that scout (see below) and disperses after 30 s in all without anyone to chase; and **20 swarms without hives** hover over the peak's grassy hill (8 m apart), calm until a scout comes near, then angry like an ambush swarm, dispersing once they have lost you *(17)* |
+| Swarms | one per beehive | the same, plus **ambushes**: as every day and every night begins, each scout has a **50%** chance of one at a moment of their own within it (at random, at least 30 s from anyone else's, so never two at once), if they are in the Tropics then, and never more than one a day (ambushed in the day's first roll, no second roll that day), and none once the Tropics' campfire is lit (also by that fire; a swarm still out then disperses); the swarm appears 5 m away (where there is no room, 4 m above the scout's head, or under a ceiling lower than that), hovers there for **2 s**, buzzing loudly, then turns angry, chases that scout (see below) and disperses after 30 s in all without anyone to chase; and **20 swarms without hives** hover over the peak's grassy hill (8 m apart), calm until a scout comes near, then angry like an ambush swarm, dispersing once they have lost you *(17)* |
 | Poison | calm 3/s, angry 6/s, +5 when you enter the swarm (1 s cooldown) | **calm 8/s, angry 12/s**; +7.5 on entering (the game's 5 × 1.75 *(14)*) |
 | Sting radius | 1.3 m; stops once your bar is full | **2 m**; same |
-| Aggro / lose interest | attack within 5 m (7 m angry); give up beyond 6 m (7 m angry); never more than 20 m from the hive | the same distances to the scout, but a swarm chases up to **120 m** from its hive. An ambush swarm loses you only once you are more than **150 m** from where it appeared and more than **12 m** from the bees (8 m once calm), or pass out |
-| Anger | 8 s after the hive is grabbed, 12 s after it is destroyed | **50 s** (hive grabbed, hive destroyed, or an ambush) |
+| Aggro / lose interest | attack within 5 m (7 m angry); give up beyond 6 m (7 m angry); never more than 20 m from the hive | the same distances to the scout, but a swarm chases up to **120 m** from its hive. An ambush swarm goes for nobody in its first 2 s; after that it loses you only once you are more than **100 m** from where it appeared and more than **12 m** from the bees (8 m once calm; not in the chase's first 12 s), or pass out |
+| Anger | 8 s after the hive is grabbed, 12 s after it is destroyed | **50 s** (hive grabbed, hive destroyed, or an ambush swarm setting off) |
 
 ## Tropics and Roots
 
@@ -127,8 +127,10 @@ leave a cloud that bursts again every 0.5 s for 11 s, with the same falloff.
 | | Game | Ultimate Ascent at 24 |
 |---|---|---|
 | Spawn | each zombie spot keeps its zombie with 33%; **1 zombie** awake on the map at a time | **up to 12** at a time |
-| Waking / chasing | wakes when you look at it within 20 m; takes 2 s to get up and looks about for 2 s before it chases; sprints after 3 s within 10 m; lunges within 4 m | wakes from **30 m** and **runs** all the way, as when it lunges |
+| Waking / chasing | wakes when you look at it within 20 m; takes 2 s to get up and looks about for 2 s before it chases; sprints after 3 s within 10 m; lunges within 4 m | wakes from **30 m**, chases **as soon as it is up** and **runs** all the way, as when it lunges |
+| Climbing | walls only, hand over hand as fast as a scout (1.1 m/s); bites only from the ground | **ropes, vines and chains** too, up and down 10% faster than a scout (not the rescue helicopter's rope), to a scout who hangs there or up to where they stand; **walls at 2.1 m/s**: it lets go 0.2 s after each grab and grabs higher up, and gets over the edge with a hop; **bites while it climbs** (and coming off a climb, before it is on its feet), once within about 2 m: the usual bite, and both let go and fall. (A scout who turned into a zombie climbs the same way) |
 | Bite | 10 injury, 10 spores + 0.5/s for 60 s (30), stunned 3 s | spores ×1.65 (bite 15 on the bar, then ≈0.8/s), stunned **4 s** |
+| Missed jump | it falls down and lies there for 3 s, then stands about for 5 s | the same, and as it hits the ground it **bursts**, every time *(17)*, just like the Roots' Shroomberry that does: a cloud of spores that hurts nobody, but **throws back and knocks down** every scout within 10 m, for up to 4 s (less the further off). Other zombies stay on their feet |
 | Lifetime | 120 s after it appeared, its next fall or lunge kills it | after **300 s** |
 | Ritual Dagger | can't be used on a zombie | stabbed in the back (as a teammate must be), a zombie dies after **8** stabs *(15)* (5 below 15, on every ascent) and leaves a skeleton; nobody gets anything, and the dagger is kept |
 | At the peak | none | **15 zombies dressed as scouts**, all on level ground with room round it: seven at the top of the peak, the highest first (within 30 m of the summit with the flares, up to 30 m below it, 4 m apart or closer, not on the flare boxes), **three by the statue the gems go in** (the nearest it, 4 m apart) and **five on the ledges of the rocks around the peak** (off its top, 6 m apart), each appearing asleep as a scout comes near, with the same rules (woken from 30 m, 300 s) *(17)*; **a scout within 10 m of the statue the gems go in wakes them all**, and all go for the scouts, whether they see one or not (one already after a scout stays after them); one the game took away with nobody near comes back, a dead one or one that fell off the mountain does not |
@@ -269,6 +271,9 @@ needle and is knocked down again and again. The needles are 24 cm long and 1.5 c
 | The last stretch (the Caldera's statue → the campfire that opens the Kiln) | only the Caldera's eruptions above | **every 2–6 s** while a scout is on it, landing all over it, each away from the last few *(17)*; none within **20 m** of that campfire or the statue (the Caldera's other eruptions keep off too) |
 | Each eruption | burns 35 s; heat zones on the column at 0, 15 and 27 m up, each a pair: a mild one (1/s) that grows to 15 m over the first 7 s and stays, and a strong one (15/s) that only grows to 15 m from about 20 s, holds 23–28 s and shrinks away by 31 s | each zone ×4 *(17)*, ×1.5 *(14)*, measured 4 m from the column: nothing for the first 3 s, then **6 heat/s** for each mild zone reaching you (usually 1–2) until about 21 s, then at its height (the strong zones: the ground one within 15 m, the one 15 m up within about 5 m of the column) **20 heat/s** however many reach you *(17)*, from about 21 to 30 s |
 
+At ascent 25 these eruptions break out everywhere else too (but for the Kiln and the Nadir), inside the Citadel's tower as
+well, one to six at a time and three quarters as hard, with cold instead of heat at night; see [the ascents](ascents.md).
+
 ### Condors
 | | Game | Ultimate Ascent at 24 |
 |---|---|---|
@@ -288,7 +293,7 @@ needle and is knocked down again and again. The needles are 24 cm long and 1.5 c
 
 | | Game | Ultimate Ascent at 24 |
 |---|---|---|
-| Rising lava | starts after 180 s, reaches the top in 1,200 s | starts after **30 s**, rises in **700 s** *(9)* |
+| Rising lava | starts after 180 s, reaches the top in 1,200 s | starts after **30 s**, rises in **600 s** *(9)* |
 | Heat above the rising lava | up to 1.5 every 0.25 s, fading over 10 m (≈5/s on the bar) | ×1.5 *(14)*, lost to the 2.5-point steps (still ≈5/s) |
 | Touching the lava | 25 injury + 25 heat (at most 1/s), pushed up | **100 injury and 200 heat** → **fatal** *(24)* |
 | Burning (magma) rocks | as in the Caldera | as in the Caldera |
@@ -312,17 +317,17 @@ needle and is knocked down again and again. The needles are 24 cm long and 1.5 c
 | Spawn | every 60–180 s (counted while no ghost is out) near a scout who is alone (nobody within 15 m), 30 m ahead (±10) | **every 30 s**, for the leading scout **alone or in a group** |
 | Attack | rolls toward the nearest scout; arms within 7 m of its middle (about 3.5 m from its body), then stops chasing and explodes 2.1 s later (everyone over 9.1 m away within 1.5 s stops it, and the countdown starts over); lives 30 s | explodes **1.5 s** after arming (no way back after **0.9 s**); lives **50 s** |
 | Defence | lit bell towers (11 m) repel it and burn it (3 s); a lit Faerie Lantern (7 m) the same; the Lantern and the Torch do nothing | lit bell towers and Faerie Lanterns push it back until it is out of blast range of the scouts they protect (their reach + 10 m), and **do not burn it**; it cannot arm while pushed. A **burning Torch** in a scout's hands does the same within 4.5 m of it *(9)* |
-| Explosion | within 10 m: **blind 20 s**, cold 35, knockback 1600 (tilted up), knocked down 4 s, landing damage capped at 7.5 for 8 s | within **8 m** (on every ascent): **blind 50 s**, **60 cold**, knockback **×1.5**, knocked down 12 s **and drowsiness up to passing out** → **fatal** *(24)* |
+| Explosion | within 10 m: **blind 20 s**, cold 35, knockback 1600 (tilted up), knocked down 4 s, landing damage capped at 7.5 for 8 s | within **9 m** (below 17: **8 m**): **blind 50 s**, **60 cold**, knockback **×1.5**, knocked down 12 s **and drowsiness up to passing out** → **fatal** *(24)* |
 
 ### Small spirits
 | | Game | Ultimate Ascent at 24 |
 |---|---|---|
-| What they do | decoration: they drift through the sleep fog | while the big ghost is away, each scout in the fog has a **35%** chance every **15–20 s** *(17)* that one comes for them, for the first time at a random moment of their first minute in it; pink, yellow, green, blue or violet, seen by everyone and heard up to 80 m off |
+| What they do | decoration: they drift through the sleep fog | while the big ghost is away, each scout has a **50%** chance every **15–20 s** *(17)* that one comes for them: for the first time at a random moment of their first minute in the fog, from then on above the fog too, anywhere in the Gloom; pink, yellow, green, blue or violet, seen by everyone and heard up to 80 m off |
 | Cold | — | it circles the scout for 3–4 s: **2.5 cold** a second |
 | Dizziness | — | meanwhile it spins the scout round the way it flies, by 275–415° a second: **2–4½ full turns**, any angle between (your mouse still works) |
-| Flight | — | and flings them about: a couple of metres up, from side to side as fast as it flies itself (11–17 m/s), never more than **10 m** from where they were, and down again somewhere else, 5 m or more away wherever there is a place for that. No fall damage, also if it has to let go of them on the way (passed out, or knocked down by something else). Only circles and spins where there is no room, or while a fly trap, a web or the Scoutmaster has hold of them |
-| White fog | — | closes in from halfway through its circles and stays until **6 s** after it is gone (about 9 s in all): you see only **2 m**, in dense white fog that nobody else sees, not even someone watching you |
-| Defence | — | out of the fog, or where a lit bell tower or a burning Portable Stove keeps the fog off, none come (one that is already there stays with you to its end); nor once you have reached the stairs up to the Citadel, until you go into the fog again |
+| Flight | — | and flings them about: a couple of metres up, from side to side as fast as it flies itself (11–17 m/s), never more than **10 m** from where they were, and down again somewhere else, 5 m or more away wherever there is a place for that. No fall damage, also if it has to let go of them on the way (passed out, knocked down by something else, or torn away by firing their own Rescue Claw). They can use what they hold meanwhile; only the rope cannons and the Chain Launcher want firm ground. Only circles and spins where there is no room, or while a fly trap, a web or the Scoutmaster has hold of them |
+| White fog | — | closes in from halfway through its circles and stays until **6 s** after it is gone (about 9 s in all): you see only **2 m**, or **4 m** within 7.5 m of a lit lamp, a burning Portable Stove or a campfire (less and less up to 12.5 m), in dense white fog that nobody else sees, not even someone watching you |
+| Defence | — | where a lit bell tower (11 m), a lit Faerie Lantern (7 m) or a burning Portable Stove protects you, none come (one that is already there stays with you to its end); nor once you have reached the stairs up to the Citadel, until you go into the fog again |
 
 ### Carnivorous plants (Venus fly traps)
 | | Game | Ultimate Ascent at 24 |
@@ -336,7 +341,7 @@ needle and is knocked down again and again. The needles are 24 cm long and 1.5 c
 | | Game | Ultimate Ascent at 24 |
 |---|---|---|
 | Gloom fog | 0.9 drowsiness/s (lit bell towers protect, and so does a lit Portable Stove within 7 m — but because of a game bug, for the scouts present when it was placed only after it burned out, and then for good) | **2.5 drowsiness/s** *(18)* (×1.3 *(14)* below 18); drowsiness heals at 1 a second in the Gloom (game: 2.5) *(16)*, at night too (there is no night here); the stove bug is fixed, on every ascent: a stove protects while it burns, **30 s** *(15)*, and not after |
-| Upper fog | — | once a minute for **25 s** a light-blue fog too dense to see through fills everything above the sleep fog *(18)*: no damage, but you see only **4 m**, or **9 m** within 7.5 m of a lit lamp, a burning Portable Stove or a campfire (less and less up to 12.5 m); gone for a scout who has reached the stairs up to the Citadel, until they go into the sleep fog again |
+| Upper fog | — | once a minute for **25 s** a light-blue fog too dense to see through fills everything above the sleep fog *(18)*, with the sound the game's fog clears with once a campfire is lit: no damage, but you see only **4 m**, or **9 m** within 7.5 m of a lit lamp, a burning Portable Stove or a campfire (less and less up to 12.5 m); gone for a scout who has reached the stairs up to the Citadel, until they go into the sleep fog again (at ascent 25 its other fog, 25 s of every 80 s, takes over there) |
 | Shooting your way out | the Rescue Claw, the rope cannons and the Chain Launcher reach out of the fog from inside it | nothing you shoot in the fog gets past its surface *(15)*: the Rescue Claw can't be fired at anything above it and its pull can't swing you out, ropes and chains end at least 1 m below it, the Anti-Zooka's bubble and the Blowgun's dart stay in the fog; a teammate above the fog can still pull you out with the claw |
 | Early Worm (eaten) | removes 100 drowsiness, 5 hunger | removes **50** *(15)*, 2.5 hunger *(15)* |
 | Early Worm (lying about) | stays where it lies | seen lying close by (within 15 m, in view), it brings a **raven** three times in four: it flies in, lands beside it and eats it *(17)* |
@@ -352,11 +357,21 @@ needle and is knocked down again and again. The needles are 24 cm long and 1.5 c
 | | Game | Ultimate Ascent at 24 |
 |---|---|---|
 | Shot | fires along its line up to 80 m at the first scout in it; 3 shots, 8 s apart, then empty for good; a swinging spike ball crossing its line sets it off too; a loose thing in its line (a dropped backpack) takes the shot instead of the scout behind it | **never runs out**, fires every **0.5 s**; spike balls no longer set it off *(9)*; a loose thing still shields the scout behind it |
-| In the narrow corridor from the last campfire into the Citadel | none (one on a single map) | **13**: one in every 2.9 m of its 38 m, six in one wall and seven in the other. Eight or nine of them shoot at the height of a standing scout (0.95–1.95 m over the ground you walk on, slabs included; crouching takes you under those from 1.65 m), four or five over their head (35% on average), up to 5.7 m (a little over half the corridor's height). They keep clear of the bricks and slabs lying about; the places are picked anew each climb and are the same for everyone *(17)* |
-| Warning line | green dust from the opening to where the arrow would land | only **5 m** out of the opening, but all the way for **3 s in every 20** (the same moment for everyone) |
+| In the narrow corridor from the last campfire into the Citadel | none (one on a single map) | **30 in 15 pairs**: one pair in every 2.5 m of its 38 m, the two facing each other from wall to wall. They share one line and shoot at the same moment, so a line costs **two arrows, 30** on the bar, and doesn't push you (the two pushes cancel out); a loose thing in it shields you from one of the two only. Eight or nine of the 15 lines are at the height of a standing scout (0.95–1.95 m over the ground you walk on, slabs included; crouching takes you under those from 1.65 m), six or seven over their head, up to 5.7 m (a little over half the corridor's height). They keep clear of the bricks and slabs lying about; the places are picked anew each climb and are the same for everyone *(17)* |
+| Warning line | green dust from the opening to where the arrow would land | only **3 m** out of the opening, but all the way for **3 s in every 20** (the same moment for everyone) |
 | A trap inside a platform | shoots straight through the platform it is set in (a look along its line starts inside it and does not see it) | holds its fire and shows no line, on every ascent |
 | Hit | 1 arrow = **7.5** on the bar (Arrow), knockback 30 | 1 arrow = **15**, knockback **60** |
 | Pulling an arrow out | 12.5 injury | **25 injury** |
+
+### Rain of arrows
+| | Game | Ultimate Ascent at 24 |
+|---|---|---|
+| When | — | announced **30–45 s** after the gloom starts to rise, and every **80 s** from then on, as the rising gloom is, with a fanfare instead of its sound and the words in the arrows' colour; **3 s** later arrows fall for **8 s** *(18)*, the same moment for everyone. Over for good once every living scout is in the round room on top of the tower (the one with the stairs to the peak) or higher |
+| Where | — | outside only: in the ring round the tower and past the outer walls, never inside the tower or in the narrow corridor into the Citadel (the announcement shows there too) |
+| Arrows | — | 14 waves, each out of sections of the sky (3 × 3 m) the last one left alone. They come from **50 m** over your head, fall at **20 m/s** and stick in the first thing they meet |
+| Hit | — | as a trap's arrow: **15** on the bar, **25 injury** to pull it out. Whoever stands in the open takes about **three** in one rain (one to four), and next to nobody none |
+| Shelter | — | anything solid over you, however high up: a rock, a beam, a floor |
+| Afterwards | — | the arrows that hit nobody are gone within 1.5 s |
 
 ### Traps
 | | Game | Ultimate Ascent at 24 |
@@ -375,7 +390,7 @@ needle and is knocked down again and again. The needles are 24 cm long and 1.5 c
 |---|---|---|
 | Where | about one per Citadel map (Central Tower), with a chest of its own (it shows) | the same, looking like an **ordinary chest**, plus **35% of the ordinary chests in the Citadel**, picked anew each climb (they keep their loot, like the game's mimics) |
 | Opening | releases sleeping gas for 10 s within 10 m: 5 drowsiness every 0.5 s (10/s) → 100 in 10 s | gas with **5 drowsiness + 2.5 poison + 2.5 spores every 0.5 s** (20/s in all) for 10 s; opening any suitcase also hurts for **10 injury** *(21)*; staying in the gas = passing out = **death** *(24)* |
-| Rising gloom | 0.9 drowsiness/s with your head in it (lit bell towers, campfires, stoves, candles and Faerie Lanterns keep it off); starts after 150 s, rises in 1,200 s | **5 drowsiness/s** *(18)* (×1.3 *(14)* below 18); starts after **30 s**, reaches the top in **700 s**, as the Kiln's lava *(9)* |
+| Rising gloom | 0.9 drowsiness/s with your head in it (lit bell towers, campfires, stoves, candles and Faerie Lanterns keep it off); starts after 150 s, rises in 1,200 s | **5 drowsiness/s** *(18)* (×1.3 *(14)* below 18); starts after **30 s**, reaches the top in **600 s**, as the Kiln's lava *(9)* |
 
 ## Nadir
 
@@ -393,7 +408,7 @@ needle and is knocked down again and again. The needles are 24 cm long and 1.5 c
 | Needs | at least 2 scouts | same; a Looker can send him after anyone, solo too |
 | Picking a target | every 30 s a 10% chance: the highest scout, if more than 100 m above the next one and below 825 m | **also**: he hunts a scout who has been 150 m ahead of someone with nobody within **35 m** for **5 s**, for **70 s** (not within 10 s of anyone spawning, being revived or being warped) *(11, 17)* |
 | Giving up | when another scout is within 15 m of his target, or the target is no longer the highest by 80 m | another scout within **35 m**, on every ascent; ascent 11's hunt ends at once when that happens, and when nobody else is left up. A hunt called by the **Scoutmaster's Bugle** (180 s; game: 120) or by a **Looker** (70 s) goes on for its whole time whoever is near |
-| Chase | teleports to 50–70 m from the target when farther than 80 m (unseen, every 5 s+); grabs within 3 m; walks only straight at the scout, pushing at whatever is in between; under a scout he cannot reach straight he turns round until, out of sight for 30 s, he teleports | same, but held up for 1.3 s by something in between he finds a **path round it** (steps, drops and walls he can climb included); stuck below the scout (no nearer for 6 s, or right under them for 1.5 s) he finds a **way up**: a rope (the map's or a scout's), a vine or a chain whose top comes near them, higher ground nearby to drop down to them from, or the side of what they stand on (a small tree, a rock). He **jumps** like a scout over what is in his way, up at a scout just out of reach and across gaps, and grabs in the air too *(17)* |
+| Chase | teleports to 50–70 m from the target when farther than 80 m (unseen, every 5 s+); grabs within 3 m; walks only straight at the scout, pushing at whatever is in between; under a scout he cannot reach straight he turns round until, out of sight for 30 s, he teleports | same, but held up for 1.3 s by something in between he finds a **path round it** (steps, drops and walls he can climb included); stuck below the scout (no nearer for 6 s, or right under them for 1.5 s) he finds a **way up**: a rope (the map's or a scout's), a vine or a chain whose top comes near them (he climbs it hand over hand), higher ground nearby to drop down to them from, or the side of what they stand on (a small tree, a rock). He **jumps** like a scout over what is in his way, up at a scout just out of reach and across gaps, and grabs in the air too *(17)* |
 | Grab | a scout on a piton, a rope or a vine stays on it: he shakes them for good, with no throw and no harm | his grab takes them off it and they cannot take hold again while he holds them (on every ascent) |
 | Throw | holds you 3.2 s, throws you toward the biggest drop (force 1500 × 0.7–1.0), knocked down 1 s, **30 injury** | same, plus **4 curse** per throw *(11)*; the fall damage after the throw makes you 60 drowsy *(12)*: with the throw's 30 injury and your 20 curse → **fatal** *(24)*; a death curses all the others, the dead too *(11)*: **7.5 / 5 / 2.5** with ≤2 / ≤4 / more players |
 

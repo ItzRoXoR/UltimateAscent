@@ -10,27 +10,27 @@ namespace UltimateAscent.Features;
 
 /// <summary>
 /// Ascent 17 (the user's, 2026-12-23): the small spirits of the Gloom's sleepy fog, only decoration in the game, come for
-/// the scouts in it to make them dizzy. While the big ghost is not about, there is a 35% chance every 15-20 s that one appears
+/// the scouts in it to make them dizzy. While the big ghost is not about, there is a 50% chance every 15-20 s that one appears
 /// beside a scout. It circles them for 3-4 s, one way round or the other, and chills them by 2.5 for every second of that. It spins the
 /// scout round along with it, look and body, and flings them from side to side through the air (<see cref="SpiritFlight"/>),
 /// so that they can tell neither which way they face at the end nor where they are. White fog closes in on them from halfway
-/// on: until 6 s after the spirit is gone, their player sees no farther than 2 m.
-/// Only time a scout spends in the sleepy fog counts: the first check comes at a random moment of their first minute in
-/// there, so the spirits do not come for everyone at once. Where a lit bell tower or a stove keeps the fog off, the time
-/// stands still, as it does out of the fog. Whoever has reached the stairs up to the Citadel is left alone until they come
-/// into the fog again (<see cref="GloomStairs"/>).
+/// on: until 6 s after the spirit is gone, their player sees no farther than 2 m, or 4 m with a light close by.
+/// The first check comes at a random moment of the first minute a scout spends in the sleepy fog, so the spirits do not come
+/// for everyone at once. From then on they find that scout out of the fog too, anywhere in this Gloom (the user, 2026-12-25).
+/// Where a lit bell tower, Faerie Lantern or stove protects them, the time stands still. Whoever has reached the stairs up to
+/// the Citadel is left alone until they come into the fog again (<see cref="GloomStairs"/>).
 /// <para>Every player's game calls them for its own scout, and chills and blinds it. How one looks, sounds and flies, and what
 /// it does with the scout, is picked there once and told to the others, so every player sees and hears the same.</para>
 /// </summary>
 internal static class GloomSpirits
 {
-    /// <summary>The first check comes within this much time in the fog, each next one this long after the one before (seconds).</summary>
+    /// <summary>The first check comes within this much time in the fog, each next one this long after the one before, in it or not (seconds).</summary>
     internal const float FirstWithin = 60f;
     internal const float LeastWait = 15f;
     internal const float MostWait = 20f;
 
-    /// <summary>How likely a check brings one (the user, 2026-12-24); for the tests, every one of them can.</summary>
-    internal const float Chance = 0.35f;
+    /// <summary>How likely a check brings one (the user, 2026-12-26; 35% before); for the tests, every one of them can.</summary>
+    internal const float Chance = 0.5f;
     internal static bool Sure;
 
     /// <summary>
@@ -51,6 +51,12 @@ internal static class GloomSpirits
     /// <summary>For so long after it has disappeared, their player sees only so far: white fog all around, on nobody else's screen.</summary>
     internal const float BlindSeconds = 6f;
     internal const float BlindSight = 2f;
+
+    /// <summary>And so far with a lit lamp or a burning fire close by, the same ones and as close as in the upper fog (the user, 2026-12-25).</summary>
+    internal const float LampSight = 4f;
+
+    /// <summary>How quickly the sight widens and narrows with it (metres a second).</summary>
+    private const float LampPace = 2.5f;
 
     /// <summary>It closes in from this distance from halfway through the spirit's circling to its end, and clears within this time.</summary>
     private const float BlindFrom = 15f;
@@ -87,8 +93,11 @@ internal static class GloomSpirits
     /// <summary>It has let go of its scout before the end of their flight.</summary>
     private const string LetGo = "spiritdrop";
 
-    /// <summary>The time left in the fog until the next check, once the scout has been in it.</summary>
+    /// <summary>The time left until the next check, once the scout has been in the fog.</summary>
     internal static float? Wait;
+
+    /// <summary>The Gloom in which this player's scout has had their first check (<see cref="GloomStairs.Gloom"/>).</summary>
+    private static object known;
 
     /// <summary>The spirits there are on this game right now, for the tests.</summary>
     internal static readonly List<Spirit> Around = new List<Spirit>();
@@ -97,6 +106,9 @@ internal static class GloomSpirits
     internal static float Blind { get; private set; }
     internal static float BlindUntil;
     internal static float BlindCloses = 1f;
+
+    /// <summary>How far one sees in it, once it has closed in: more with a light close by.</summary>
+    internal static float Sees { get; private set; } = BlindSight;
     internal static readonly DenseFog White = new DenseFog("Spirit Fog", new Vector4(1f, 1f, 1f, 1f), DrawWhite);
 
     private static Material look;
@@ -118,9 +130,11 @@ internal static class GloomSpirits
     internal static void Reset()
     {
         Wait = null;
+        known = null;
         Around.Clear();
         White.Reset();
         Blind = BlindUntil = preparing = 0f;
+        Sees = BlindSight;
         prepared = 0;
         softly = false;
         if (look != null)
@@ -185,13 +199,16 @@ internal static class GloomSpirits
         Character scout = Character.localCharacter;
         bool blind = Time.time < BlindUntil && scout != null && scout.data.fullyConscious;
         Blind = Mathf.MoveTowards(Blind, blind ? 1f : 0f, Time.deltaTime / (blind ? BlindCloses : BlindClears));
+        Sees = Blind > 0f && scout != null ? Mathf.MoveTowards(Sees, Mathf.Lerp(BlindSight, LampSight, GloomUpperFog.Light(scout.Center)), LampPace * Time.deltaTime) : BlindSight;
         Softly(scout);
         if (!On)
         {
             return;
         }
         Prepare();
-        if (!InTheFog(scout) || GloomStairs.Reached(scout))
+        object gloom = GloomStairs.Gloom(scout);
+        bool due = InTheFog(scout) || (known != null && known == gloom && Exposed(scout));
+        if (!due || GloomStairs.Reached(scout))
         {
             return;
         }
@@ -201,6 +218,7 @@ internal static class GloomSpirits
             return;
         }
         Wait = Random.Range(LeastWait, MostWait);
+        known = gloom;
         if ((Sure || Random.value < Chance) && !A17_GloomGhost.About && Look() != null)
         {
             Call(scout);
@@ -238,14 +256,17 @@ internal static class GloomSpirits
             return;
         }
         Transform eye = MainCamera.instance.transform;
-        White.Show(eye.position, eye.forward, eye.position, Mathf.Lerp(BlindFrom, BlindSight, 1f - (1f - Blind) * (1f - Blind)), Mathf.Clamp01(Blind * 2.5f));
+        White.Show(eye.position, eye.forward, eye.position, Mathf.Lerp(BlindFrom, Sees, 1f - (1f - Blind) * (1f - Blind)), Mathf.Clamp01(Blind * 2.5f));
+    }
+
+    /// <summary>Awake, with no light protecting them, while there is a sleepy fog at all (True Final Ascent's Freeze clears it).</summary>
+    private static bool Exposed(Character scout)
+    {
+        return scout != null && scout.data.fullyConscious && !Compat.Tfa.FreezeClearsFog && !GloomSafeZone.CharacterProtectedFromStatus(scout, out _, out _);
     }
 
     /// <summary>Awake and in the sleepy fog, with nothing keeping it off.</summary>
-    internal static bool InTheFog(Character scout)
-    {
-        return scout != null && scout.data.fullyConscious && scout.Center.y < GloomUpperFog.SleepyFogTop && !GloomSafeZone.CharacterProtectedFromStatus(scout, out _, out _);
-    }
+    internal static bool InTheFog(Character scout) => Exposed(scout) && scout.Center.y < GloomUpperFog.SleepyFogTop;
 
     /// <summary>A spirit comes for a scout of this player's, seen by everyone.</summary>
     internal static void Call(Character scout)

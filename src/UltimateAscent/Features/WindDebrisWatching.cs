@@ -189,6 +189,7 @@ internal static partial class WindDebris
                 piece.velocity = velocity;
                 piece.sink = flying[i + 8];
                 piece.landedAt = -1f;
+                piece.free = 0f;
                 continue;
             }
             if (scout != Character.observedCharacter || kind < Kind.Needle || kind > Kind.Rock || pieces.Count(p => p.seen) >= MostNeedles + MostPieces)

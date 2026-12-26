@@ -195,8 +195,8 @@ internal static class WeatherPhases
         zone.windActive = state.active && state.Remaining(now) > 0.0;
         zone.untilSwitch = (float)state.Remaining(now);
         zone.timeUntilNextWind = state.duration;
-        // A little up the mountain, as the game's storms blow: where True Final Ascent's Builder goes down it, that is the other way.
-        zone.currentWindDirection = Vector3.Lerp(Vector3.right * state.direction, Compat.Tfa.Descending ? Vector3.back : Vector3.forward, 0.2f).normalized;
+        // A little up the mountain, as the game's storms blow: where True Final Ascent's Builder goes down it, that is the other way. (And along the Citadel's corridor.)
+        zone.currentWindDirection = StormsInside.Through(Vector3.Lerp(Vector3.right * state.direction, Compat.Tfa.Descending ? Vector3.back : Vector3.forward, 0.2f).normalized);
         zone.hasBeenActiveFor = zone.windActive ? Mathf.Max(0f, (float)state.Elapsed(now) - Time.deltaTime) : 0f;
         zone.currentForceMult = Mathf.Clamp01(zone.windActive ? (float)state.Elapsed(now) : 1f - (float)state.Elapsed(now));
         zone.StormProgress = zone.windActive ? Mathf.Clamp01(1f - zone.untilSwitch / state.duration) : 0f;

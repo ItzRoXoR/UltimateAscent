@@ -14,7 +14,7 @@ namespace UltimateAscent.Features;
 /// explodes 1.5 s after it arms (the game: 2.1 s); getting away from it stops that only in the first
 /// 0.9 s (the game: 1.5 s). Its burst chills for 60 and blinds for 50 s (see <see cref="A17_Hazards"/>).
 /// Lit bell towers push it back out of blast range of the scouts they protect, and no longer burn it.
-/// On every ascent its burst reaches 8 m (the game: 10 m). The ghosts True Final Ascent's weathers conjure stay TFA's.
+/// Its burst reaches 9 m, and below ascent 17 only 8 m (the game: 10 m). The ghosts True Final Ascent's weathers conjure stay TFA's.
 /// </summary>
 internal static class A17_GloomGhost
 {
@@ -30,8 +30,9 @@ internal static class A17_GloomGhost
     /// <summary>How long after it arms the ghost can still be stopped by getting away from it.</summary>
     private const float NoGoingBackSeconds = 0.9f;
 
-    /// <summary>How far the ghost's burst reaches, on every ascent (the game: 10 m).</summary>
+    /// <summary>How far the ghost's burst reaches below ascent 17 and in custom runs, and from 17 on (the game: 10 m; the user, 2026-12-25).</summary>
     internal const float BurstReach = 8f;
+    internal const float BurstReachFrom17 = 9f;
 
     /// <summary>How far beyond their reach lit bell towers push the ghost back: clear of its burst.</summary>
     private const float PushedBeyond = 10f;
@@ -91,8 +92,8 @@ internal static class A17_GloomGhost
     }
 
     /// <summary>
-    /// On every ascent, and in custom runs, the ghost's burst reaches 8 m, for scouts and loose items alike (each game sets
-    /// off its own copy of it). Its shockwave is every explosion's and grows far past either reach, so it stays.
+    /// The ghost's burst reaches 9 m from ascent 17, and 8 m below it and in custom runs, for scouts and loose items alike (each
+    /// game sets off its own copy of it). Its shockwave is every explosion's and grows far past either reach, so it stays.
     /// </summary>
     [HarmonyPatch(typeof(AOE), nameof(AOE.Explode))]
     private static class ShorterBurst
@@ -101,7 +102,7 @@ internal static class A17_GloomGhost
         {
             if (A17_Hazards.IsGhostBlast(__instance) && !Compat.Tfa.Spawned(__instance) && !Compat.Tfa.Causing)
             {
-                __instance.range = BurstReach;
+                __instance.range = On ? BurstReachFrom17 : BurstReach;
             }
         }
     }

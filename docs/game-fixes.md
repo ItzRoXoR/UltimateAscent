@@ -68,8 +68,9 @@ On every ascent (and below 9), the mod fixes these bugs and exploits of the game
   bounce, not the long fall's, and a scout rising from a bounce keeps their air drag however late they go limp.
 * A **backpack fired from the Scout Cannon** flies off without the scout in the tube.
 * The **Scoutmaster** pulls a scout off a piton, a rope or a vine (he shook them forever); his throw never breaks
-  off; he no longer turns round and round under a scout above him. His **Bugle** works for a scout he is already
-  after (it did nothing), and then he stays on them for its whole time, whoever is near.
+  off; after it he stays where he is (every other time his own hand dragged him after the scout, off a ledge too); he
+  no longer turns round and round under a scout above him. His **Bugle** works for a scout he is already after (it did
+  nothing), and then he stays on them for its whole time, whoever is near.
 * **The host dropping out** (a crash, a lost connection) no longer costs the others their items. Only the host's game
   makes a dropped item and hands out one picked up, and it takes several seconds (up to a minute if their game has
   frozen) until a host who is gone is noticed and another player takes over. What was dropped in between was lost for

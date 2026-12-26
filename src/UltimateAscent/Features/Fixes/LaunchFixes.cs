@@ -213,6 +213,8 @@ internal static class LaunchFixes
     /// <summary>A bounce's flight: this long after a mushroom bounced a scout, while they rise.</summary>
     private const float BounceFlightSeconds = 2.5f;
 
+    internal static bool InBounceFlight(CharacterData data) => Time.time - data.lastBouncedTime < BounceFlightSeconds;
+
     /// <summary>For the tests: physics steps a limp scout rising from a bounce kept their drag.</summary>
     internal static int LimpFlightDragKept;
 
@@ -226,7 +228,7 @@ internal static class LaunchFixes
                 return;
             }
             CharacterData data = ___character.data;
-            if (data.currentRagdollControll < 1f && Time.time - data.lastBouncedTime < BounceFlightSeconds && __instance.Rig != null && __instance.Rig.linearVelocity.y > 0f)
+            if (data.currentRagdollControll < 1f && InBounceFlight(data) && __instance.Rig != null && __instance.Rig.linearVelocity.y > 0f)
             {
                 // As in control: the drag the game fades out as a scout goes limp.
                 ignoreRagdoll = true;

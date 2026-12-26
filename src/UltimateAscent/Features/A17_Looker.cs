@@ -115,7 +115,7 @@ internal static class A17_Looker
                 __instance.hasChecked = true;
             }
             Transform eye = MainCamera.instance.transform;
-            __instance.pivot.LookAt(eye.position);
+            Face(__instance.pivot, eye.position);
             if (__instance.neverReturn)
             {
                 __instance.selfDestructCounter -= Time.deltaTime;
@@ -145,6 +145,25 @@ internal static class A17_Looker
                 __instance.view.RPC("RPCA_CodeRed", RpcTarget.AllBuffered);
             }
             return false;
+        }
+    }
+
+    /// <summary>One farther off than this (m) turns only once it is off by so many degrees.</summary>
+    private const float FarOff = 60f, TurnsFrom = 0.5f;
+
+    /// <summary>For the tests: each turns in every frame.</summary>
+    internal static bool EveryFrame;
+
+    /// <summary>
+    /// It turns to the player's eyes, as in the game; but told so in every frame, fourteen of them (of five bending skins each, all over
+    /// the mountain) kept the engine busy for turns nobody could see (how they move is up to <see cref="FarAnimations"/>).
+    /// </summary>
+    private static void Face(Transform pivot, Vector3 eye)
+    {
+        Vector3 to = eye - pivot.position;
+        if (to.sqrMagnitude < FarOff * FarOff || EveryFrame || !Plugin.SmootherGame.Value || Vector3.Angle(pivot.forward, to) > TurnsFrom)
+        {
+            pivot.LookAt(eye);
         }
     }
 

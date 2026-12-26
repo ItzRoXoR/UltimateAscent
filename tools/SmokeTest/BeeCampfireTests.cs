@@ -36,14 +36,16 @@ internal sealed partial class Runner
             Info("the bees-after-the-campfire check is skipped", campfire == null ? "no unlit campfire at the end of the Tropics" : $"the climb is at {Map.CurrentPlace}, not the Tropics");
             yield break;
         }
-        // Beside the fire, where the scouts sit by it.
-        Vector3 away = local.Center - campfire.transform.position;
-        away.y = 0f;
-        Vector3 standAt = campfire.transform.position + (away.sqrMagnitude > 0.01f ? away.normalized : Vector3.forward) * 1.6f + Vector3.up;
+        // Beside the fire, where the scouts sit by it, on its most level side: on another the rock may go down steeply.
+        Vector3 fire = campfire.transform.position;
+        float Uneven(Vector3 way) => new[] { 1.6f, 3f, 4.5f }.Max(off =>
+            Physics.Raycast(fire + way * off + Vector3.up * 2f, Vector3.down, out RaycastHit under, 12f, HelperFunctions.terrainMapMask) ? Mathf.Abs(under.point.y - fire.y) : 12f);
+        Vector3 side = Enumerable.Range(0, 24).Select(i => Quaternion.Euler(0f, i * 15f, 0f) * Vector3.forward).OrderBy(Uneven).First();
+        Vector3 standAt = fire + side * 1.6f + Vector3.up;
         local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, standAt, false);
         yield return new WaitForSeconds(1.5f);
         bool tropicsGround = A17_BeeAmbush.InTropics(local);
-        Info("by the Tropics' campfire", $"ground {GroundBiome(local)}, in the Tropics for the bees {tropicsGround}");
+        Info("by the Tropics' campfire", $"ground {GroundBiome(local)}, in the Tropics for the bees {tropicsGround}; {Vector3.Distance(local.Center, fire):0.0} m from it, the ground there within {Uneven(side):0.0} m of level");
 
         float original = clock.timeOfDay;
         float chance = A17_BeeAmbush.Chance;
@@ -52,6 +54,15 @@ internal sealed partial class Runner
         Protect(true);
         try
         {
+            // First an ambush in the Tropics themselves, among their own sounds.
+            A17_BeeAmbush.HeldOff = true;
+            yield return BuzzesFirst("Tropics");
+            foreach (BeeSwarm tried in FindObjectsByType<BeeSwarm>(FindObjectsSortMode.None).Where(A17_BeeAmbush.IsSent).ToList())
+            {
+                PhotonNetwork.Destroy(tried.gameObject);
+            }
+            yield return null;
+
             // The night's check gives the scout a moment (not set upon yet today); a swarm is out on them. The clock is put
             // just before the night with the moments it goes by passed over (the climb's own day roll would bring a swarm
             // and leave the night without a roll).
@@ -72,7 +83,7 @@ internal sealed partial class Runner
             A17_BeeAmbush.HeldOff = true;
             A17_BeeAmbush.Spawn(local);
             yield return new WaitForSeconds(0.5f);
-            BeeSwarm swarm = FindObjectsByType<BeeSwarm>(FindObjectsSortMode.None).FirstOrDefault(b => A17_BeeAmbush.IsAmbush(b) && !ScatteredBees.IsWaiting(b) && b.currentAggroCharacter == local);
+            BeeSwarm swarm = FindObjectsByType<BeeSwarm>(FindObjectsSortMode.None).FirstOrDefault(b => A17_BeeAmbush.IsAmbush(b) && !ScatteredBees.IsWaiting(b) && A17_BeeAmbush.SentAfter(b) == local);
             int calledOff = A17_BeeAmbush.CalledOff;
             int dropped = A17_BeeAmbush.MomentsAfterFire;
             Step("light the Tropics' campfire", () => campfire.Interact_CastFinished(local));

@@ -3,7 +3,8 @@
 [Ultimate Ascent](../README.md) documentation.
 
 The settings are in `BepInEx/config/UltimateAscent.cfg`. They can be changed in the main menu and at the airport only;
-during a run they are locked (in ModConfig's menu their rows are greyed out then, with a note).
+during a run they are locked (in ModConfig's menu their rows are greyed out then, with a note). Only the Brightness Boost
+can be changed at any time.
 
 | Section | Setting | Default | |
 |---|---|---|---|
@@ -26,5 +27,6 @@ during a run they are locked (in ModConfig's menu their rows are greyed out then
 | Mobs | New Mobs | true | The mod's new creatures live in regular runs on every ascent: crabs on the beach, snakes in the Tropics and mountain goats in the Alps. Below ascent 17 all they do is half as strong (half the injury, poison and knockback, knocked down or paralysed half as long) and snakes chase a third slower. Off: none of them appears. Custom runs have a switch for each among the Custom Run screen's threats instead (on by default), and there they are half as strong unless the run picks ascent 17 or higher. The host's switch applies to everyone |
 | Interface | Carry Players with X | true | An unconscious player is picked up onto your back, and put down again, with **X** instead of E. E then gets at what is stuck in them (needles, ticks) without picking them up. Off: E does both, as in the game (it always does on a gamepad, which has no X). Each player's own |
 | Interface | Effect Icons | true | The icons above the stamina bar for the mod's new effects: the Climbing Chalk's chalked hand and a tree snake's paralysis drop (with its time left). Off: neither shows; the effects still work. Each player's own |
-| Performance | Smoother Game | true | Fewer freezes. Sounds and creatures are got ready behind the loading screen, maps load faster, the next part of the mountain appears bit by bit behind the fog after a campfire, the game's memory is cleaned up while you stand still, and zombies cost less: one lying asleep is left alone until something touches or wakes it. Nothing looks, sounds or plays differently. Off: all of it goes as in the game. Each player's own |
+| Interface | Brightness Boost | 0 | Makes the dark parts of the picture brighter, for monitors that show the game too dark: 0 is the game's own picture, 100 the brightest. Black stays black and white stays white; the menus and the bars don't change. It is also a slider in the game's own settings, under Graphics, and can be changed during a run too. Each player's own |
+| Performance | Smoother Game | true | More frames per second and fewer freezes. Rocks and plants are drawn in groups instead of one by one, sounds and creatures are got ready behind the loading screen, maps load faster, the next part of the mountain appears bit by bit behind the fog after a campfire, the game's memory is cleaned up while you stand still, and whatever nobody sees, hears or touches (a sleeping zombie, a chest far off, an item lying on the ground) takes next to no time. Nothing sounds or plays differently, and it looks the same but for one thing: a rock or plant that turns into a finer model as you come closer does so at once, where the game shows both for half a second. Off: all of it goes as in the game. Each player's own |
 | Debug | Verbose Logging | false | Extra log lines |

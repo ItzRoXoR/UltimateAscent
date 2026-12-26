@@ -25,7 +25,7 @@ public sealed class Plugin : BaseUnityPlugin
 {
     public const string Guid = "UltimateAscent";
     public const string Name = "Ultimate Ascent";
-    public const string Version = "1.7.0";
+    public const string Version = "1.7.1";
 
     internal static ManualLogSource Log;
     internal static Plugin Instance;
@@ -80,6 +80,9 @@ public sealed class Plugin : BaseUnityPlugin
     /// <summary>Off: no icons above the stamina bar for the Climbing Chalk's effect and a tree snake's paralysis.</summary>
     internal static ConfigEntry<bool> EffectIcons;
 
+    /// <summary>The picture's dark tones so much brighter, 0 to 100 (0 by default; each player's own; the one setting that is open during a climb too).</summary>
+    internal static ConfigEntry<int> BrightnessBoost;
+
     /// <summary>What makes the game stand still for a moment is spread out or done unseen (on by default; each player's own).</summary>
     internal static ConfigEntry<bool> SmootherGame;
 
@@ -126,16 +129,21 @@ public sealed class Plugin : BaseUnityPlugin
         runtime.AddComponent<Runtime>();
 
         Features.ZombieDagger.Listen();
+        Features.ZombieBursts.Listen();
         Features.GloomCrows.Listen();
         Features.GloomSpirits.Listen();
         Features.A22_Episodes.Listen();
         Features.SnakeParalysis.Listen();
         Features.A17_Hazards.Listen();
+        Features.StrayEruptions.Listen();
         Features.ClownFlyTrap.Listen();
         Features.WindDebris.Listen();
         Features.SpruceNeedles.Listen();
         Features.Fixes.HostWarps.Listen();
         Features.Fixes.SpentTriggers.Listen();
+        Features.ManyAtOnce.Listen();
+        Features.SmallSavings.Listen();
+        Features.LeanPoints.Listen();
 
         SceneManager.activeSceneChanged += OnActiveSceneChanged;
         Rules.OnActiveSceneChanged(SceneManager.GetActiveScene());
@@ -217,8 +225,11 @@ public sealed class Plugin : BaseUnityPlugin
             "The icons above the stamina bar for the mod's new effects: the Climbing Chalk's chalked hand and a tree snake's paralysis drop (with its time left). Off: neither shows; the effects still work. Each player's own.");
         CarryByKey = Config.Bind("Interface", "Carry Players with X", true,
             "An unconscious player is picked up onto your back, and put down again, with X instead of E. E then gets at what is stuck in them (needles, ticks) without picking them up. Off: E does both, as in the game (it always does on a gamepad, which has no X). Each player's own.");
+        BrightnessBoost = Config.Bind("Interface", "Brightness Boost", 0,
+            new ConfigDescription("Makes the dark parts of the picture brighter, for monitors that show the game too dark: 0 is the game's own picture, 100 the brightest. Black stays black and white stays white; the menus and the bars do not change. It is also a slider in the game's own Graphics settings, and the only one of this mod's settings that can be changed during a climb too. Each player's own.",
+                new AcceptableValueRange<int>(0, 100)));
         SmootherGame = Config.Bind("Performance", "Smoother Game", true,
-            "Fewer freezes: sounds and creatures are got ready behind the loading screen, the next part of the mountain appears bit by bit instead of all at once, the game's memory is cleaned up while nothing moves, and the processor is not kept busy with work that is done over and over for nothing. Nothing looks, sounds or plays differently. Off: all of it is done the game's way. Each player's own.");
+            "More frames per second and fewer freezes: rocks and plants are drawn in groups, sounds and creatures are got ready behind the loading screen, the next part of the mountain appears bit by bit instead of all at once, the game's memory is cleaned up while nothing moves, and the processor is not kept busy with work that is done over and over for nothing. Nothing sounds or plays differently; a rock or plant turns into its finer model at once as you come closer, instead of blending into it. Off: all of it is done the game's way. Each player's own.");
         VerboseLogging = Config.Bind("Debug", "Verbose Logging", false, "Writes extra diagnostic lines to the BepInEx log.");
         // The player's file is never rewritten on loading: an update only adds its new entries (with their
         // defaults), and entries a newer version no longer uses stay as the player left them (BepInEx keeps

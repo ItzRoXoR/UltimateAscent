@@ -31,7 +31,7 @@ namespace UltimateAscent.Features;
 /// 35% share of the ordinary chests in the Citadel are mimics too, picked anew for each climb (the same ones for
 /// every player): they release the same gas when opened, and keep their loot like the game's own mimics.</item>
 /// <item>Napberries pulse once a second (the game: twice every 3 s).</item>
-/// <item>An arrow trap's green warning line reaches only 5 m out of its opening (the game: all the way to where
+/// <item>An arrow trap's green warning line reaches only 3 m out of its opening (the game: all the way to where
 /// the arrow would land), except for 3 s in every 20, when it reaches all the way; the same moment for every player
 /// (the room's clock).</item>
 /// </list>
@@ -414,7 +414,7 @@ internal static class A17_Traps
     }
 
     /// <summary>How far an arrow trap's warning line reaches out of its opening (where the line leaves the trap's housing).</summary>
-    internal const float WarningLineReach = 5f;
+    internal const float WarningLineReach = 3f;
 
     /// <summary>Every 20 s the warning lines reach all the way, for 3 s.</summary>
     internal const float FullLineEvery = 20f;
@@ -465,7 +465,7 @@ internal static class A17_Traps
     }
 
     /// <summary>
-    /// The line ends 5 m past the trap's mouth (it starts inside the housing, behind the muzzle: cut a fixed length from
+    /// The line ends 3 m past the trap's mouth (it starts inside the housing, behind the muzzle: cut a fixed length from
     /// there, less of it showed), never past the game's end.
     /// </summary>
     private static bool Shorten(ArrowShooter trap)

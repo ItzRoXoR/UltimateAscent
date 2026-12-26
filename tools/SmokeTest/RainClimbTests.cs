@@ -19,8 +19,12 @@ internal sealed partial class Runner
     /// <summary>How long each climb is timed.</summary>
     private const float ClimbWindow = 3f;
 
+    /// <summary>On a dry wall a little longer, for whoever watches (the wall ends some 22 m further up).</summary>
+    private const float ClimbWindowDry = 4f;
+
     private static bool climbKeys;
     private static bool holdUp;
+    private static bool holdDown;
     private static bool holdGrab;
     private static bool heldGrab;
     private static bool pressJump;
@@ -33,7 +37,7 @@ internal sealed partial class Runner
         {
             return;
         }
-        __instance.movementInput = holdUp ? new Vector2(0f, 1f) : Vector2.zero;
+        __instance.movementInput = holdUp ? new Vector2(0f, 1f) : holdDown ? new Vector2(0f, -1f) : Vector2.zero;
         __instance.sprintIsPressed = false;
         __instance.sprintWasPressed = false;
         __instance.sprintToggleIsPressed = false;
@@ -46,6 +50,15 @@ internal sealed partial class Runner
         __instance.jumpIsPressed = pressJump;
         pressJump = false;
     }
+
+    /// <summary>What whoever watches reads while the ways of climbing are shown (none: nothing is said), and in which weather.</summary>
+    private Caption climbCaption;
+    private string climbWeather;
+
+    /// <summary>The ways of climbing by the numbers they go by on the screen: 1 climbs on, 2 to 10 let go and grab higher.</summary>
+    private static int ClimbNumber(float pitch, float grip) => grip <= 0f ? 1 : 2 + Mathf.RoundToInt((pitch - 30f) / 15f) * 3 + Mathf.RoundToInt((grip - 0.1f) / 0.1f);
+
+    private static string ClimbWay(float pitch, float grip) => grip <= 0f ? "climbing on, the way zombies climb now" : $"look up {pitch:0} degrees, let go {grip:0.0} s after each grab";
 
     private sealed class ClimbTry
     {
@@ -81,6 +94,8 @@ internal sealed partial class Runner
             yield break;
         }
         Character local = Local;
+        // (Ascent 25's first tornado comes after five seconds: once it carried the scout off the wall.)
+        HeldWeather.NoTornado();
         MapHandler.JumpToSegment(Segment.Beach);
         yield return new WaitForSeconds(6f);
         Vector3 home = local.Center;
@@ -93,6 +108,7 @@ internal sealed partial class Runner
         if (rain == null)
         {
             Destroy(wall);
+            HeldWeather.NoTornadoes = false;
             Info("the rain climbing checks are skipped", "the rain's visuals did not load");
             yield break;
         }
@@ -103,6 +119,8 @@ internal sealed partial class Runner
         bool saved = weather.Value;
         Harmony keys = new Harmony("UltimateAscent.SmokeTest.climbkeys");
         keys.Patch(AccessTools.Method(typeof(CharacterInput), "Sample"), postfix: new HarmonyMethod(typeof(Runner), nameof(ClimbInput)));
+        // (Whoever sits at the computer may move the mouse meanwhile.)
+        keys.Patch(AccessTools.Method(typeof(CharacterInput), "Sample"), postfix: new HarmonyMethod(typeof(Runner), nameof(StillMouse)));
         ClearStatuses(Afflictions);
         Protect(true);
         local.refs.items.EquipSlot(Optionable<byte>.None);
@@ -165,6 +183,8 @@ internal sealed partial class Runner
                 done(tries.OrderByDescending(t => t.Speed).FirstOrDefault(), tries);
             }
 
+            climbCaption = Caption.Show();
+            climbWeather = "dry";
             Rain(false, true);
             yield return new WaitForSeconds(1f);
             ClimbTry dryOn = null, dryFast = null;
@@ -173,6 +193,18 @@ internal sealed partial class Runner
             yield return Fastest(face, normal, null, (best, tries) => { dryFast = best; dryTries = tries; });
             Info("dry", $"climbing on {dryOn?.ToString() ?? "did not hold on"}; the faster way {dryFast?.ToString() ?? "did not hold on"} (all: {All(dryTries)})");
 
+            climbCaption.Title = "All ten on a dry wall";
+            climbCaption.Under = "which one should the zombies use?";
+            yield return new WaitForSeconds(12f);
+            if (AskedFor("drywall"))
+            {
+                // Only the ways of climbing, for whoever is to choose one.
+                Check("all ten ways of climbing held on to the dry wall, each faster way at least 1.5 times as fast as climbing on", dryOn != null && dryOn.Held && dryTries.Count == 9 && dryTries.All(t => t.Held && t.Speed > dryOn.Speed * 1.5f),
+                    $"climbing on {dryOn?.Speed:0.00} m/s; {All(dryTries)}");
+                yield break;
+            }
+            climbWeather = "the game's rain";
+            climbCaption.List += "\n";
             Rain(true, false);
             yield return new WaitForSeconds(1f);
             ClimbTry gameOn = null, gameFast = null;
@@ -181,6 +213,8 @@ internal sealed partial class Runner
             yield return Fastest(face, normal, null, (best, tries) => { gameFast = best; gameTries = tries; });
             Info("the game's rain (ascent 18's rule off)", $"climbing on {gameOn?.ToString() ?? "did not hold on"}; the faster way {gameFast?.ToString() ?? "did not hold on"} (all: {All(gameTries)})");
 
+            climbWeather = "ascent 18's rain";
+            climbCaption.List = "";
             Rain(true, true);
             yield return new WaitForSeconds(1f);
             ClimbTry wetOn = null, wetFast = null;
@@ -207,6 +241,7 @@ internal sealed partial class Runner
                     + $"ascent 18's rain {wetFast.Speed:0.00} m/s ({wetFast.Speed / Mathf.Max(wetOn.Speed, 0.01f):0.0}x), {wetFast}" : "a climb did not hold on");
 
             // Jumps, dry and in the rain.
+            climbCaption.Title = climbCaption.List = null;
             holdGrab = false;
             climbing.StopAnyClimbing();
             Vector3? flat = null;
@@ -267,9 +302,15 @@ internal sealed partial class Runner
         }
         finally
         {
+            if (climbCaption != null)
+            {
+                climbCaption.Over();
+                climbCaption = null;
+            }
             climbKeys = false;
             holdUp = holdGrab = heldGrab = pressJump = false;
             keys.UnpatchSelf();
+            HeldWeather.NoTornadoes = false;
             weather.Value = saved;
             HostOptions.Invalidate();
             Destroy(rain.gameObject);
@@ -298,6 +339,12 @@ internal sealed partial class Runner
     private IEnumerator Climb(Vector3 face, Vector3 normal, float pitch, float grip, Action<ClimbTry> done, string picture)
     {
         Character local = Local;
+        int number = ClimbNumber(pitch, grip);
+        if (climbCaption != null)
+        {
+            climbCaption.Title = $"Method {number}";
+            climbCaption.Under = $"{ClimbWay(pitch, grip)} ({climbWeather})";
+        }
         yield return OnTheFace(face, normal);
         if (!local.data.isClimbing)
         {
@@ -315,10 +362,12 @@ internal sealed partial class Runner
         int releasedFrame = -1;
         float letGo = float.NaN;
         float reach = float.NegativeInfinity;
-        while (Time.time - began < ClimbWindow)
+        float window = climbWeather == "dry" ? ClimbWindowDry : ClimbWindow;
+        picture = picture ?? (climbCaption != null && climbWeather == "dry" && (number == 1 || number == 6) ? $"climb-method-{number}" : null);
+        while (Time.time - began < window)
         {
             local.data.lookValues = HelperFunctions.DirectionToLook(look);
-            if (picture != null && Time.time - began >= ClimbWindow * 0.5f)
+            if (picture != null && Time.time - began >= window * 0.5f)
             {
                 Screenshot(picture);
                 picture = null;
@@ -366,6 +415,10 @@ internal sealed partial class Runner
         };
         holdUp = false;
         holdGrab = false;
+        if (climbCaption != null)
+        {
+            climbCaption.List += $"{(string.IsNullOrEmpty(climbCaption.List) ? "" : "\n")}{number}:  {(grip <= 0f ? "climbing on" : $"{pitch:0} degrees, {grip:0.0} s")}  -  {result.Speed:0.0} m/s ({climbWeather})";
+        }
         done(result);
     }
 
@@ -383,6 +436,8 @@ internal sealed partial class Runner
             yield return new WaitForSeconds(0.1f);
             for (float until = Time.time + 3f; Time.time < until && local.warping;)
             {
+                // (Without this they fall while they are moved there, from low down as far as the floor.)
+                local.refs.ragdoll.HaltBodyVelocity(resetFallDamage: true);
                 yield return null;
             }
             for (float until = Time.time + 1f; Time.time < until && !local.data.isClimbing;)

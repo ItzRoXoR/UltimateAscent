@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using UltimateAscent.Core;
 using UnityEngine;
+using Zorro.Core;
 
 namespace UltimateAscent.Features;
 
@@ -12,15 +14,23 @@ namespace UltimateAscent.Features;
 /// world: one sees 4 m around oneself, and 9 m with a lit lamp (Lantern, Faerie Lantern, Torch, Candle; in the hand, in a
 /// backpack or lying there) or a burning Portable Stove (or campfire) close by, which clear it as far as the game's
 /// lanterns clear the rising fog: in full within 7.5 m of them, less and less up to 12.5 m.
-/// Every player gets it at the same moment (the room's clock) and sees it around the scout they see through. For a scout who
+/// Every player gets it at the same moment (the room's clock) and sees it around the scout they see through. It comes with the
+/// sound the game's own fog clears with ahead of the next location, once a campfire is lit (the user, 2026-12-25). For a scout who
 /// has reached the stairs up to the Citadel it is gone until they come into the sleepy fog again (<see cref="GloomStairs"/>).
 /// While True Final Ascent's Flash Freeze keeps the sleepy fog away, there is none either.
+/// <para>Ascent 25: the same fog everywhere else (the user's, 2026-12-26), a quarter less often: 25 s of every 80. With no
+/// sleepy fog there it covers all, from the ground up; in the Citadel, whose rising gloom is the Gloom's fog, it starts above
+/// that. In the Gloom there is only the Gloom's own, but from the stairs to the Citadel on this one takes over. It waits for
+/// the first 30 s of a climb to pass, stays out of the Nadir, and leaves True Final Ascent's weathers alone.</para>
 /// <para>How it is drawn: <see cref="DenseFog"/>. The sleepy fog covers its underside as it covers everything seen through it.</para>
 /// </summary>
 internal static class GloomUpperFog
 {
     internal const float Period = 60f;
     internal const float Seconds = 25f;
+
+    /// <summary>Ascent 25's, outside the Gloom: a quarter less often.</summary>
+    internal const float PeriodElsewhere = Period / 0.75f;
 
     /// <summary>It closes in, and clears again, within this long.</summary>
     internal const float FadeSeconds = 2.5f;
@@ -39,6 +49,9 @@ internal static class GloomUpperFog
     /// <summary>It closes in from this far away.</summary>
     private const float ComesFrom = 45f;
 
+    /// <summary>The sound it comes with lasts this long (seconds), and never starts anew before.</summary>
+    private const float SoundSeconds = 4.5f;
+
     /// <summary>Seen from the sleepy fog, the layers lie on its surface one above the other, the wall this high.</summary>
     private const float Underside = 1f;
 
@@ -46,10 +59,17 @@ internal static class GloomUpperFog
     private static readonly int FogAmount = Shader.PropertyToID("HeightFogAmount");
     private static readonly int FogOpening = Shader.PropertyToID("GloomVisibiltyOffset");
 
-    /// <summary>The lamps seen since the fog came, candles that are out too.</summary>
+    /// <summary>The lamps seen since this fog, or a small spirit's white one, came; candles that are out too.</summary>
     private static readonly List<Behaviour> lamps = new List<Behaviour>();
 
     private static float sight = Sight;
+
+    /// <summary>The one that is up starts above another fog (see <see cref="AboveAnother"/>); where that changes, it clears first.</summary>
+    private static bool above;
+
+    /// <summary>The sound it comes with (null: not looked for yet), and when it was last heard.</summary>
+    private static SFX_Instance[] sounds;
+    private static float heard = float.NegativeInfinity;
 
     /// <summary>Its light blue, as the materials take it (linear light, before the game's grading).</summary>
     private static readonly DenseFog fog = new DenseFog("Upper Fog", new Vector4(0.26f, 0.60f, 1.08f, 1f), Draw);
@@ -60,8 +80,9 @@ internal static class GloomUpperFog
     internal static bool LayersShown => fog.LayersShown;
     internal static float Lowest => fog.Lowest;
 
-    /// <summary>For the tests: the fog up or gone whatever the time and the ascent.</summary>
+    /// <summary>For the tests: the Gloom's fog up or gone whatever the time and the ascent, and ascent 25's whatever the place too.</summary>
     internal static bool? ForTests;
+    internal static bool? ElsewhereForTests;
 
     /// <summary>How much of it there is right now, 0 to 1.</summary>
     internal static float Drawn { get; private set; }
@@ -83,30 +104,95 @@ internal static class GloomUpperFog
     /// <summary>The fog is up: the first 25 s of every minute of the clock the room shares.</summary>
     internal static bool Up => ForTests ?? (On && Net.Clock % Period < Seconds && !Compat.Tfa.FreezeClearsFog);
 
+    /// <summary>Ascent 25's is up for this scout: the first 25 s of every 80, not in the Gloom before its stairs.</summary>
+    internal static bool UpElsewhere(Character scout) => ElsewhereForTests ?? (Rules.Enabled(Lvl.AllWeather) && Net.Clock % PeriodElsewhere < Seconds && ReachesTo(scout));
+
+    private static bool ReachesTo(Character scout)
+    {
+        if (!Map.Ready || A25_AllWeather.Excluded)
+        {
+            return false;
+        }
+        Place place = Map.CurrentPlace;
+        return place != Place.Unknown && (place != Place.Gloom || GloomStairs.Reached(scout))
+            && !Weather.WeatherGrace.Blocking && !Compat.Tfa.WeatherRunning && !Compat.Tfa.RestPaused && !Compat.Tfa.FreezeHolds;
+    }
+
+    /// <summary>There is another fog here that it starts above: the Gloom's sleepy fog, which rises through the Citadel (and may stand below the Peak).</summary>
+    private static bool AboveAnother
+    {
+        get
+        {
+            Place place = Map.CurrentPlace;
+            return place == Place.Gloom || place == Place.Citadel || place == Place.Peak && Shader.GetGlobalFloat(FogAmount) > 0f;
+        }
+    }
+
     internal static void Reset()
     {
         fog.Reset();
         lamps.Clear();
         Drawn = 0f;
+        above = false;
         sight = Sight;
+        sounds = null;
+        heard = float.NegativeInfinity;
     }
 
     internal static void Tick()
     {
-        if (Drawn > 0f || On)
+        if (Drawn > 0f || On || Rules.Enabled(Lvl.AllWeather))
         {
             DenseFog.Weave();
         }
         Character watched = Character.observedCharacter;
-        Drawn = Mathf.MoveTowards(Drawn, Up && !GloomStairs.Reached(watched) ? 1f : 0f, Time.deltaTime / FadeSeconds);
+        bool gone = Drawn <= 0f, other = AboveAnother;
+        above = gone ? other : above;
+        bool comes = Up && !GloomStairs.Reached(watched) || UpElsewhere(watched);
+        Drawn = Map.Ending ? 0f : Mathf.MoveTowards(Drawn, comes && above == other ? 1f : 0f, Time.deltaTime / FadeSeconds);
         if (Drawn <= 0f)
         {
             sight = Sight;
             return;
         }
+        if (gone)
+        {
+            Sound();
+        }
         fog.Run();
         sight = Mathf.MoveTowards(sight, Mathf.Lerp(Sight, LampSight, watched != null ? Light(watched.Center) : 0f), LampPace * Time.deltaTime);
     }
+
+    /// <summary>
+    /// As it comes it is heard: what the game plays as its fog clears after a campfire ("SFXI Fog 2"), as loud as there and from
+    /// nowhere in particular, for each player whose view it closes in on.
+    /// </summary>
+    private static void Sound()
+    {
+        if (SFX_Player.instance == null || Time.time - heard < SoundSeconds)
+        {
+            return;
+        }
+        if (sounds == null || Array.Exists(sounds, sound => sound == null))
+        {
+            sounds = Clearing();
+        }
+        foreach (SFX_Instance sound in sounds)
+        {
+            sound.Play();
+            heard = Time.time;
+        }
+    }
+
+    /// <summary>What the game's fog clears with. (Each map has a second fog sphere, which has no sounds.)</summary>
+    private static SFX_Instance[] Clearing()
+    {
+        OrbFogHandler rising = Singleton<OrbFogHandler>.Instance;
+        FogSphere sphere = rising != null && HasSound(rising.sphere) ? rising.sphere : Array.Find(WholeMap.All<FogSphere>(), HasSound);
+        return sphere != null ? Array.FindAll(sphere.fogReveal, sound => sound != null) : Array.Empty<SFX_Instance>();
+    }
+
+    private static bool HasSound(FogSphere sphere) => sphere != null && sphere.fogReveal != null && Array.Exists(sphere.fogReveal, sound => sound != null);
 
     /// <summary>How much a lit lamp or a burning fire near a point clears the fog there, 0 to 1.</summary>
     internal static float Light(Vector3 point)
@@ -138,7 +224,7 @@ internal static class GloomUpperFog
 
     private static void Know(Behaviour lamp)
     {
-        if (Drawn > 0f && !lamps.Contains(lamp))
+        if ((Drawn > 0f || GloomSpirits.Blind > 0f) && !lamps.Contains(lamp))
         {
             lamps.Add(lamp);
         }
@@ -170,15 +256,15 @@ internal static class GloomUpperFog
         // Around one's own eyes, or around the scout one watches (the camera circles them at up to 5 m).
         Character watched = MainCameraMovement.specCharacter;
         Centre = watched != null ? watched.GetSpectatePosition() : eye;
-        Floor = SleepyFogSurface;
+        Floor = above ? SleepyFogSurface : float.NegativeInfinity;
         float close = 1f - (1f - Drawn) * (1f - Drawn);
         Radius = Mathf.Lerp(ComesFrom, sight, close);
         float open = Mathf.Clamp01(Drawn * 2.5f);
         bool under = eye.y < Floor;
         float rise = under ? Mathf.Min(Underside, Floor - eye.y) : 0f;
         // The game's sleepy fog closes round the eye from half a metre above its surface to half a metre below it.
-        float above = Mathf.Clamp01(eye.y - Floor + 0.5f);
-        float sunk = (1f - above * above * (3f - 2f * above)) * Mathf.Clamp01(Shader.GetGlobalFloat(FogAmount));
+        float clear = Mathf.Clamp01(eye.y - Floor + 0.5f);
+        float sunk = (1f - clear * clear * (3f - 2f * clear)) * Mathf.Clamp01(Shader.GetGlobalFloat(FogAmount));
         float opening = sunk > 0f ? Shader.GetGlobalFloat(FogOpening) : 0f;
         fog.Show(eye, ahead, Centre, Radius, open, Floor, rise, under, sunk, opening);
         DrawMilliseconds = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using UltimateAscent.Core;
+using UltimateAscent.Features.Weather;
 using UnityEngine;
 
 namespace UltimateAscent.Features;
@@ -17,6 +18,8 @@ namespace UltimateAscent.Features;
 /// stamina). Items lying in a wind storm (a backpack put down, food, anything on the ground) are sheltered as a scout
 /// would be where they lie: the game pushed every one at full strength, under a roof or behind a rock as much as in the
 /// open. Only snowstorms and wind storms (the game's, and ascent 25's), not True Final Ascent's own weather.
+/// Inside the Citadel and the Kiln, where ascent 25's storms blow too, only what stands close by shelters (see <see cref="StormsInside"/>):
+/// there are walls all around.
 /// </summary>
 internal static class SnowstormShelter
 {
@@ -59,6 +62,10 @@ internal static class SnowstormShelter
     /// </summary>
     internal static float Openness(Vector3 eye, Vector3 wind)
     {
+        bool inside = StormsInside.Here(eye);
+        float reach = inside ? StormsInside.ShelterWithin : Reach;
+        // (In the Citadel's corridor they blow along it: its walls, close as they are on both sides, shelter nobody.)
+        bool straight = inside && CitadelCorridor.Within(eye, out _, out _);
         Vector3 upwind = Vector3.ProjectOnPlane(-wind, Vector3.up);
         if (upwind.sqrMagnitude < 0.0001f)
         {
@@ -68,6 +75,10 @@ internal static class SnowstormShelter
         float shelter = 0f;
         foreach (float side in Sides)
         {
+            if (straight && side != 0f)
+            {
+                continue;
+            }
             Vector3 toward = Quaternion.AngleAxis(side, Vector3.up) * upwind;
             // The ground's height on this side: the highest look that is still blocked, every lower one blocked too.
             float seen = 0f;
@@ -75,7 +86,7 @@ internal static class SnowstormShelter
             {
                 float angle = height * Mathf.Deg2Rad;
                 Vector3 ray = toward * Mathf.Cos(angle) + Vector3.up * Mathf.Sin(angle);
-                if (!Physics.Raycast(eye, ray, Reach, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore))
+                if (!Physics.Raycast(eye, ray, reach, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore))
                 {
                     break;
                 }
@@ -83,7 +94,7 @@ internal static class SnowstormShelter
             }
             shelter += Mathf.InverseLerp(ShelterFrom, FullShelterFrom, seen);
         }
-        return 1f - shelter / Sides.Length;
+        return 1f - shelter / (straight ? 1 : Sides.Length);
     }
 
     private static float Look(Character character, Vector3 wind)
@@ -101,7 +112,24 @@ internal static class SnowstormShelter
     }
 
     /// <summary>A storm whose cold and push the land shelters from: a snowstorm or a wind storm (the game's, or ascent 25's).</summary>
-    private static bool Shelters(WindChillZone zone) => zone != null && (zone.name == "SnowStorm" || zone.name == "WindStorm");
+    private static bool Shelters(WindChillZone zone)
+    {
+        if (zone == null)
+        {
+            return false;
+        }
+        // (Asked for every item in every step of the physics, and a name is written out anew each time.)
+        if (!ReferenceEquals(zone, asked))
+        {
+            asked = zone;
+            string name = zone.name;
+            askedShelters = name == "SnowStorm" || name == "WindStorm";
+        }
+        return askedShelters;
+    }
+
+    private static WindChillZone asked;
+    private static bool askedShelters;
 
     /// <summary>How long an item's look holds while it stays within a metre and the wind keeps its direction (items mostly lie still).</summary>
     private const float ItemLookSeconds = 1f;
@@ -164,6 +192,40 @@ internal static class SnowstormShelter
         return open;
     }
 
+    private struct Lying
+    {
+        internal float at;
+        internal Vector3 from;
+        internal Vector3 wind;
+        internal float open;
+    }
+
+    /// <summary>How long it holds how exposed an item is that lies still, and within what distance (m) it does.</summary>
+    private const float LyingSeconds = 0.25f, LiesWithin = 0.05f;
+
+    private static readonly Dictionary<int, Lying> lying = new Dictionary<int, Lying>();
+
+    /// <summary>For the tests: looked at anew in every step of the physics, as in 1.7.0.</summary>
+    internal static bool EveryStep;
+
+    /// <summary>As <see cref="ItemExposure"/>, looked at in every step only for what is being blown about.</summary>
+    private static float Exposed(WindChillZone zone, Item item)
+    {
+        int id = item.GetInstanceID();
+        Vector3 from = item.rig.position, wind = zone.currentWindDirection;
+        if (!EveryStep && lying.TryGetValue(id, out Lying seen) && Time.time - seen.at < LyingSeconds && (from - seen.from).sqrMagnitude < LiesWithin * LiesWithin && seen.wind == wind)
+        {
+            return seen.open;
+        }
+        if (lying.Count > 2048)
+        {
+            lying.Clear();
+        }
+        float open = ItemExposure(zone, item);
+        lying[id] = new Lying { at = Time.time, from = from, wind = wind, open = open };
+        return open;
+    }
+
     /// <summary>For the tests: how many item pushes were taken off or weakened by shelter.</summary>
     internal static int ItemsSheltered;
 
@@ -183,13 +245,18 @@ internal static class SnowstormShelter
                 return true;
             }
             float intensity = __instance.useIntensityCurve ? Mathf.Clamp01(__instance.windIntensity - 0.5f) * 2f : 1f;
-            Vector3 push = __instance.currentWindDirection * (__instance.windForce * __instance.windItemFactor * intensity);
+            float force = __instance.windForce * __instance.windItemFactor * intensity;
+            if (force == 0f && !EveryStep)
+            {
+                return false;
+            }
+            Vector3 push = __instance.currentWindDirection * force;
             if (!Shelters(__instance))
             {
                 WindBlownItems.Pushed(item, push);
                 return true;
             }
-            float open = ItemExposure(__instance, item);
+            float open = Exposed(__instance, item);
             if (open < 0.999f)
             {
                 ItemsSheltered++;

@@ -162,7 +162,7 @@ internal sealed partial class Runner
         }
     }
 
-    /// <summary>A Gloom block of a Builder chain: its spirits come below its own sleepy fog's surface, wherever TFA has put it, and not over it.</summary>
+    /// <summary>A Gloom block of a Builder chain: its first spirit comes below its own sleepy fog's surface, wherever TFA has put it, and not over it.</summary>
     private IEnumerator BlockSpirits(string name)
     {
         if (!Rules.Enabled(Lvl.Hazards))
@@ -199,7 +199,7 @@ internal sealed partial class Runner
             yield return null;
         }
         GloomSpirits.Sure = false;
-        Check($"{name}: its spirits come in its own sleepy fog, not over it (17)", above && !runsAbove && GloomSpirits.Around.Count == 1 && GloomSpirits.Around[0].Scout == local,
+        Check($"{name}: its first spirit comes in its own sleepy fog, not over it (17)", above && !runsAbove && GloomSpirits.Around.Count == 1 && GloomSpirits.Around[0].Scout == local,
             $"the surface at {surface:0.0}; the scout first at {back.y:0.0} (time runs {runsAbove}), then at {local.Center.y:0.0}: {GloomSpirits.Around.Count} came");
         // And flings them about here too, wherever TFA has turned the block.
         FlightLog log = new FlightLog();
@@ -283,7 +283,7 @@ internal sealed partial class Runner
             StartCoroutine(NoGhosts());
             float surface = Shader.GetGlobalFloat("HeightFogHeight");
             yield return Runs();
-            Check("no spirits over the sleepy fog, where the scouts come into the Gloom (17)", !runs, $"{local.Center.y - surface:0} m over its surface");
+            Check("no spirits before the scouts have been in the sleepy fog (17)", !runs, $"{local.Center.y - surface:0} m over its surface");
             Vector3 floor = Vector3.zero, way = Vector3.zero;
             IEnumerable<Vector3> spots = FindObjectsByType<StatusFieldGloom>(FindObjectsSortMode.None).Where(f => f.isActiveAndEnabled).Select(f => f.transform.position)
                 .Concat(FindObjectsByType<Item>(FindObjectsSortMode.None).Where(i => i.gameObject.name.StartsWith("Glizzy_CattailVariant")).Select(i => i.transform.position));

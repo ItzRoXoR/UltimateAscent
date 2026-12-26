@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using UltimateAscent.Core;
 using UnityEngine;
 
 namespace UltimateAscent.Features.Weather;
@@ -18,6 +20,8 @@ internal enum StormKind
 /// <para>Visuals: the game's snow particle system, its "Storm" particle shader and its storm fog
 /// texture come from an embedded asset bundle (prepared by 13DDA Continued). Rain and wind are
 /// derived from it with the vanilla rain/wind particle and material settings.</para>
+/// <para>The look of the rain's drops, of the wind's streaks and of their haze is fetched from the game's own files, where it lies on
+/// every computer (see <see cref="GamePrefabs"/>).</para>
 /// </summary>
 internal static class StormFactory
 {
@@ -29,6 +33,20 @@ internal static class StormFactory
     private static Material rainMaterial;
     private static Material windMaterial;
     private static bool failed;
+
+    /// <summary>What the game calls the look of the rain's drops and of the wind's streaks, and the patterns of their haze.</summary>
+    private const string RainLook = "M_VFX_Rain", RainHaze = "A_Texture 60", WindLook = "M_VFX_Wind", WindHaze = "A_Texture 74";
+
+    /// <summary>What was made here and still waits for the game's own look.</summary>
+    private static readonly List<(Material made, string own)> looksWait = new List<(Material, string)>();
+    private static readonly List<(FogConfig made, string own)> hazesWait = new List<(FogConfig, string)>();
+
+    /// <summary>Ascent 25's wind, and its picture, by which a scout hears it (see <see cref="Tick"/>).</summary>
+    private static WindChillZone wind;
+    private static StormVisual windPicture;
+
+    /// <summary>For the tests: the storms made here have the game's own look by now.</summary>
+    internal static bool Dressed => windMaterial != null && looksWait.Count == 0 && hazesWait.Count == 0;
 
     internal static string ZoneName(StormKind kind)
     {
@@ -145,8 +163,9 @@ internal static class StormFactory
         renderer.lengthScale = 25f;
         renderer.sharedMaterial = rainMaterial;
 
-        Fog(sphere, zone, skyBrightness: 0.5f, textureInfluence: 0.2f, tint: new Color(0.46818f, 0.52225f, 0.59434f, 1f), sphereScale: 0.25f,
+        FogConfig haze = Fog(sphere, zone, skyBrightness: 0.5f, textureInfluence: 0.2f, tint: new Color(0.46818f, 0.52225f, 0.59434f, 1f), sphereScale: 0.25f,
             speed: new Vector2(0f, 0.4f), density: 50f, textureDensity: 15f, mix: 0.8f, maxVal: 0.96f, straightDown: true, useIntensity: false);
+        hazesWait.Add((haze, RainHaze));
         Visual(sphere, StormVisual.StormType.Rain, particles, photosensitive: false, useIntensity: false, forceField: null);
     }
 
@@ -182,7 +201,7 @@ internal static class StormFactory
         forceField.endRange = 170f;
         forceField.length = 1f;
 
-        GameObject sphere = NewChild(root, "WindSphere-Forest", null);
+        GameObject sphere = NewChild(root, "WindSphere-Forest", "Wind");
         ParticleSystem particles = Particles(sphere, Vector3.zero, Quaternion.identity, 3f);
         particles.gameObject.name = "Broad Wind";
         ParticleSystem.MainModule main = particles.main;
@@ -199,6 +218,12 @@ internal static class StormFactory
         clamp.enabled = false;
         ParticleSystem.ForceOverLifetimeModule force = particles.forceOverLifetime;
         force.enabled = false;
+        // In at once, and out over most of its flight.
+        ParticleSystem.ColorOverLifetimeModule fades = particles.colorOverLifetime;
+        Gradient fade = new Gradient();
+        fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.17060f), new GradientAlphaKey(1f, 0.31765f), new GradientAlphaKey(0f, 1f) });
+        fades.color = new ParticleSystem.MinMaxGradient(fade);
         ParticleSystem.NoiseModule noise = particles.noise;
         noise.enabled = true;
         noise.frequency = 0.1f;
@@ -215,12 +240,60 @@ internal static class StormFactory
         ParticleSystemRenderer renderer = particles.GetComponent<ParticleSystemRenderer>();
         renderer.renderMode = ParticleSystemRenderMode.Stretch;
         renderer.lengthScale = 25f;
+        // What flies is not drawn itself, only the thin streak it leaves behind it: without this wide blunt bars shot past.
+        renderer.maxParticleSize = 0f;
         renderer.sharedMaterial = windMaterial;
         renderer.trailMaterial = windMaterial;
 
-        Fog(sphere, zone, skyBrightness: 0f, textureInfluence: 0.5f, tint: new Color(0.66981f, 0.47708f, 0.50473f, 1f), sphereScale: 0.5f,
+        FogConfig haze = Fog(sphere, zone, skyBrightness: 0f, textureInfluence: 0.5f, tint: new Color(0.66981f, 0.47708f, 0.50473f, 1f), sphereScale: 0.5f,
             speed: new Vector2(0f, 1.5f), density: 37.79f, textureDensity: 151.4f, mix: 0.8f, maxVal: 0.96f, straightDown: false, useIntensity: true);
+        hazesWait.Add((haze, WindHaze));
         Visual(sphere, StormVisual.StormType.Wind, particles, photosensitive: false, useIntensity: true, forceField: forceField);
+    }
+
+    /// <summary>Every frame: what was made here gets the game's own look as soon as that is there (long before it blows first), and ascent 25's wind is heard.</summary>
+    internal static void Tick()
+    {
+        // The rain and the snowstorm tell the ears of the scout one watches about themselves. The wind does not: the game looks for one only as a scout comes
+        // into the climb, when one made here is not there yet. (A picture that is switched off lends True Final Ascent's own wind its voice.)
+        if (wind != A25_AllWeather.Windstorm)
+        {
+            wind = A25_AllWeather.Windstorm;
+            windPicture = null;
+        }
+        if (windPicture == null && wind != null && Time.frameCount % 20 == 0)
+        {
+            windPicture = StormsInside.PictureOf(wind);
+        }
+        if (windPicture != null && Character.observedCharacter != null)
+        {
+            StormAudio ears = Character.observedCharacter.refs.animations != null ? Character.observedCharacter.refs.animations.stormAudio : null;
+            if (ears != null && ears.windVisual != windPicture && (ears.windVisual == null || ears.windVisual.enabled))
+            {
+                ears.windVisual = windPicture;
+            }
+        }
+        for (int i = looksWait.Count - 1; i >= 0; i--)
+        {
+            Material own = GamePrefabs.Get<Material>(looksWait[i].own, m => m.HasProperty("_Texture") && m.HasProperty("_Cuttof") && m.GetTexture("_Texture") != null);
+            if (own != null)
+            {
+                looksWait[i].made.CopyPropertiesFromMaterial(own);
+                looksWait.RemoveAt(i);
+            }
+        }
+        for (int i = hazesWait.Count - 1; i >= 0; i--)
+        {
+            Texture2D own = hazesWait[i].made != null ? GamePrefabs.Get<Texture2D>(hazesWait[i].own, _ => true) : null;
+            if (own != null)
+            {
+                hazesWait[i].made.windTexture = own;
+            }
+            if (own != null || hazesWait[i].made == null)
+            {
+                hazesWait.RemoveAt(i);
+            }
+        }
     }
 
     private static GameObject NewChild(GameObject parent, string name, string tag)
@@ -251,7 +324,7 @@ internal static class StormFactory
         return instance.GetComponent<ParticleSystem>();
     }
 
-    private static void Fog(GameObject sphere, WindChillZone zone, float skyBrightness, float textureInfluence, Color tint, float sphereScale, Vector2 speed, float density,
+    private static FogConfig Fog(GameObject sphere, WindChillZone zone, float skyBrightness, float textureInfluence, Color tint, float sphereScale, Vector2 speed, float density,
         float textureDensity, float mix, float maxVal, bool straightDown, bool useIntensity)
     {
         FogConfig fog = sphere.AddComponent<FogConfig>();
@@ -268,9 +341,10 @@ internal static class StormFactory
         fog.straightDown = straightDown;
         fog.zone = zone;
         fog.useWindChillZoneIntensity = useIntensity;
+        return fog;
     }
 
-    private static void Visual(GameObject sphere, StormVisual.StormType type, ParticleSystem particles, bool photosensitive, bool useIntensity, ParticleSystemForceField forceField)
+    private static StormVisual Visual(GameObject sphere, StormVisual.StormType type, ParticleSystem particles, bool photosensitive, bool useIntensity, ParticleSystemForceField forceField)
     {
         StormVisual visual = sphere.AddComponent<StormVisual>();
         visual.part = new[] { particles };
@@ -280,6 +354,7 @@ internal static class StormFactory
         visual.windchillZoneMult = 1f;
         visual.windParticleMult = 50f;
         visual.particleForceField = forceField;
+        return visual;
     }
 
     private static bool EnsureLoaded()
@@ -340,6 +415,11 @@ internal static class StormFactory
             windMaterial.SetFloat("_SunPower", 8f);
             windMaterial.SetFloat("_Value", 5f);
             windMaterial.SetFloat("_UseCavityMap", 0.728f);
+            windMaterial.SetFloat("_CavityMapBlend", 0.424f);
+            windMaterial.SetFloat("_DepthFadeBlend", 0.767f);
+            windMaterial.SetFloat("_SurfaceDepthBlend", 1f);
+            looksWait.Add((rainMaterial, RainLook));
+            looksWait.Add((windMaterial, WindLook));
             return true;
         }
         catch (Exception ex)
@@ -351,7 +431,7 @@ internal static class StormFactory
         }
     }
 
-    /// <summary>A soft "cloud" noise like the game's wind texture: overlapping soft discs, tileable.</summary>
+    /// <summary>A soft "cloud" noise like the game's wind texture, until that is there: overlapping soft discs, tileable.</summary>
     private static Texture2D CloudNoise()
     {
         const int size = 256;
@@ -399,6 +479,8 @@ internal static class StormFactory
         fogTexture = null;
         rainMaterial = null;
         windMaterial = null;
+        looksWait.Clear();
+        hazesWait.Clear();
         if (bundle != null)
         {
             bundle.Unload(unloadAllLoadedObjects: true);

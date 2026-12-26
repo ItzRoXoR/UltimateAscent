@@ -10,10 +10,13 @@ using UnityEngine;
 namespace UltimateAscent.Features;
 
 /// <summary>
-/// Ascent 17: thirteen arrow traps in the narrow corridor that leads from the last campfire into the Citadel's great hall
-/// (38 m long, 2.4-3 m wide, 10 m high; the game has none there). The corridor is cut into thirteen equal stretches with one
-/// trap in each: at a random spot of its stretch, six in one wall and seven in the other, all at different heights. Two out
-/// of three shoot at the height of a standing scout, 35% over their head, up to a little over half the corridor's height.
+/// Ascent 17: arrow traps in the narrow corridor that leads from the last campfire into the Citadel's great hall (38 m long,
+/// 2.4-3 m wide, 10 m high; the game has none there). Fifteen lines cross it: the corridor is cut into fifteen equal
+/// stretches with one line in each, at a random spot of its stretch, all at different heights. Eight or nine are at the
+/// height of a standing scout, six or seven over their head, up to a little over half the corridor's height. At each end of a
+/// line sits a trap, facing the other one (the user, 2026-12-25: each with "a matching trap directly opposite it"). Both look
+/// along the same line and load equally long, so a scout in it is shot from either side at the same moment, twice what a
+/// single trap does ("the traps should fire simultaneously, dealing twice as much damage as before").
 /// They are copies of the game's own arrow trap, so whatever holds for arrow traps holds for them (endless arrows, the
 /// green warning line, a custom run's switch...). The host picks the places as the climb begins, anew each time, clear of
 /// the rubble the map strews about, and shares them in a room property together with the numbers the traps speak to each
@@ -23,7 +26,9 @@ internal static class CitadelCorridor
 {
     internal const string RoomKey = Net.Prefix + "corridor";
     internal const string HolderName = "UltimateAscent.CorridorTraps";
-    internal const int Count = 13;
+
+    /// <summary>The lines across the corridor, with a trap at both ends of each.</summary>
+    internal const int Lines = 13 + MoreOverHead;
 
     private const string TempleName = "Gloom Temple";
     private const string ModelName = "Temple_Model";
@@ -37,8 +42,12 @@ internal static class CitadelCorridor
     /// <summary>How much of the corridor's height the traps may take up from the floor: its lower half and 15% more.</summary>
     internal const float Reaching = 0.5f * 1.15f;
 
-    /// <summary>The share of the traps that shoot over a standing scout's head (at those who jump or climb).</summary>
+    /// <summary>
+    /// The share of thirteen lines that pass over a standing scout's head (for those who jump or climb), and how many more do
+    /// (the user, 2026-12-25: "two more pairs of shooting traps, positioned above the character's head height").
+    /// </summary>
     internal const float OverHead = 0.35f;
+    internal const int MoreOverHead = 2;
 
     /// <summary>
     /// A standing scout's height (the top of the body, measured; it bobs between 1.94 and 2.13 m walking and running, crouched
@@ -77,7 +86,7 @@ internal static class CitadelCorridor
         internal int view;
     }
 
-    /// <summary>The traps' places as this game knows them: its own choice (host) or the room's.</summary>
+    /// <summary>The traps' places as this game knows them: its own choice (host) or the room's. Two that face each other follow one another.</summary>
     private static readonly List<Record> known = new List<Record>();
 
     /// <summary>The room property last read.</summary>
@@ -85,6 +94,9 @@ internal static class CitadelCorridor
 
     /// <summary>The traps standing on this game, by number (null: one that could not be built).</summary>
     internal static readonly Dictionary<int, ArrowShooter> Built = new Dictionary<int, ArrowShooter>();
+
+    /// <summary>The traps that face each other.</summary>
+    private static readonly List<(ArrowShooter one, ArrowShooter other)> pairs = new List<(ArrowShooter, ArrowShooter)>();
 
     private static float next;
 
@@ -95,6 +107,7 @@ internal static class CitadelCorridor
         // The temples are kept: their traps wake before a climb starts; gone ones drop out in the tick.
         known.Clear();
         Built.Clear();
+        pairs.Clear();
         due.Clear();
         read = null;
         next = 0f;
@@ -110,6 +123,34 @@ internal static class CitadelCorridor
             if (temple != null && !temples.Contains(temple))
             {
                 temples.Add(temple);
+            }
+        }
+    }
+
+    /// <summary>Who faces whom.</summary>
+    private static void Match()
+    {
+        pairs.Clear();
+        for (int i = 0; i + 1 < known.Count; i += 2)
+        {
+            if (Built.TryGetValue(known[i].view, out ArrowShooter one) && Built.TryGetValue(known[i + 1].view, out ArrowShooter other) && one != null && other != null)
+            {
+                pairs.Add((one, other));
+            }
+        }
+    }
+
+    /// <summary>
+    /// A pair's two green lines lie on top of each other: only the first's is drawn, so that it looks like any other trap's (the
+    /// second's where the first shows none).
+    /// </summary>
+    private static void DrawOneLine()
+    {
+        foreach ((ArrowShooter one, ArrowShooter other) in pairs)
+        {
+            if (one != null && other != null)
+            {
+                other.lineRenderer.forceRenderingOff = one.lineRenderer.enabled;
             }
         }
     }
@@ -169,6 +210,7 @@ internal static class CitadelCorridor
                 Net.SetRoom(RoomKey, read);
             }
         }
+        int standing = Built.Count;
         foreach (Record record in known)
         {
             if (Built.ContainsKey(record.view))
@@ -181,6 +223,11 @@ internal static class CitadelCorridor
                 Built[record.view] = Build(temple, record);
             }
         }
+        if (Built.Count > standing)
+        {
+            Match();
+        }
+        DrawOneLine();
     }
 
     /// <summary>The traps are there while the rule is on.</summary>
@@ -233,6 +280,32 @@ internal static class CitadelCorridor
         internal List<Collider> rubble;
     }
 
+    /// <summary>The corridor is this long and this high (m).</summary>
+    private const float Long = 38f, High = 10f;
+
+    /// <summary>A place in a Citadel's corridor: which way the great hall lies from there, and how far in from the nearer end it is (m).</summary>
+    internal static bool Within(Vector3 place, out Vector3 along, out float deep)
+    {
+        foreach (Transform temple in temples)
+        {
+            Transform model = temple != null ? temple.Find(ModelName) : null;
+            if (model == null)
+            {
+                continue;
+            }
+            along = temple.forward;
+            Vector3 off = place - (model.position - along * HallToCorridor);
+            deep = Long * 0.5f - Mathf.Abs(Vector3.Dot(off, along));
+            if (deep > 0f && Mathf.Abs(Vector3.Dot(off, temple.right)) < HalfWidest && off.y > -1f && off.y < High)
+            {
+                return true;
+            }
+        }
+        along = default;
+        deep = 0f;
+        return false;
+    }
+
     /// <summary>The corridor as it stands on this map: from its middle both ways for as long as both walls are close.</summary>
     internal static bool Measure(Transform temple, out Corridor corridor)
     {
@@ -267,7 +340,7 @@ internal static class CitadelCorridor
         corridor.length = to - from;
         corridor.height = ceiling.point.y - floor.point.y;
         corridor.rubble = Rubble(temple, corridor);
-        return corridor.length >= Count * 2f * HalfWide * 1.5f && corridor.height * Reaching - HalfTall > ScoutTall + OffHead;
+        return corridor.length >= Lines * 2f * HalfWide * 1.5f && corridor.height * Reaching - HalfTall > ScoutTall + OffHead;
     }
 
     /// <summary>
@@ -354,12 +427,29 @@ internal static class CitadelCorridor
         return all;
     }
 
-    /// <summary>How high one walks at that spot: on the floor, or on a slab lying on it.</summary>
+    /// <summary>
+    /// How high one walks at that spot: on the floor; or over a slab that lies on it, or hangs too low to walk under (on two maps
+    /// one fills the corridor up to nearly 4 m).
+    /// </summary>
     private static float Ground(Corridor corridor, float along)
     {
-        const float Highest = 2f;
-        Vector3 above = corridor.start + corridor.along * along + Vector3.up * Highest;
-        return Physics.Raycast(above, Vector3.down, out RaycastHit hit, Highest + 0.5f, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore) ? Mathf.Max(0f, hit.point.y - corridor.start.y) : 0f;
+        const float Inside = 0.05f;
+        Vector3 floor = corridor.start + corridor.along * along;
+        float ground = 0f;
+        foreach (RaycastHit top in Physics.RaycastAll(floor + Vector3.up * (corridor.height - 0.5f), Vector3.down, corridor.height - 0.5f, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore).OrderBy(h => h.point.y))
+        {
+            if (top.collider.transform.IsChildOf(corridor.model) || top.point.y - corridor.start.y <= ground)
+            {
+                continue;
+            }
+            // Its underside, seen from the floor (none: the look starts inside it, it lies on the floor).
+            bool hangs = top.collider.Raycast(new Ray(floor + Vector3.up * Inside, Vector3.up), out RaycastHit underside, corridor.height);
+            if (!hangs || underside.point.y - corridor.start.y - ground < ScoutTall + OffHead)
+            {
+                ground = top.point.y - corridor.start.y;
+            }
+        }
+        return ground;
     }
 
     /// <summary>The nearest of the temple's own walls, floors or ceilings that way (looking through rubble).</summary>
@@ -378,12 +468,13 @@ internal static class CitadelCorridor
         return found;
     }
 
-    private static List<int> Shuffled() => Enumerable.Range(0, Count).OrderBy(_ => Random.value).ToList();
+    private static List<int> Shuffled() => Enumerable.Range(0, Lines).OrderBy(_ => Random.value).ToList();
 
     /// <summary>
-    /// The places: the corridor's length cut into as many equal parts as there are traps, one in each, shared out evenly between
-    /// the walls. So are the heights over a scout's head and those below it, each for its share of the traps. Which height goes
-    /// where is random. Heights count from where one walks.
+    /// The places: the corridor's length cut into as many equal parts as there are lines, one in each. So are the heights over a
+    /// scout's head and those below it, each for its share of the lines. Which height goes where is random. Heights count from
+    /// where one walks, on a high slab too: only those at a scout's height may be over the lower part of the corridor there. The
+    /// two ends of a line follow one another.
     /// </summary>
     internal static List<Record> Choose(Corridor corridor)
     {
@@ -401,47 +492,42 @@ internal static class CitadelCorridor
     private static List<Record> Deal(Corridor corridor)
     {
         const int Spots = 40, Anywhere = 200;
-        float stretch = corridor.length / Count;
+        float stretch = corridor.length / Lines;
         float lowest = HalfTall + OffFloor;
         float highest = corridor.height * Reaching - HalfTall;
-        // (35% of thirteen are four and a half: four or five of them, 35% over the climbs.)
-        int over = Mathf.FloorToInt(Count * OverHead + Random.value);
+        // (35% of thirteen are four and a half: four or five of them, 35% over the climbs. And the two.)
+        int over = Mathf.FloorToInt((Lines - MoreOverHead) * OverHead + Random.value) + MoreOverHead;
         List<int> heights = Shuffled();
-        List<int> walls = Shuffled();
-        // Which wall gets the odd one.
-        bool swapped = Random.value < 0.5f;
         float Up(int height, float ground) => height < over
             ? Mathf.Lerp(ground + ScoutTall + OffHead, highest, (height + Random.value) / over)
-            : ground + Mathf.Lerp(lowest, ScoutTall - OffHead, (height - over + Random.value) / (Count - over));
-        bool Try(int part, int height, bool right, bool clear, out Record place)
+            : ground + Mathf.Lerp(lowest, ScoutTall - OffHead, (height - over + Random.value) / (Lines - over));
+        Record[] Try(int part, int height, bool clear)
         {
             float along = part * stretch + Random.Range(HalfWide, stretch - HalfWide);
-            return Fits(corridor, along, Up(height, Ground(corridor, along)), right, clear, out place);
+            float ground = Ground(corridor, along);
+            return height < over && ground + ScoutTall + OffHead > highest ? null : Facing(corridor, along, Up(height, ground), clear);
         }
-        bool Room(int part, int height, out Record place)
+        Record[] Room(int part, int height)
         {
-            place = default;
-            for (int spot = 0; spot < Spots; spot++)
+            Record[] pair = null;
+            for (int spot = 0; spot < Spots && pair == null; spot++)
             {
-                if (Try(part, height, (walls[part] % 2 == 0) ^ swapped, true, out place))
-                {
-                    return true;
-                }
+                pair = Try(part, height, true);
             }
-            return false;
+            return pair;
         }
 
-        Record?[] places = new Record?[Count];
-        for (int i = 0; i < Count; i++)
+        Record[][] places = new Record[Lines][];
+        for (int i = 0; i < Lines; i++)
         {
-            places[i] = Room(i, heights[i], out Record place) ? place : (Record?)null;
+            places[i] = Room(i, heights[i]);
         }
         // Rubble in the way of that height there: swapped with another's.
-        for (int i = 0; i < Count; i++)
+        for (int i = 0; i < Lines; i++)
         {
             foreach (int other in places[i] == null ? Shuffled() : new List<int>())
             {
-                if (places[other] != null && Room(i, heights[other], out Record mine) && Room(other, heights[i], out Record theirs))
+                if (places[other] != null && Room(i, heights[other]) is Record[] mine && Room(other, heights[i]) is Record[] theirs)
                 {
                     (heights[i], heights[other]) = (heights[other], heights[i]);
                     places[i] = mine;
@@ -451,38 +537,39 @@ internal static class CitadelCorridor
             }
         }
         // More rubble than that: wherever there is room in its stretch, and at the last over the rubble.
-        for (int i = 0; i < Count; i++)
+        for (int i = 0; i < Lines; i++)
         {
             for (int attempt = 0; attempt <= Anywhere && places[i] == null; attempt++)
             {
-                if (Try(i, Random.Range(0, Count), Random.value < 0.5f, attempt < Anywhere, out Record place))
-                {
-                    places[i] = place;
-                }
+                places[i] = attempt < Anywhere ? Try(i, Random.Range(0, Lines), true) : Try(i, Lines - 1, false);
             }
         }
-        return places.Where(p => p != null).Select(p => p.Value).ToList();
+        return places.Where(pair => pair != null).SelectMany(pair => pair).ToList();
     }
 
-    /// <summary>A place on the wall: the wall flat behind it, no rubble (or other trap) over it, and its line free up to the wall across.</summary>
-    private static bool Fits(Corridor corridor, float along, float up, bool right, bool clear, out Record place)
+    /// <summary>
+    /// Two places facing each other, level and straight across (the walls lean by 3 degrees at most and mirror each other): the
+    /// wall flat behind each, no rubble (or other trap) over either, and the line between them free. Null where they do not fit.
+    /// </summary>
+    private static Record[] Facing(Corridor corridor, float along, float up, bool clear)
     {
-        place = default;
-        Vector3 side = Vector3.Cross(Vector3.up, corridor.along) * (right ? 1f : -1f);
-        if (!Temple(corridor.model, corridor.start + corridor.along * along + Vector3.up * up, side, HalfWidest, out RaycastHit wall) || Vector3.Dot(wall.normal, -side) < 0.95f)
+        Vector3 middle = corridor.start + corridor.along * along + Vector3.up * up;
+        // (The first one's line is the one that is drawn: from either wall.)
+        Vector3 way = Vector3.Cross(Vector3.up, corridor.along) * (Random.value < 0.5f ? 1f : -1f);
+        Record[] pair = new Record[2];
+        for (int i = 0; i < pair.Length; i++, way = -way)
         {
-            return false;
+            if (!Temple(corridor.model, middle, -way, HalfWidest, out RaycastHit wall) || Vector3.Dot(wall.normal, way) < 0.95f)
+            {
+                return null;
+            }
+            if (clear && Physics.CheckBox(wall.point + way * (OffWall + Deep) / 2f, new Vector3(HalfWide, HalfTall, (Deep - OffWall) / 2f), Quaternion.LookRotation(way), HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore))
+            {
+                return null;
+            }
+            pair[i] = new Record { at = wall.point, way = way };
         }
-        place.at = wall.point;
-        place.way = wall.normal;
-        if (!clear)
-        {
-            return true;
-        }
-        // Nothing over the trap, and nothing along its line up to the wall across.
-        return !Physics.CheckBox(wall.point + wall.normal * (OffWall + Deep) / 2f, new Vector3(HalfWide, HalfTall, (Deep - OffWall) / 2f), Quaternion.LookRotation(wall.normal), HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore)
-            && Physics.Raycast(wall.point + wall.normal * OffWall, wall.normal, out RaycastHit across, HalfWidest * 2f, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore)
-            && across.collider.transform.IsChildOf(corridor.model);
+        return clear && Physics.Linecast(pair[0].at + pair[0].way * OffWall, pair[1].at + pair[1].way * OffWall, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore) ? null : pair;
     }
 
     /// <summary>The host's choice for a temple.</summary>
@@ -508,7 +595,7 @@ internal static class CitadelCorridor
             place.view = numbers[i];
             known.Add(place);
         }
-        Plugin.Log.LogInfo($"Citadel corridor: {places.Count} arrow traps over its {corridor.length:F0} m, {places.Min(r => r.at.y) - corridor.start.y:F1}-{places.Max(r => r.at.y) - corridor.start.y:F1} m up of its {corridor.height:F1} m.");
+        Plugin.Log.LogInfo($"Citadel corridor: {places.Count} arrow traps, two and two facing each other, over its {corridor.length:F0} m, {places.Min(r => r.at.y) - corridor.start.y:F1}-{places.Max(r => r.at.y) - corridor.start.y:F1} m up of its {corridor.height:F1} m.");
     }
 
     /// <summary>
@@ -602,7 +689,7 @@ internal static class CitadelCorridor
         return holder;
     }
 
-    // The room property: "run|scene", then one "number,x,y,z,wayx,wayy,wayz" per trap.
+    // The room property: "run|scene", then one "number,x,y,z,wayx,wayy,wayz" per trap, the two of a pair one after the other.
 
     private static string RunTag => Net.RunKey + "|" + UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
 

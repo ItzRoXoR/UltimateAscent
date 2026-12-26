@@ -41,8 +41,8 @@ Open the boarding pass at the airport and use the arrows, like vanilla.
   decide what is there: a threat switched off (crabs, scorpions, bees…) stays away on any ascent, also where the
   ascent adds its own (ascent 17's bee ambushes, the peak's zombies and bees, the Gloom's crows, the Citadel's
   mimics, ascent 25's tornadoes). The screen's **Eruptions** switch (after The Lava Rises, in any custom run): off,
-  the volcano never erupts, neither the game's eruptions in the Caldera nor ascent 17's on its last stretch and in the
-  Kiln; the Kiln's hot ash (18) comes only once its lava rises, so it stays away with The Lava Rises off. It stays a
+  nothing ever erupts, neither the game's eruptions in the Caldera nor ascent 17's on its last stretch and in the
+  Kiln, nor ascent 25's anywhere else; the Kiln's hot ash (18) comes only once its lava rises, so it stays away with The Lava Rises off. It stays a
   custom run: it unlocks and counts nothing. The boarding pass names the picked ascent, and so does the top right of
   the screen during the climb, under "Custom".
 * With **True Final Ascent**, its entries (FINAL ASCENT and, from TFA 3.2 on, the Builder) stay right after your highest

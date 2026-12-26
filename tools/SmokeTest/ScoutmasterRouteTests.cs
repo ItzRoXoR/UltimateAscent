@@ -44,9 +44,9 @@ internal sealed partial class Runner
     /// A floor for the stage near a spot (the ledge, the pillar beside it, a chain's foot and room to walk round):
     /// 24 × 22 m, its top just over the highest ground under it (where that is at most 8 m over the lowest), not under
     /// water and with nothing over it for 15 m; the evenest such spot, the nearer the better. Its top under the ledge's
-    /// middle comes back as <paramref name="middle"/>.
+    /// middle comes back as <paramref name="middle"/>. (Raised so far more, the sea does not wash over it.)
     /// </summary>
-    private static GameObject RouteFloor(Vector3 near, out Vector3 middle)
+    private static GameObject RouteFloor(Vector3 near, out Vector3 middle, float raised = 0f)
     {
         WaterZone[] water = UnityEngine.Object.FindObjectsByType<WaterZone>(FindObjectsSortMode.None);
         float bestScore = float.MaxValue;
@@ -78,7 +78,7 @@ internal sealed partial class Runner
                 {
                     continue;
                 }
-                Vector3 top = new Vector3(origin.x, hi + 0.2f, origin.z);
+                Vector3 top = new Vector3(origin.x, hi + 0.2f + raised, origin.z);
                 float score = hi - lo + ring * 0.3f;
                 if (score >= bestScore || GroundItems.InWater(top + Vector3.up * 0.5f, water)
                     || Physics.CheckBox(top + new Vector3(2f, 8f, 1f), new Vector3(12.5f, 7.5f, 11.5f), Quaternion.identity, HelperFunctions.terrainMapMask))
@@ -462,14 +462,14 @@ internal sealed partial class Runner
     }
 
     /// <summary>The scout up on the ledge, the Scoutmaster put beside it and then sent after them, and what way he took to them (up to 75 s).</summary>
-    private IEnumerator WayUp(Scoutmaster scoutmaster, Vector3 top, Vector3 ground, A17_ScoutmasterRoutes.Way way, string what)
+    private IEnumerator WayUp(Scoutmaster scoutmaster, Vector3 top, Vector3 ground, A17_ScoutmasterRoutes.Way way, string what, Vector3? start = null)
     {
         Character local = Local;
         Character him = scoutmaster.character;
         scoutmaster.SetCurrentTarget(null);
         yield return UntilUp(local);
         local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, top + Vector3.up * 1.2f, false);
-        him.photonView.RPC("WarpPlayerRPC", RpcTarget.All, ground + new Vector3(-3.5f, 1f, 0f), false);
+        him.photonView.RPC("WarpPlayerRPC", RpcTarget.All, ground + (start ?? new Vector3(-3.5f, 1f, 0f)), false);
         for (float until = Time.time + 4.5f; Time.time < until;)
         {
             scoutmaster.tpCounter = 0f;
@@ -490,6 +490,7 @@ internal sealed partial class Runner
         float highest = float.MinValue;
         // The highest he got while on the hold (under the ledge's top): up it, not round it.
         float highestOnHold = float.MinValue;
+        Arms arms = new Arms();
         float began = Time.time;
         scoutmaster.SetCurrentTarget(local, 120f);
         for (float until = Time.time + 75f; Time.time < until && !grabbed;)
@@ -506,6 +507,7 @@ internal sealed partial class Runner
             if (him.data.isRopeClimbing || him.data.isVineClimbing)
             {
                 highestOnHold = Mathf.Max(highestOnHold, him.Center.y - top.y);
+                arms.See(him);
             }
             grabbed = local.data.grabbingPlayer == him;
             if (Time.time >= nextState)
@@ -519,6 +521,11 @@ internal sealed partial class Runner
         watch.UnpatchSelf();
         float took = Time.time - began;
         A17_ScoutmasterRoutes.Way? last = A17_ScoutmasterRoutes.LastWay;
+        Arms scouts = way == A17_ScoutmasterRoutes.Way.Rope ? scoutsOnARope : scoutsOnAVine;
+        if (way != A17_ScoutmasterRoutes.Way.HighGround && scouts != null)
+        {
+            Check($"the Scoutmaster goes up {what} hand over hand, holding on to it as a scout does", arms.Like(scouts), $"the Scoutmaster: {arms}; a scout: {scouts}");
+        }
         string trail = string.Join(" | ", A17_ScoutmasterRoutes.Trail.Where(e => e.time >= began).Select(e => $"{e.time - began:0}s {e.what}"));
         Check($"stuck under a scout on a ledge he cannot climb to, the Scoutmaster takes {what} and reaches them (17)",
             A17_ScoutmasterRoutes.Taken[(int)way] > taken && onIt && grabbed && (way == A17_ScoutmasterRoutes.Way.HighGround || highestOnHold > -3.5f),

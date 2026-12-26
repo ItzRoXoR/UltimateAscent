@@ -132,7 +132,8 @@ internal sealed partial class Runner
             yield return new WaitForSeconds(1f);
             int backs = crabs.Where(c => c != null).Sum(c => c.PutBacks);
             yield return new WaitForSeconds(10f);
-            crabs = crabs.Where(c => c != null).ToList();
+            // (Those a check before this one has put into the air before the scout have no ground of their own.)
+            crabs = crabs.Where(c => c != null && c.homeGround != null).ToList();
             List<BeachCrab> held = crabs.Where(c => c.HeldAtSpot && c.sleeping && Vector3.Distance(c.transform.position, c.startPos) < 0.1f && !c.visuals.gameObject.activeInHierarchy).ToList();
             // (Some live on ground that is not the beach's, the top of its climb: that stays, and so do they, awake.)
             List<BeachCrab> stayOn = crabs.Where(c => c.homeGround != null && c.homeGround.gameObject.activeInHierarchy && c.transform.position.y > c.startPos.y - 2f).ToList();

@@ -13,6 +13,7 @@ using Photon.Pun;
 using UltimateAscent.Core;
 using UltimateAscent.Features;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Zorro.Core;
@@ -210,6 +211,9 @@ internal sealed partial class Runner : MonoBehaviour
         harmony.CreateClassProcessor(typeof(DebrisMessages)).Patch();
         harmony.CreateClassProcessor(typeof(LoadingEnds)).Patch();
         harmony.CreateClassProcessor(typeof(LaidOn)).Patch();
+        harmony.CreateClassProcessor(typeof(RainLaunches)).Patch();
+        harmony.CreateClassProcessor(typeof(RulesRest)).Patch();
+        harmony.CreateClassProcessor(typeof(RainTold)).Patch();
         PatchRoundRecorders(harmony);
         if (AskedFor("loadingprobe"))
         {
@@ -818,6 +822,10 @@ internal sealed partial class Runner : MonoBehaviour
         {
             yield return Guard("the Burnt Skin in the passport (burntskin, airport)", BurntSkinPassport());
         }
+        if (AskedFor("othercameras"))
+        {
+            yield return Guard("the pictures the game makes beside the mountain's (othercameras)", OtherCameras());
+        }
         if (only != null && only.Contains("cosmeticslist"))
         {
             Step("the scouts' cosmetics, listed", DumpCosmetics);
@@ -916,6 +924,10 @@ internal sealed partial class Runner : MonoBehaviour
             ("Item Stats' numbers for the temporary slot on the Shore and in the next biome (tempslot)", TempSlotCheck),
             // First: on the open beach where the climb starts (its stage needs open ground; it puts the scout back there).
             ("the Scoutmaster pulls scouts off holds, and finds a way up to one (smroutes, 17)", ScoutmasterRouteChecks),
+            ("zombies on ropes, chains and walls (zombieclimbs, 17)", ZombieClimbChecks),
+            ("zombies over the edges of the map's rocks (ztop, only when asked)", () => OnlyWhenAsked("ztop", ZombieTopCheck)),
+            ("a zombie that misses its jump bursts (zombieburst, 17)", ZombieBurstCheck),
+            ("the Brightness Boost by day and at night, and its slider (brightness, only when asked)", () => OnlyWhenAsked("brightness", BrightnessCheck)),
             ("the Scoutmaster walks round what is in his way (smround, 17)", ScoutmasterPathCheck),
             ("the Scoutmaster round two walls, step by step (smwalls, only when asked)", () => OnlyWhenAsked("smwalls", ScoutmasterWallCheck)),
             ("the Scoutmaster's hunt on a scout far ahead, called off (smrule, 11)", ScoutmasterRuleCheck),
@@ -1012,6 +1024,7 @@ internal sealed partial class Runner : MonoBehaviour
             ("a second lollipop or mushroom starts its effect over (secondhelping, only when asked, every ascent)", () => OnlyWhenAsked("secondhelping", SecondHelpingsCheck)),
             ("the Toxic Drink's weight (drinkweight, only when asked, every ascent)", () => OnlyWhenAsked("drinkweight", DrinkWeightCheck)),
             ("the drinks in Item Stats and Effect Preview (drinkstats, only when asked, every ascent)", () => OnlyWhenAsked("drinkstats", DrinkStatsCheck)),
+            ("an arrow stuck in the scout, in Effect Preview (arrowpreview, only when asked, every ascent)", () => OnlyWhenAsked("arrowpreview", ArrowPreviewCheck)),
             ("the starting curse made up once the scout is up (startingcurse, 7)", StartingCurseMadeUp),
             ("Torch (9, 15)", TorchCheck),
             ("Scout's Generosity: the mystical new items (15)", GenerosityCheck),
@@ -1076,15 +1089,33 @@ internal sealed partial class Runner : MonoBehaviour
             ("a Portable Stove in the Gloom protects while it burns and not after (stovegloom, only when asked, every ascent)", () => OnlyWhenAsked("stovegloom", StoveGloomCheck)),
             ("a trial of the Gloom's upper fog (gloomfogprobe, only when asked, 18)", () => OnlyWhenAsked("gloomfogprobe", GloomFogProbe)),
             ("the Gloom's upper fog (gloomfogcheck, only when asked, 18)", () => OnlyWhenAsked("gloomfogcheck", GloomFogCheck)),
+            ("the sound the Gloom's upper fog comes with (fogsound, only when asked, 18)", () => OnlyWhenAsked("fogsound", UpperFogSound)),
             ("nothing shot in the Gloom's sleepy fog gets out of it (fogshots, only when asked, 15)", () => OnlyWhenAsked("fogshots", SleepyFogShotCheck)),
             ("the game's ghostly sounds as files (spiritsounds, only when asked)", () => OnlyWhenAsked("spiritsounds", SpiritSounds)),
             ("the Gloom's small spirits come for the scouts (spirits, only when asked, 17)", () => OnlyWhenAsked("spirits", SpiritCheck)),
             ("the flight a small spirit takes its scout on (ghostflight, only when asked, 17)", () => OnlyWhenAsked("ghostflight", SpiritFlightCheck)),
+            ("what a scout can use while a small spirit carries them (flightitem, only when asked, 17)", () => OnlyWhenAsked("flightitem", FlightItemCheck)),
+            ("the small spirits over the sleepy fog (overfog, only when asked, 17)", () => OnlyWhenAsked("overfog", SpiritsOverTheFog)),
+            ("light in the small spirits' white fog (whitelamp, only when asked, 17)", () => OnlyWhenAsked("whitelamp", WhiteFogLight)),
             ("the stairs up to the Citadel end the small spirits and the upper fog (gloomstairs, only when asked, 17, 18)", () => OnlyWhenAsked("gloomstairs", StairsCheck)),
+            ("the blues of ascent 25's eruptions by night (straycolours, only when asked, 25)", () => OnlyWhenAsked("straycolours", StrayColours)),
+            ("the upper fog and the eruptions in every place (strays, only when asked, 25)", () => OnlyWhenAsked("strays", StrayWeatherCheck)),
+            ("ascent 25's eruptions inside the Citadel (strayinside, only when asked, 25)", () => OnlyWhenAsked("strayinside", StrayInside)),
+            ("ascent 25's eruptions on the Peak (straypeak, only when asked, 25)", () => OnlyWhenAsked("straypeak", StrayPeak)),
+            ("ways for ascent 25's sandstorm to look (sandlook, only when asked, 25)", () => OnlyWhenAsked("sandlook", SandLook)),
+            ("ascent 25's snowstorm is a sandstorm by day (sandstorm, only when asked, 25)", () => OnlyWhenAsked("sandstorm", SandstormCheck)),
+            ("where ascent 25's storms reach into the Citadel (citadelstorms, only when asked, 25)", () => OnlyWhenAsked("citadelstorms", CitadelStorms)),
+            ("the wind made for maps without the Roots looks like the game's own (windlook, only when asked, 25)", () => OnlyWhenAsked("windlook", WindLook)),
+            ("ascent 25's storms blow inside the Citadel and the Kiln (stormsinside, only when asked, 25)", () => OnlyWhenAsked("stormsinside", StormsInsideCheck)),
             ("ravens and Early Worms in the Gloom (17)", RavensCheck),
+            ("the sounds nobody hears are stopped, and heard again as they are turned up (silentloops, only when asked)", () => OnlyWhenAsked("silentloops", SilentLoopsCheck)),
+            ("the scout's own face, folded away in first person (ownface, only when asked)", () => OnlyWhenAsked("ownface", OwnFaceCheck)),
+            ("a fly trap bites, drags and lets go (flytrapbite, only when asked)", () => OnlyWhenAsked("flytrapbite", FlyTrapBites)),
+            ("the birds on the Gloom's perches take turns and fly off as ever (perchedravens, only when asked)", () => OnlyWhenAsked("perchedravens", PerchedRavens)),
             ("fall damage (12)", FallDrowsiness),
             ("falls with flying items (12, 13)", FallsWithItems),
             ("rising lava (9)", RisingHazard),
+            ("the Kiln's lava or the Citadel's fog all the way to the top (risetime, only when asked, 9)", () => OnlyWhenAsked("risetime", RiseTimed)),
             ("PeakOptimizer next to the mod (peakoptimizer, only when asked; with -WithMods reis637-PeakOptimizer)", () => OnlyWhenAsked("peakoptimizer", OptimizerCheck)),
             ("the Citadel's spike balls counted (ballcount, only when asked)", () => OnlyWhenAsked("ballcount", BallCount)),
             ("spinning traps, saws and pressure plates in the Citadel (17)", SpinningTraps),
@@ -1093,6 +1124,12 @@ internal sealed partial class Runner : MonoBehaviour
             ("arrow traps and spike balls in the Citadel (9)", ArrowTrapCheck),
             ("the mimic gas (mimicgas, 17)", MimicGasCheck),
             ("the Citadel's arrow traps, measured (arrowprobe, only when asked)", () => OnlyWhenAsked("arrowprobe", ArrowTrapProbe)),
+            ("what a rain of arrows would meet in the Citadel (rainprobe, only when asked)", () => OnlyWhenAsked("rainprobe", RainProbe)),
+            ("what thousands of arrows look like and cost, and the Citadel's top room (rainlook, only when asked)", () => OnlyWhenAsked("rainlook", RainLook)),
+            ("the Citadel's outside for a rain of arrows (rainout, only when asked)", () => OnlyWhenAsked("rainout", RainOutside)),
+            ("how loud the rain of arrows' trumpets are beside the game's announcements (fanfare, only when asked, 18)", () => OnlyWhenAsked("fanfare", FanfareCheck)),
+            ("the rain of arrows in the Citadel (arrowrain, only when asked, 18)", () => OnlyWhenAsked("arrowrain", ArrowRainCheck)),
+            ("whether every arrow of the rain that meets a scout is felt, and what drawing them costs (rainhits, only when asked, 18)", () => OnlyWhenAsked("rainhits", ArrowRainHits)),
             ("what the arrow traps' warning lines cost (traplook, only when asked, 17)", () => OnlyWhenAsked("traplook", TrapLookCost)),
             ("how tall a scout is to an arrow trap (scoutheight, only when asked)", () => OnlyWhenAsked("scoutheight", ScoutHeightProbe)),
             ("the corridor into the Citadel, measured (corridorprobe, only when asked)", () => OnlyWhenAsked("corridorprobe", CitadelCorridorProbe)),
@@ -1158,6 +1195,13 @@ internal sealed partial class Runner : MonoBehaviour
             ("a campfire in both lights, in pictures (lightlook, only when asked)", () => OnlyWhenAsked("lightlook", LightLook)),
             ("whether chests and the Gloom's spirits make the game stutter (chestlag or spiritlag, only when asked)", () => AskedFor("spiritlag") && !AskedFor("chestlag") ? ChestLag() : OnlyWhenAsked("chestlag", ChestLag)),
             ("what the next part's arrival is made of (arrivalparts, only when asked)", () => OnlyWhenAsked("arrivalparts", ArrivalParts)),
+            ("what things cost at the dearest spots of the map, by turns (placecost, only when asked)", () => OnlyWhenAsked("placecost", PlaceCost)),
+            ("what a frame costs while a scout climbs, by turns (climbcost, only when asked)", () => OnlyWhenAsked("climbcost", ClimbCost)),
+            ("what drawing the mountain takes at its dearest spots, by turns (drawcost, only when asked)", () => OnlyWhenAsked("drawcost", DrawCost)),
+            ("what comes up by its name in the middle of a climb: the Gloom's big ghost, the tornado, the raven that steals voices (visitors, only when asked)", () => OnlyWhenAsked("visitors", Visitors)),
+            ("trials at the dearest spots, those asked for with it: leanpicture, drawnews, samebefore, stepnews, picturetakes, bigtrees, cloudkinds, graphicswait, owntrees, holdstill, whodraws, manyatonce, lookround (spottrials, only when asked, 25)", () => OnlyWhenAsked("spottrials", SpotTrials)),
+            ("the shadow below a spider in wait, the only decal there is (spidershadow, only when asked, map 142)", () => OnlyWhenAsked("spidershadow", SpiderShadowCheck)),
+            ("what each weather costs in its own place, by turns (weathercost, only when asked, 25)", () => OnlyWhenAsked("weathercost", () => AskedFor("placecost") ? Nothing() : PlaceCost())),
             ("what a zombie's body costs at the peak, part by part (bodycost, only when asked, 17)", () => OnlyWhenAsked("bodycost", BodyCost)),
             ("the next part of the map is all there after each campfire (arrivalstate, only when asked)", () => OnlyWhenAsked("arrivalstate", ArrivalState)),
             ("what each item loads as the first of its kind appears (firstuse, only when asked)", () => OnlyWhenAsked("firstuse", FirstUse)),
@@ -5276,6 +5320,35 @@ internal sealed partial class Runner : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// What the game does to its own picture is done to this camera's too: it draws it small and works it up to the screen's size,
+    /// smooths it and colours it. (Without that it is only blown up, all jagged and pale.)
+    /// </summary>
+    private static void LikeTheGames(Camera camera)
+    {
+        Camera main = MainCamera.instance != null ? MainCamera.instance.cam : null;
+        if (main == null)
+        {
+            return;
+        }
+        camera.clearFlags = main.clearFlags;
+        camera.backgroundColor = main.backgroundColor;
+        camera.farClipPlane = main.farClipPlane;
+        camera.allowHDR = main.allowHDR;
+        camera.allowMSAA = main.allowMSAA;
+        UniversalAdditionalCameraData its = main.GetUniversalAdditionalCameraData(), mine = camera.GetUniversalAdditionalCameraData();
+        mine.m_RendererIndex = its.m_RendererIndex;
+        mine.renderPostProcessing = its.renderPostProcessing;
+        mine.antialiasing = its.antialiasing;
+        mine.antialiasingQuality = its.antialiasingQuality;
+        mine.taaSettings = its.taaSettings;
+        mine.volumeLayerMask = its.volumeLayerMask;
+        mine.volumeTrigger = camera.transform;
+        mine.renderShadows = its.renderShadows;
+        mine.requiresDepthOption = its.requiresDepthOption;
+        mine.requiresColorOption = its.requiresColorOption;
+    }
+
     /// <summary>A camera beside the scout (their right), looking at their chest; removed by the caller.</summary>
     private static GameObject SideCamera(Character local, float distance = 2.6f)
     {
@@ -5284,6 +5357,7 @@ internal sealed partial class Runner : MonoBehaviour
         camera.depth = (Camera.main != null ? Camera.main.depth : 0f) + 10f;
         camera.fieldOfView = 50f;
         camera.nearClipPlane = 0.05f;
+        LikeTheGames(camera);
         Vector3 forward = local.data.lookDirection_Flat.sqrMagnitude > 0.01f ? local.data.lookDirection_Flat.normalized : local.transform.forward;
         Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
         Vector3 chest = local.Center + Vector3.up * 0.3f + forward * 0.5f;
@@ -9080,12 +9154,71 @@ internal sealed partial class Runner : MonoBehaviour
     /// <summary>The whitening has faded in by then (0.4 s).</summary>
     private const float WhitenCheckDelay = 0.8f;
 
-    /// <summary>Saves what the screen shows to BepInEx/UltimateAscent.SmokeTest.NAME.png (written at the end of the frame).</summary>
-    private void Screenshot(string name)
+    /// <summary>
+    /// Saves what the screen shows to BepInEx/UltimateAscent.SmokeTest.NAME.png. The picture is fetched and written beside the game, which
+    /// goes on meanwhile: the game's own way (<paramref name="holdsUp"/>) stops it for a moment every time.
+    /// </summary>
+    private void Screenshot(string name, bool holdsUp = false)
     {
         string path = Path.Combine(Paths.BepInExRootPath, "UltimateAscent.SmokeTest." + name + ".png");
-        ScreenCapture.CaptureScreenshot(path);
+        if (holdsUp)
+        {
+            ScreenCapture.CaptureScreenshot(path);
+        }
+        else
+        {
+            StartCoroutine(TakePicture(path));
+        }
         Info("screenshot", Path.GetFileName(path));
+    }
+
+    private static IEnumerator TakePicture(string path)
+    {
+        yield return new WaitForEndOfFrame();
+        int wide = UnityEngine.Screen.width, high = UnityEngine.Screen.height;
+        bool fromTheTop = SystemInfo.graphicsUVStartsAtTop;
+        RenderTexture seen = RenderTexture.GetTemporary(wide, high, 0, RenderTextureFormat.ARGB32);
+        ScreenCapture.CaptureScreenshotIntoRenderTexture(seen);
+        UnityEngine.Rendering.AsyncGPUReadback.Request(seen, 0, TextureFormat.RGBA32, got =>
+        {
+            RenderTexture.ReleaseTemporary(seen);
+            if (got.hasError)
+            {
+                return;
+            }
+            // (Nothing of it in the game's own memory: a few pictures there, and it stops to clear up.)
+            Unity.Collections.NativeArray<byte> dots = got.GetData<byte>();
+            Unity.Collections.NativeArray<byte> picture = new Unity.Collections.NativeArray<byte>(dots.Length, Unity.Collections.Allocator.Persistent, Unity.Collections.NativeArrayOptions.UninitializedMemory);
+            for (int y = 0, row = wide * 4; y < high; y++)
+            {
+                Unity.Collections.NativeArray<byte>.Copy(dots, (fromTheTop ? high - 1 - y : y) * row, picture, y * row, row);
+            }
+            System.Threading.ThreadPool.QueueUserWorkItem(_ => WritePicture(path, picture, wide, high));
+        });
+    }
+
+    private static readonly byte[] pictureParts = new byte[1 << 16];
+
+    private static unsafe void WritePicture(string path, Unity.Collections.NativeArray<byte> picture, int wide, int high)
+    {
+        byte* dots = (byte*)Unity.Collections.LowLevel.Unsafe.NativeArrayUnsafeUtility.GetUnsafeBufferPointerWithoutChecks(picture);
+        for (int i = 3; i < picture.Length; i += 4)
+        {
+            dots[i] = 255;
+        }
+        Unity.Collections.NativeArray<byte> png = ImageConversion.EncodeNativeArrayToPNG(picture, UnityEngine.Experimental.Rendering.GraphicsFormat.R8G8B8A8_SRGB, (uint)wide, (uint)high);
+        picture.Dispose();
+        lock (pictureParts)
+        {
+            using FileStream file = File.Create(path);
+            for (int at = 0; at < png.Length; at += pictureParts.Length)
+            {
+                int part = Math.Min(pictureParts.Length, png.Length - at);
+                Unity.Collections.NativeArray<byte>.Copy(png, at, pictureParts, 0, part);
+                file.Write(pictureParts, 0, part);
+            }
+        }
+        png.Dispose();
     }
 
     /// <summary>Takes the first item from the inventory into the hand (the inventory stays as it is); with nothing there, an Energy Drink.</summary>
@@ -10139,10 +10272,7 @@ internal sealed partial class Runner : MonoBehaviour
     {
         Character local = Local;
         Check("bees leave a scout outside the Tropics alone (17)", !A17_BeeAmbush.InTropics(local), $"ground {GroundBiome(local)}, place {Map.CurrentPlace}");
-        A17_BeeAmbush.Spawn(local);
-        BeeSwarm born = FindObjectsByType<BeeSwarm>(FindObjectsSortMode.None).FirstOrDefault(b => A17_BeeAmbush.IsAmbush(b) && !ScatteredBees.IsWaiting(b));
-        float bornAt = born != null ? Vector3.Distance(new Vector3(born.transform.position.x, 0f, born.transform.position.z), new Vector3(local.Center.x, 0f, local.Center.z)) : -1f;
-        Check("an ambush swarm appears 5 m from the scout (17)", Mathf.Abs(bornAt - 5f) < 0.05f, $"{bornAt:0.00} m away (level distance)");
+        yield return BuzzesFirst("Shore");
         BeeSwarm template = A17_BeeAmbush.template;
         Info("bee swarm ranges", template == null
             ? "the beehives' swarm was not found"
@@ -10157,12 +10287,13 @@ internal sealed partial class Runner : MonoBehaviour
         BeeSwarm swarm = swarms[0];
         float startDistance = Vector3.Distance(swarm.transform.position, local.Center);
         Check("the ambush swarm belongs to no hive", swarm.beehiveID == -1, $"beehive {swarm.beehiveID}");
-        Check("the ambush swarm stays angry for 50 s (17)", swarm.beehiveDangerTick > 48f, $"angry for {swarm.beehiveDangerTick:F1} s more");
+        // (Watched for 3 s already since it set off.)
+        Check("the ambush swarm stays angry for 50 s (17)", swarm.beehiveDangerTick > 45f, $"angry for {swarm.beehiveDangerTick:F1} s more");
         Check("the ambush swarm goes for the scout", swarm.currentAggroCharacter == local && swarm.beesAngry,
             $"target {(swarm.currentAggroCharacter != null ? swarm.currentAggroCharacter.characterName : "none")}, angry {swarm.beesAngry}, {startDistance:F1} m away");
-        yield return new WaitForSeconds(4f);
+        yield return new WaitForSeconds(1f);
         float distance = swarm != null ? Vector3.Distance(swarm.transform.position, local.Center) : -1f;
-        Check("the swarm is still on the scout 4.5 s later", swarm != null && swarm.currentAggroCharacter == local && distance < 3f,
+        Check("the swarm is still on the scout 4.5 s after it set off", swarm != null && swarm.currentAggroCharacter == local && distance < 3f,
             swarm == null ? "the swarm is gone" : $"target {(swarm.currentAggroCharacter != null ? swarm.currentAggroCharacter.characterName : "none")}, {distance:F1} m away");
         if (swarm == null)
         {
@@ -10205,7 +10336,7 @@ internal sealed partial class Runner : MonoBehaviour
             yield return new WaitForSeconds(2f);
             float gap = swarm != null ? Vector3.Distance(swarm.transform.position, local.Center) : -1f;
             float range = swarm != null ? swarm.hiveAggroDistance : 0f;
-            Check("within its first 12 s an ambush swarm keeps after a scout who runs far beyond its range (17)",
+            Check("within the chase's first 12 s an ambush swarm keeps after a scout who runs far beyond its range (17)",
                 swarm != null && swarm.currentAggroCharacter == local && gap > range,
                 swarm == null ? "the swarm is gone" : $"target {(swarm.currentAggroCharacter != null ? swarm.currentAggroCharacter.characterName : "none")}, {gap:F1} m away (the game drops a target beyond {range:F1} m)");
             local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, home, false);
@@ -11592,12 +11723,12 @@ internal sealed partial class Runner : MonoBehaviour
             bool lava = rising.risingFieldType == LavaRising.RisingFieldType.Lava;
             float gameWait = Overrides.Original(rising, "initialWaitTime", rising.initialWaitTime);
             float gameTravel = Overrides.Original(rising, "travelTime", rising.travelTime);
-            float travel = Mathf.Min(700f, gameTravel);
+            float travel = Mathf.Min(A09_FogAndKiln.RiseSeconds, gameTravel);
             float bottom = rising.lava != null ? rising.lava.position.y : float.NaN;
             float top = rising.topTransform != null ? rising.topTransform.position.y : float.NaN;
             Info(lava ? "the Kiln's lava rise" : "the Citadel's gloom rise",
                 $"from y {bottom:0.0} to {top:0.0} ({top - bottom:0.0} m): {(top - bottom) / rising.travelTime:0.000} m/s here, the game's {(top - bottom) / gameTravel:0.000} m/s; the scout at y {Local.Center.y:0.0}");
-            Check(lava ? "the Kiln's lava starts after 30 s and rises in 700 s (9)" : "the Citadel's gloom starts after 30 s and reaches the top in 700 s, as the Kiln's lava (9)",
+            Check(lava ? "the Kiln's lava starts after 30 s and rises in 600 s (9)" : "the Citadel's gloom starts after 30 s and reaches the top in 600 s, as the Kiln's lava (9)",
                 Mathf.Abs(rising.initialWaitTime - 30f) < 0.01f && Mathf.Abs(rising.travelTime - travel) < 0.5f,
                 $"starts after {rising.initialWaitTime:F0} s, rises in {rising.travelTime:F0} s (the game: {gameWait:F0} s and {gameTravel:F0} s)");
         }

@@ -202,6 +202,16 @@ internal static class Map
     /// </summary>
     internal static bool InNadir => Ready && (Singleton<MapHandler>.Instance.inNadir || CurrentPlace == Place.Nadir);
 
+    /// <summary>The climb is over and its ending is shown, by a camera of its own.</summary>
+    internal static bool Ending
+    {
+        get
+        {
+            PeakHandler peak = Singleton<PeakHandler>.Instance;
+            return peak != null && peak.isPlayingCinematic;
+        }
+    }
+
     /// <summary>One of this mod's spawners under a part of the map's ground, which the game runs when it fills that part (once: a part that has one keeps it).</summary>
     internal static void AddSpawner<T>(GameObject part, string name) where T : MonoBehaviour
     {

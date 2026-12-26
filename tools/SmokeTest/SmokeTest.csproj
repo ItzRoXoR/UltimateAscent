@@ -49,6 +49,10 @@
       <HintPath>$(ManagedDir)\Zorro.Settings.Runtime.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Zorro.UI.Runtime">
+      <HintPath>$(ManagedDir)\Zorro.UI.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Zorro.ControllerSupport">
       <HintPath>$(ManagedDir)\Zorro.ControllerSupport.dll</HintPath>
       <Private>false</Private>
@@ -59,6 +63,10 @@
     </Reference>
     <Reference Include="Sirenix.Serialization">
       <HintPath>$(ManagedDir)\Sirenix.Serialization.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.Mathematics">
+      <HintPath>$(ManagedDir)\Unity.Mathematics.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Unity.Collections">
@@ -79,6 +87,18 @@
     </Reference>
     <Reference Include="Photon3Unity3D">
       <HintPath>$(ManagedDir)\Photon3Unity3D.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.RenderPipelines.Core.Runtime" Publicize="true">
+      <HintPath>$(ManagedDir)\Unity.RenderPipelines.Core.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.RenderPipelines.GPUDriven.Runtime" Publicize="true">
+      <HintPath>$(ManagedDir)\Unity.RenderPipelines.GPUDriven.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.RenderPipelines.Universal.Runtime" Publicize="true">
+      <HintPath>$(ManagedDir)\Unity.RenderPipelines.Universal.Runtime.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Unity.TextMeshPro">
@@ -115,6 +135,14 @@
     </Reference>
     <Reference Include="UnityEngine.AudioModule">
       <HintPath>$(ManagedDir)\UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>$(ManagedDir)\UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(ManagedDir)\UnityEngine.TextRenderingModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.UI">

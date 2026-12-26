@@ -903,13 +903,15 @@ internal static class Tfa
     }
 
     /// <summary>Whether a collider is one of the Builder's invisible walls between its blocks: nothing there to see, so what flies passes it.</summary>
-    internal static bool BuilderWall(Collider collider) => builderWall != null && collider != null && BuilderActive
-        && Guard(() => builderWall(collider.transform), false);
+    internal static bool BuilderWall(Collider collider) => builderWall != null && collider != null && BuilderActive && AskWall(collider);
+
+    /// <summary>(By themselves: what is asked about has to be wrapped up for it, which happens as the asking begins, whether it comes to that or not.)</summary>
+    private static bool AskWall(Collider collider) => Guard(() => builderWall(collider.transform), false);
 
     /// <summary>How big TFA has made a scout, to the game's size (its Mini and Mega sizes, in its Apocalypse or a run of a mod's weather); 1 without TFA.</summary>
-    internal static float SizeOf(Character character) => sizeOf != null && character != null && Present
-        ? Mathf.Clamp(Guard(() => sizeOf(character), 1f), 0.1f, 10f)
-        : 1f;
+    internal static float SizeOf(Character character) => sizeOf != null && character != null && Present ? AskSize(character) : 1f;
+
+    private static float AskSize(Character character) => Mathf.Clamp(Guard(() => sizeOf(character), 1f), 0.1f, 10f);
 
     internal static void Reset()
     {

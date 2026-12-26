@@ -63,6 +63,7 @@ internal static class KilnAsh
 
     private static LavaRising lava;
     private static float lavaLooked = float.NegativeInfinity;
+    private static float asleepLooked = float.NegativeInfinity;
     private static Bounds kiln;
     private static bool kilnKnown;
     private static FogSphere sphere;
@@ -95,7 +96,7 @@ internal static class KilnAsh
         smoke = null;
         flakes = null;
         lava = null;
-        lavaLooked = float.NegativeInfinity;
+        lavaLooked = asleepLooked = float.NegativeInfinity;
         kilnKnown = false;
         sphere = null;
         weActivated = false;
@@ -113,7 +114,8 @@ internal static class KilnAsh
     /// <summary>
     /// The rising lava of the Kiln the scouts are in, whose plane covers that Kiln: the lava of their part of the map (with
     /// True Final Ascent's Builder, which can have several Kilns, the one whose plane is over the local scout). Looked for
-    /// again once a second.
+    /// again once a second. (In a Custom Run whose lava never rises the game switches it off, and its own list forgets it: it
+    /// still tells where the Kiln is.)
     /// </summary>
     private static LavaRising KilnLava()
     {
@@ -121,7 +123,13 @@ internal static class KilnAsh
         {
             lavaLooked = Time.time;
             Segment here = Map.CurrentSegment;
-            List<LavaRising> kilns = LavaRising.ALL_LAVA.Where(l => l != null && l.lava != null && l.requiredSegment == here && l.risingFieldType == LavaRising.RisingFieldType.Lava).ToList();
+            List<LavaRising> Kilns(List<LavaRising> among) => among.FindAll(l => l != null && l.lava != null && l.requiredSegment == here && l.risingFieldType == LavaRising.RisingFieldType.Lava);
+            List<LavaRising> kilns = Kilns(LavaRising.ALL_LAVA);
+            if (kilns.Count == 0 && Map.InVolcanoKiln && Time.time - asleepLooked >= 1f)
+            {
+                asleepLooked = Time.time;
+                kilns = Kilns(WholeMap.Networked<LavaRising>());
+            }
             Character local = Character.localCharacter;
             LavaRising found = kilns.Count > 1 && local != null ? kilns.FirstOrDefault(l => Over(l, local.Center)) ?? kilns.FirstOrDefault(l => l.started && !l.ended) : null;
             found = found ?? kilns.FirstOrDefault();
@@ -168,6 +176,16 @@ internal static class KilnAsh
         }
         return position.x >= kiln.min.x && position.x <= kiln.max.x && position.z >= kiln.min.z && position.z <= kiln.max.z
             && position.y >= rising.lava.position.y - 5f;
+    }
+
+    /// <summary>The middle of the Kiln's shaft (of its lava's plane), and how high its lava ever rises.</summary>
+    internal static bool Shaft(out Vector3 middle, out float lavaEnds)
+    {
+        LavaRising rising = KilnLava();
+        bool known = rising != null && kilnKnown && rising.topTransform != null;
+        middle = known ? kiln.center : default;
+        lavaEnds = known ? rising.topTransform.position.y : 0f;
+        return known;
     }
 
     /// <summary>At the top of the Kiln: as high as its lava ever rises, or higher. The ash does not burn there.</summary>

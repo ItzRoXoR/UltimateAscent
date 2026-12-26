@@ -121,8 +121,8 @@ internal static partial class A17_ScoutmasterRoutes
 
     private static readonly Dictionary<Scoutmaster, Pursuit> pursuits = new Dictionary<Scoutmaster, Pursuit>();
 
-    /// <summary>Which way along the vine he climbs (+1 up its length, -1 down, 0 still), for the bot's vine climbing.</summary>
-    private static readonly Dictionary<Character, float> vineInput = new Dictionary<Character, float>();
+    /// <summary>Which way along the vine he climbs (+1 up its length, -1 down, 0 still), for the bot's vine climbing (a zombie's too, <see cref="ZombieClimbs"/>).</summary>
+    internal static readonly Dictionary<Character, float> vineInput = new Dictionary<Character, float>();
 
     /// <summary>For the tests: ways taken (by kind), given up, and followed to the scout.</summary>
     internal static readonly int[] Taken = new int[5];
@@ -268,6 +268,23 @@ internal static partial class A17_ScoutmasterRoutes
                 Drop(__instance, pursuit);
             }
         }
+    }
+
+    /// <summary>
+    /// A bot goes this way along the vine or chain it hangs on (1, -1; 0: it waits). By its keys the game wouldn't move it (only the
+    /// scout who plays), but it does move everyone's arms by them, on every player's screen: they are held as that scout would hold
+    /// them. (Forwards where it is steep, whichever way the climber looks.)
+    /// </summary>
+    internal static void AlongAVine(Character him, float way)
+    {
+        vineInput[him] = way;
+        JungleVine vine = him.data.heldVine;
+        if (vine == null || vine.colliderRoot == null)
+        {
+            return;
+        }
+        Vector3 along = vine.colliderRoot.transform.GetChild(Mathf.Min(vine.GetIndexFromPercentage(him.data.vinePercent), vine.colliderRoot.transform.childCount - 1)).up * way;
+        him.input.movementInput = new Vector2(0f, way == 0f ? 0f : Vector3.Dot(along, him.data.lookDirection_Flat.normalized) < -0.2f ? -1f : 1f);
     }
 
     /// <summary>A bot on a vine: the game moves along it only by the local player's input; the Scoutmaster's comes from his way.</summary>
@@ -444,7 +461,7 @@ internal static partial class A17_ScoutmasterRoutes
                         OffTheTop(him, target, route);
                         return true;
                     }
-                    vineInput[him] = Mathf.Sign(toGo);
+                    AlongAVine(him, Mathf.Sign(toGo));
                 }
                 return true;
             }
@@ -512,7 +529,7 @@ internal static partial class A17_ScoutmasterRoutes
     }
 
     /// <summary>Reaching up from a hold's top for the wall toward the scout's feet (their ledge's face), then toward their head: whether he holds a wall now.</summary>
-    private static bool ReachForTheWall(Character him, Character target)
+    internal static bool ReachForTheWall(Character him, Character target)
     {
         if (Feet(target).y - him.Center.y > ReachForWall)
         {
@@ -579,13 +596,70 @@ internal static partial class A17_ScoutmasterRoutes
             }
             him.refs.ropeHandling.maxRopeAngle = Mathf.Max(him.refs.ropeHandling.maxRopeAngle, KeepsHoldAngle);
             PhotonView rope = route.Rope.GetComponentInParent<PhotonView>();
-            him.photonView.RPC("GrabRopeRpc", RpcTarget.All, rope, Mathf.Clamp(SegmentIndex(nearest), 0, route.Rope.SegmentCount - 1));
+            int segment = Mathf.Clamp(SegmentIndex(nearest), 0, route.Rope.SegmentCount - 1);
+            FromAnOpenSide(him, route.Rope, route.Rope.climbingAPI.GetPercentFromSegmentIndex(segment), route.EndPercent);
+            him.photonView.RPC("GrabRopeRpc", RpcTarget.All, rope, segment);
         }
         else
         {
             him.photonView.RPC("GrabVineRpc", RpcTarget.All, route.Vine.GetComponent<PhotonView>(), route.Vine.GetClosestChild(him.Center));
             vineInput[him] = 0f;
         }
+    }
+
+    /// <summary>The game hangs a climber so far (m) beside a rope; the body needs so much room there (m around its middle).</summary>
+    private const float BesideARope = 0.5f, RoomAround = 0.35f;
+
+    private static readonly float[] turns = { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f };
+
+    /// <summary>
+    /// A rope is taken from a side with room all the way up it: the one he (or a zombie) comes from, if it has. The game hangs a climber on
+    /// that side for good, by where they look: come from under a ledge, he climbed up against it and fell.
+    /// </summary>
+    internal static void FromAnOpenSide(Character him, Rope rope, float from, float to)
+    {
+        Vector3 own = -him.data.lookDirection_Flat.normalized, best = own;
+        float furthest = -1f;
+        foreach (float turn in turns)
+        {
+            Vector3 side = Quaternion.AngleAxis(turn, Vector3.up) * own;
+            float free = Room(rope, side * BesideARope, from, to);
+            if (free > furthest + 0.01f)
+            {
+                furthest = free;
+                best = side;
+            }
+            if (free >= 1f)
+            {
+                break;
+            }
+        }
+        if (best != own)
+        {
+            him.data.lookValues = HelperFunctions.DirectionToLook(-best);
+            him.RecalculateLookDirections();
+        }
+    }
+
+    /// <summary>How much of the way along a rope (0 to 1) is free for a body so far beside it.</summary>
+    private static float Room(Rope rope, Vector3 beside, float from, float to)
+    {
+        int steps = Mathf.Clamp(Mathf.CeilToInt(Mathf.Abs(to - from) * rope.GetLengthInMeters() / 1.5f), 1, 30);
+        Vector3 at = rope.climbingAPI.GetPosition(from) + beside;
+        if (Physics.CheckSphere(at, RoomAround, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore))
+        {
+            return 0f;
+        }
+        for (int i = 1; i <= steps; i++)
+        {
+            Vector3 next = rope.climbingAPI.GetPosition(Mathf.Lerp(from, to, i / (float)steps)) + beside, way = next - at;
+            if (Physics.SphereCast(at, RoomAround, way, out RaycastHit hit, way.magnitude, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore))
+            {
+                return (i - 1 + hit.distance / Mathf.Max(way.magnitude, 0.01f)) / steps;
+            }
+            at = next;
+        }
+        return 1f;
     }
 
     /// <summary>How far along a rope (as its climbing goes) the point of it nearest a spot is.</summary>
@@ -611,7 +685,7 @@ internal static partial class A17_ScoutmasterRoutes
     private static readonly RaycastHit[] below = new RaycastHit[16];
 
     /// <summary>How high over the ground a point of a hold is (its own links under it not counted; more than 6 m: as if 6 m).</summary>
-    private static float OverGround(Vector3 at, Transform hold)
+    internal static float OverGround(Vector3 at, Transform hold)
     {
         int count = Physics.RaycastNonAlloc(at, Vector3.down, below, 6f, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore);
         float nearest = 6f;
@@ -644,7 +718,7 @@ internal static partial class A17_ScoutmasterRoutes
         return Physics.Raycast(at, Vector3.down, out RaycastHit ground, 6f, HelperFunctions.terrainMapMask) ? ground.point : at + Vector3.down * 6f;
     }
 
-    private static Vector3 Feet(Character scout)
+    internal static Vector3 Feet(Character scout)
     {
         return Physics.Raycast(scout.Center, Vector3.down, out RaycastHit ground, 2.5f, HelperFunctions.terrainMapMask) ? ground.point : scout.Center + Vector3.down;
     }

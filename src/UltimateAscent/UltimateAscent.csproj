@@ -4,7 +4,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>UltimateAscent</AssemblyName>
     <RootNamespace>UltimateAscent</RootNamespace>
-    <Version>1.7.0</Version>
+    <Version>1.7.1</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -35,6 +35,8 @@
   <ItemGroup>
     <!-- The game's own Alpine snowstorm visuals (particles, material, fog texture), for maps without an Alpine biome. -->
     <EmbeddedResource Include="Resources\NativeAlpineSnow.bundle" LogicalName="UltimateAscent.NativeAlpineSnow.bundle" />
+    <!-- Unity's own description of a bundle's table of contents, for the bundles made in memory (see Core/GamePrefabs.cs). -->
+    <EmbeddedResource Include="Resources\AssetBundle_type.bin" LogicalName="UltimateAscent.AssetBundle_type.bin" />
     <!-- A chalk-bag model for the Climbing Chalk, whose prefab only has Unity's placeholder cube. -->
     <EmbeddedResource Include="Resources\ClimbingChalk.obj" LogicalName="UltimateAscent.ClimbingChalk.obj" />
     <EmbeddedResource Include="Resources\ClimbingChalk_palette.png" LogicalName="UltimateAscent.ClimbingChalk_palette.png" />
@@ -84,6 +86,8 @@
     <!-- The Gloom spirits' two voices: the two takes of the user's spirit wail, cut apart (mono, 16-bit PCM). -->
     <EmbeddedResource Include="Resources\Spirit_voice_1.wav" LogicalName="UltimateAscent.Spirit_voice_1.wav" />
     <EmbeddedResource Include="Resources\Spirit_voice_2.wav" LogicalName="UltimateAscent.Spirit_voice_2.wav" />
+    <!-- The fanfare that announces the rain of arrows: the user's sound file as it came (stereo, 16-bit PCM). -->
+    <EmbeddedResource Include="Resources\Arrow_rain_fanfare.wav" LogicalName="UltimateAscent.Arrow_rain_fanfare.wav" />
     <EmbeddedResource Include="Resources\PinkLollipop.png" LogicalName="UltimateAscent.PinkLollipop.png" />
     <EmbeddedResource Include="Resources\PinkLollipop_icon.png" LogicalName="UltimateAscent.PinkLollipop_icon.png" Condition="Exists('Resources\PinkLollipop_icon.png')" />
     <EmbeddedResource Include="Resources\ToxicDrink.png" LogicalName="UltimateAscent.ToxicDrink.png" />
@@ -147,12 +151,24 @@
       <HintPath>$(ManagedDir)\Sirenix.Serialization.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="Unity.RenderPipelines.Core.Runtime">
+    <Reference Include="Unity.RenderPipelines.Core.Runtime" Publicize="true">
       <HintPath>$(ManagedDir)\Unity.RenderPipelines.Core.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.RenderPipelines.Universal.Runtime" Publicize="true">
+      <HintPath>$(ManagedDir)\Unity.RenderPipelines.Universal.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.RenderPipelines.GPUDriven.Runtime" Publicize="true">
+      <HintPath>$(ManagedDir)\Unity.RenderPipelines.GPUDriven.Runtime.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Unity.Mathematics">
       <HintPath>$(ManagedDir)\Unity.Mathematics.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.Collections">
+      <HintPath>$(ManagedDir)\Unity.Collections.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine">

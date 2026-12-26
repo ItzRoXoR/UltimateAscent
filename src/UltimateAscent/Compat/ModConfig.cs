@@ -15,7 +15,7 @@ namespace UltimateAscent.Compat;
 /// <summary>
 /// ModConfig (PEAKModding) shows every mod's settings in the game's settings menu, during a climb too. There the mod's own
 /// are locked (<see cref="ConfigLock"/>): their rows cannot be used and say where they can be, with the label the game
-/// has for its own settings that only the main menu can change. Other mods' rows are left alone.
+/// has for its own settings that only the main menu can change. The one that stays open, and other mods' rows, are left alone.
 /// </summary>
 internal static class ModConfig
 {
@@ -95,7 +95,8 @@ internal static class ModConfig
             {
                 foreach (SettingsUICell row in Rows(__instance) ?? new List<SettingsUICell>())
                 {
-                    if (ConfigLock.Ours(EntryOf(row)))
+                    ConfigEntryBase entry = EntryOf(row);
+                    if (ConfigLock.Ours(entry) && !ConfigLock.Open(entry))
                     {
                         Lock(row);
                     }

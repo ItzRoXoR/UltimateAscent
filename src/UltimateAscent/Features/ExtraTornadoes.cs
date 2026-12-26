@@ -9,7 +9,7 @@ namespace UltimateAscent.Features;
 
 /// <summary>
 /// Ascent 25: the host spawns extra tornadoes near a random living scout (first after 5 s, then
-/// every 40-140 s) below the Kiln. They wander around the scouts instead of following the
+/// every 40-140 s), everywhere but in the Nadir. They wander around the scouts instead of following the
 /// Mesa's tornado paths, and stay inside the map's invisible walls. None come while the scouts rest at one of True
 /// Final Ascent's Builder's rest stops.
 /// </summary>

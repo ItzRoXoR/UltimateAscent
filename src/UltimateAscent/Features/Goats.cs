@@ -1348,8 +1348,8 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
     /// <summary>With no living scout this near, it stands still (nobody would see it).</summary>
     private const float AwakeDistance = 120f;
     /// <summary>
-    /// Standing still with nobody that near, it is posed only so often (seconds), not every frame: nothing moves of it but
-    /// its head and tail, far too little to see from there, and a mountain has up to thirty of them.
+    /// Standing still with nobody that near, or out of view with nobody near, it is posed only so often (seconds), not every
+    /// frame: nothing moves of it but its head and tail, far too little to see from there, and a mountain has up to thirty of them.
     /// </summary>
     private const float AlonePoseEvery = 0.2f;
     private float unposed = AlonePoseEvery;
@@ -1596,10 +1596,6 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         source.SetCustomCurve(AudioSourceCurveType.CustomRolloff, new AnimationCurve(
             new Keyframe(0f, 1f), new Keyframe(0.1f, 0.72f), new Keyframe(0.3f, 0.36f), new Keyframe(0.6f, 0.12f), new Keyframe(1f, 0f)));
         source.outputAudioMixerGroup = SFX_Player.instance != null ? SFX_Player.instance.defaultMixerGroup : null;
-        if (loop && clip != null)
-        {
-            source.time = Random.Range(0f, clip.length * 0.95f);
-        }
         return source;
     }
 
@@ -1622,12 +1618,40 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
     private float Now => Time.time - frozenFor;
     private float frozenFor;
 
+    /// <summary>The time this look at it stands for: the last frame's, or that of three (see <see cref="Waits"/>).</summary>
+    private float dt;
+    private float waited;
+
+    /// <summary>With no scout this near it, a goat may take turns; in view and nearer than the second, it moves in every frame.</summary>
+    private const float AloneFrom = 40f;
+
+    /// <summary>Which of the three frames it is worked out in (spread over the goats).</summary>
+    private readonly int place = Turns.Place();
+    private int nextTurn;
+
+    /// <summary>For the tests: each is worked out, and posed, in every frame.</summary>
+    internal static bool EveryFrame;
+
+    /// <summary>About its own business.</summary>
+    private bool Alone => !Puppet && Calm && !leaping && !EveryFrame && !Goats.AllAwake;
+
     private void Update()
     {
+        waited += Time.deltaTime;
+        if (Alone && Turns.Waits(nextTurn, waited))
+        {
+            return;
+        }
+        // No scout near it, and not to be seen from close by, it takes turns (see Turns).
+        bool inView = Snake.InView(feet, 3f, out float distance);
+        bool unwatched = distance > AloneFrom && Alone && !SomeoneWithin(AloneFrom);
+        nextTurn = unwatched ? Turns.Next(place, inView, distance) : 0;
+        dt = waited;
+        waited = 0f;
         Frozen = Compat.Tfa.FrozenAt(feet) && AtRest;
         if (Frozen)
         {
-            frozenFor += Time.deltaTime;
+            frozenFor += dt;
             Silence();
             return;
         }
@@ -1644,10 +1668,10 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         {
             Follow();
         }
-        unposed += Time.deltaTime;
-        if (!alone || !AtRest || pace > 0.01f)
+        unposed += dt;
+        if ((!alone || !AtRest || pace > 0.01f) && (inView || !unwatched))
         {
-            Pose(Time.deltaTime);
+            Pose(unposed);
         }
         else if (unposed >= AlonePoseEvery)
         {
@@ -1669,9 +1693,9 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         }
         else
         {
-            feet = (netFeet - feet).sqrMagnitude > 4f ? netFeet : Vector3.Lerp(feet, netFeet, Time.deltaTime * 10f);
+            feet = (netFeet - feet).sqrMagnitude > 4f ? netFeet : Vector3.Lerp(feet, netFeet, dt * 10f);
         }
-        yaw = Mathf.LerpAngle(yaw, netYaw, Time.deltaTime * 10f);
+        yaw = Mathf.LerpAngle(yaw, netYaw, dt * 10f);
         if (netTarget < 0)
         {
             target = null;
@@ -2128,7 +2152,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
             return false;
         }
         float wanted = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
-        yaw = Mathf.MoveTowardsAngle(yaw, wanted, turn * Time.deltaTime);
+        yaw = Mathf.MoveTowardsAngle(yaw, wanted, turn * dt);
         float off = Mathf.Abs(Mathf.DeltaAngle(yaw, wanted));
         float pace = charging ? speed : speed * Mathf.Clamp01(1f - (off - 30f) / 60f);
         speedNow = pace;
@@ -2136,7 +2160,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         {
             return true;
         }
-        if (!Step(Forward, pace * Time.deltaTime, out RaycastHit ground, out string stop))
+        if (!Step(Forward, pace * dt, out RaycastHit ground, out string stop))
         {
             speedNow = 0f;
             if (!charging && (stop == "a wall ahead" || stop == "the edge of the Alps") && off > 5f)
@@ -2501,8 +2525,8 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
     /// <summary>Falling: down to the first ground it can stand on; a face too steep to stand on it slides down, off and out.</summary>
     private void Drop(float now)
     {
-        fallSpeed = Mathf.Min(fallSpeed + 25f * Time.deltaTime, 30f);
-        float step = fallSpeed * Time.deltaTime;
+        fallSpeed = Mathf.Min(fallSpeed + 25f * dt, 30f);
+        float step = fallSpeed * dt;
         if (Physics.Raycast(feet + Vector3.up * 0.3f, Vector3.down, out RaycastHit hit, step + 0.3f, HelperFunctions.terrainMapMask))
         {
             if (hit.normal.y >= WalkNormal)
@@ -2533,7 +2557,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         flat.y = 0f;
         if (flat.sqrMagnitude > 0.01f)
         {
-            yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, turn * Time.deltaTime);
+            yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, turn * dt);
         }
     }
 
@@ -2645,8 +2669,8 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
     {
         if (skid > 0.05f)
         {
-            skid = Mathf.MoveTowards(skid, 0f, SkidBrake * Time.deltaTime);
-            if (Step(Forward, skid * Time.deltaTime, out RaycastHit ground, out _))
+            skid = Mathf.MoveTowards(skid, 0f, SkidBrake * dt);
+            if (Step(Forward, skid * dt, out RaycastHit ground, out _))
             {
                 feet = ground.point;
                 groundUp = ground.normal;
@@ -3042,25 +3066,25 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         Fade(gallopLoop, 0f, 8f, 1f);
     }
 
-    private static void Fade(AudioSource source, float to, float speed, float pitch)
+    private void Fade(AudioSource source, float to, float speed, float pitch)
     {
         // (Silent, and to stay so: nothing to tell the sound engine, which stops for every word.)
         if (source == null || source.clip == null || (to <= 0f && source.volume <= 0f))
         {
             return;
         }
-        source.volume = Mathf.MoveTowards(source.volume, to, speed * Time.deltaTime);
+        source.volume = Mathf.MoveTowards(source.volume, to, speed * dt);
         source.pitch = pitch;
         if (source.volume > 0.001f)
         {
             if (!source.isPlaying)
             {
-                source.Play();
+                SilentLoops.Begin(source);
             }
         }
         else if (source.isPlaying && to <= 0f)
         {
-            source.Pause();
+            source.Stop();
         }
     }
 

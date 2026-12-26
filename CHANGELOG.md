@@ -1,5 +1,54 @@
 # Changelog
 
+## 1.7.1
+
+* The game runs a lot faster, most of all in the Tropics, the Roots, the Alps and the Mesa: around 145 FPS instead of 85
+  on the PC it was tested on. The wind's debris and packs of zombies cost much less too: 115 FPS instead of 78 in a gust,
+  and 86 instead of 52 with 15 zombies after you.
+* No more freeze when the first tornado or the Gloom's ghost shows up, or shortly after the Caldera's first eruption.
+* All of that belongs to Smoother Game in the settings, which is on by default. The one thing you may notice: when you get
+  closer, rocks and plants switch to their detailed version at once instead of blending into it.
+* New setting: Brightness Boost, for monitors that show the game too dark. It's a slider in the game's own Graphics
+  settings, and you can move it in the middle of a climb.
+* The Gloom ghost's explosion reaches 9 m from ascent 17 (was 8). Below that it's still 8 m.
+* The Gloom's little spirits come more often: the chance of one every 15–20 seconds is now 50% (was 35%). And they don't
+  stop at the lower fog anymore: once you've been in it for a bit, they can come for you above it too (ascent 17+).
+* Light helps in the white fog a spirit leaves you in: near a lit lamp, a Portable Stove or a campfire you see 4 m instead
+  of 2 m.
+* You can now hear the Gloom's upper fog roll in. It's the same sound as when the fog clears after a campfire (ascent 18+).
+* Every arrow trap in the narrow corridor into the Citadel now has a twin on the opposite wall, facing it. Both shoot at
+  once, so a beam costs you 30 instead of 15. There are also two more beams, both above your head (ascent 17+).
+* The arrow traps' green beam reaches 3 m now (was 5), except for the 3 seconds in every 20 when it goes all the way
+  (ascent 17+).
+* New in the Citadel: it rains arrows outside the tower. The first rain comes 30–45 seconds after the fog starts to rise,
+  then there's one every 80 seconds. A fanfare gives you a 3-second warning, then it's 8 seconds of arrows from high
+  above, each as bad as a trap's. Get under something solid, or into the tower. It stops for good once everyone alive has
+  made it to the round room at the top (ascent 18+).
+* Ascent 25 has two more kinds of weather. The Gloom's upper fog now rolls in everywhere, right down to the ground, for 25
+  seconds out of every 80, and it no longer lets you off the hook in the Citadel. And the Caldera's eruptions break out all
+  over the mountain, even inside the Citadel's tower, one to six at a time and up to 150 m from you. They burn 25% less
+  than in the Caldera. At night they turn blue and freeze you instead.
+* By day, ascent 25's snowstorm is a sandstorm now, and at night it's snow again. In the Alps it always snows. It hits as
+  hard as before, but in the Mesa it now burns you by day, as it does elsewhere, instead of freezing you.
+* Ascent 25's rain, wind, snow and sand now blow inside the Citadel and the Kiln too. The walls around you don't help much
+  in there: only one within 4 m of you, on the side the storm comes from, shelters you.
+* On maps without the Roots, ascent 25's wind now looks and sounds like the game's own: thin, curling streaks instead of
+  thick white bars shooting past without a sound. On maps without the Tropics its rain has the game's finer drops too.
+* Zombies are harder to shake off (ascent 17+). They come after you the moment they're on their feet, climb ropes, vines
+  and chains 10% faster than you, and go up walls about twice as fast as you can. They can also bite you while climbing
+  now, and then you both let go and fall.
+* A zombie that jumps at you and misses now bursts when it hits the ground, like the Shroomberry that does. No spores, but
+  it throws you back and knocks you down if you're within 10 m (ascent 17+).
+* The Scoutmaster now climbs ropes, vines and chains hand over hand instead of running through the air beside them (ascent
+  17+).
+* After throwing you, the Scoutmaster no longer gets dragged after you by his own hand.
+* Bee ambushes: the swarm now buzzes in place for 2 seconds before it comes after you, and it can lose you once you're
+  100 m from where it appeared (was 150 m) (ascent 17+).
+* The Kiln's lava and the Citadel's fog reach the top in 600 seconds instead of 700. They still wait 30 seconds before
+  they start (ascent 9+).
+* If you use Effect Preview: start pulling an arrow out of yourself and the bar shows what that does to your stamina, even
+  with something in your hands. Until you start, it shows nothing.
+
 ## 1.7.0
 
 * The sun no longer burns you while you're still waking up (ascent 23+ and Hot Mode).

@@ -203,7 +203,8 @@ internal sealed partial class Runner
                 + $"places turned down as in something solid {WindDebris.StartsInSolid - solidBefore}, as their way to the scout comes out of something {WindDebris.StartsInside - shoreInsideBefore}; "
                 + $"sent to stop at the back of something past the scout {WindDebris.BacksPastScout - backsBefore}; {state}; the shares flying past: the Roots {WindDebris.NeedlesPassing(true):P0}, outside them {WindDebris.NeedlesPassing(false):P0}");
         }
-        if (Map.CurrentPlace != Place.Roots)
+        // (Another step may have left the scout out over the sea.)
+        if (Map.CurrentPlace != Place.Roots || !Physics.Raycast(local.Center + Vector3.up * 2f, Vector3.down, 60f, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore))
         {
             MapHandler.JumpToSegment(Segment.Tropics);
             yield return new WaitForSeconds(8f);

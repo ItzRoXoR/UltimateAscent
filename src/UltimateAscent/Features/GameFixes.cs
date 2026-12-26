@@ -36,7 +36,8 @@ internal static class GameFixes
     /// <summary>
     /// The trap's own look along its line (what it would shoot at): a swinging spike ball first is left alone. So is the game's
     /// own look where there is nothing it would shoot at (it shoots at scouts and at loose things of the default layer): the
-    /// Citadel's traps looked twice in every physics step, for nearly nothing.
+    /// Citadel's traps looked twice in every physics step, for nearly nothing. And first of all it looks for these only, through
+    /// everything else: with none on its line there is no need to work out where on which wall the line ends.
     /// </summary>
     [HarmonyPatch(typeof(ArrowShooter), nameof(ArrowShooter.FixedUpdate))]
     private static class ArrowsIgnoreSpikeBalls
@@ -46,6 +47,10 @@ internal static class GameFixes
             if (!(Plugin.Ready && Rules.InRun) || __instance.empty || __instance.reloading)
             {
                 return true;
+            }
+            if (!LookAtWalls && !UnityEngine.Physics.Raycast(__instance.pos, __instance.forward, __instance.range, 1 << __instance.characterLayer | 1 << __instance.defaultLayer, UnityEngine.QueryTriggerInteraction.Ignore))
+            {
+                return false;
             }
             if (!UnityEngine.Physics.Raycast(__instance.pos, __instance.forward, out UnityEngine.RaycastHit hit, __instance.range, HelperFunctions.AllPhysical, UnityEngine.QueryTriggerInteraction.Ignore))
             {
@@ -59,6 +64,9 @@ internal static class GameFixes
             return hit.rigidbody == null || hit.rigidbody.GetComponentInParent<SwingingAxe>() == null;
         }
     }
+
+    /// <summary>For the tests: the traps work out in every step what their line ends at.</summary>
+    internal static bool LookAtWalls;
 
     /// <summary>How far past the trap's muzzle something else may begin and still count as the wall it is set in.</summary>
     private const float SetInWall = 0.05f;

@@ -180,17 +180,26 @@ internal static class WarmUp
                     string folder = Application.streamingAssetsPath + "/maps";
                     places = Task.Run(() => MapFiles.Biomes(folder, sceneName));
                     // (Before the level begins to be read: later each would wait for all of that.)
-                    foreach (string name in Swarming.Append("Character"))
+                    if (StrayEruptions.FetchAhead())
+                    {
+                        Add("the eruptions", 5, Eruptions(true));
+                    }
+                    foreach (string name in Swarming.Concat(Visiting).Append("Character"))
                     {
                         Prefab(name);
                     }
                     Add("the music", 3, Music(true));
+                    Add("the visitors' sounds", 4, Visitors(true));
                     Add("the swarms' sounds", 5, Swarms());
                     AddLasting();
                     if (!broughtAlong)
                     {
                         Add("the mod's own things", 4, BroughtAlong());
                     }
+                }
+                else
+                {
+                    StrayEruptions.LookAhead();
                 }
                 Code();
                 LetGo();
@@ -223,14 +232,20 @@ internal static class WarmUp
             Add("the map", 0, LookThroughMap(), atOnce: true);
             Add("the titles' sounds", 1, Titles(), atOnce: true);
             Add("the map's sounds", 2, MapSounds(), atOnce: true);
+            if (StrayEruptions.Expected)
+            {
+                Add("the eruptions, once more", 2, Eruptions(false), atOnce: true);
+            }
             if (!bodiesMade)
             {
                 Add("the snakes and goats", 2, Bodies(), atOnce: true);
             }
             // (Again: what is ready is passed over, and now the places are certain.)
             Add("the music, once more", 3, Music(false), atOnce: true);
+            Add("the visitors' sounds, once more", 4, Visitors(false), atOnce: true);
             Add("the swarms' sounds, once more", 5, Swarms(), atOnce: true);
             Add("the chests", 4, Chests());
+            Add("the map's empty places", 5, EmptyPlaces(), atOnce: true);
             Add("the map's effects", 6, Effects());
         }
         AddLasting();
@@ -362,8 +377,15 @@ internal static class WarmUp
         WholeMap.LookForAll(typeof(GrassChunk), typeof(Lava), typeof(EruptionSpawner), typeof(Peak.Island.RavenPerch), typeof(Peak.VoidInvisWall), typeof(FogSphere), typeof(PlayerTrackParticles),
             typeof(Biome), typeof(PeakSequence), typeof(Peak.EndgameFlareSpawner), typeof(Peak.ScoutStatue), typeof(VenusFlyTrap), typeof(CollisionModifier), typeof(ClimbModifierSurface),
             typeof(Peak.ForceHeroTextTrigger), typeof(Spawner), typeof(Luggage), typeof(Peak.TrickLuggage),
-            typeof(BerryBush), typeof(SingleItemSpawner), typeof(Condor), typeof(Peak.StatusFieldGloom));
-        yield break;
+            typeof(BerryBush), typeof(SingleItemSpawner), typeof(Condor), typeof(Peak.StatusFieldGloom), typeof(ArrowShooter), typeof(OrbThatMakesYouSleepy), typeof(TriggerEvent),
+            typeof(AudioLoop), typeof(Peak.EnvironmentLoopHelper), typeof(Campfire), typeof(AntlionSandRumbleSFX));
+        SilentLoops.OfTheMap();
+        yield return null;
+    }
+
+    private static IEnumerator EmptyPlaces()
+    {
+        yield return OwnTrees.NoRoomToSpare();
     }
 
     /// <summary>What the mod reads from its own file, or makes, as the first of it is needed: models, pictures, sounds. Once a game.</summary>
@@ -388,6 +410,11 @@ internal static class WarmUp
         {
             A17_Traps.Prepare();
             yield return null;
+            if (Rules.Enabled(Lvl.ExtremeWeather))
+            {
+                ArrowRain.Fanfare();
+                yield return null;
+            }
         }
         if (map != null && map.BiomeIsPresent(Biome.BiomeType.Alpine))
         {
@@ -477,11 +504,56 @@ internal static class WarmUp
             .Select(source => (source, part: parts.FindIndex(part => source.transform.IsChildOf(part))))
             .Where(found => found.part >= 0 && WakesWith(found.source.transform, parts[found.part]))
             .OrderBy(found => found.part).Select(found => found.source.clip).Distinct().ToList();
+        // An eruption breaks out 20 s after it has shown itself, with two bursts at once (44 ms) that only then are switched on.
         EruptionSpawner eruptions = WholeMap.Any<EruptionSpawner>();
-        clips.AddRange(SoundsOf(eruptions != null ? eruptions.eruption : null));
+        HashSet<AudioClip> eruption = new HashSet<AudioClip>();
+        TakeAll(eruptions != null ? eruptions.eruption : null, eruption);
+        clips.AddRange(LongestFirst(eruption));
+        // The Alps' sleepy berries pulse, and their geysers break out, as soon as anybody is near (48 and 30 ms).
+        HashSet<AudioClip> alps = new HashSet<AudioClip>();
+        OrbThatMakesYouSleepy berry = WholeMap.Any<OrbThatMakesYouSleepy>();
+        TakeAll(berry != null ? berry.gameObject : null, alps);
+        TriggerEvent geyser = WholeMap.All<TriggerEvent>().FirstOrDefault(each => each != null && each.name.StartsWith("Geyser", StringComparison.Ordinal));
+        TakeAll(geyser != null ? geyser.gameObject : null, alps);
+        clips.AddRange(LongestFirst(alps));
+        // Four at once with the first shot of the Citadel's traps, and with the first wave of its rain of arrows (240 ms).
+        ArrowShooter trap = WholeMap.Any<ArrowShooter>();
+        clips.AddRange((trap != null && trap.shotSFX != null ? trap.shotSFX : Array.Empty<SFX_Instance>()).Where(shot => shot != null && shot.clips != null).SelectMany(shot => shot.clips));
         yield return null;
         int count = 0;
         foreach (AudioClip clip in clips)
+        {
+            if (Load(clip))
+            {
+                count++;
+                yield return null;
+            }
+        }
+        yield return $"{count} sounds";
+    }
+
+    /// <summary>Ascent 25's eruptions, and their sounds, on a map without a Caldera: they are fetched from the game's own files (see <see cref="StrayEruptions.Prefab"/>).</summary>
+    private static IEnumerator Eruptions(bool ahead)
+    {
+        ICollection<Biome.BiomeType> here;
+        while (!PlacesKnown(ahead, out here))
+        {
+            yield return Later;
+        }
+        if (here != null && here.Contains(Biome.BiomeType.Volcano))
+        {
+            yield return "the map's own";
+            yield break;
+        }
+        GameObject Eruption() => ahead ? StrayEruptions.FromTheGame() : StrayEruptions.Prefab();
+        for (int waited = 0; Eruption() == null && waited < 1200; waited++)
+        {
+            yield return Later;
+        }
+        HashSet<AudioClip> clips = new HashSet<AudioClip>();
+        TakeAll(Eruption(), clips);
+        int count = 0;
+        foreach (AudioClip clip in LongestFirst(clips))
         {
             if (Load(clip))
             {
@@ -510,13 +582,35 @@ internal static class WarmUp
     private static IEnumerable<AudioClip> SoundsOf(GameObject prefab) => prefab == null ? Enumerable.Empty<AudioClip>()
         : prefab.GetComponentsInChildren<AudioSource>(true).Where(source => source.playOnAwake && source.enabled && WakesWith(source.transform, prefab.transform)).Select(source => source.clip);
 
-    /// <summary>The bees, the Scoutmaster and the mushroom zombies bring their sounds along.</summary>
+    /// <summary>All a thing can play by itself: with what is switched on in it later, and what its scripts play.</summary>
+    private static void TakeAll(GameObject thing, HashSet<AudioClip> clips)
+    {
+        if (thing == null)
+        {
+            return;
+        }
+        foreach (AudioSource source in thing.GetComponentsInChildren<AudioSource>(true))
+        {
+            Take(source.clip, clips);
+        }
+        foreach (MonoBehaviour script in thing.GetComponentsInChildren<MonoBehaviour>(true))
+        {
+            if (script != null)
+            {
+                TakeSounds(script, clips);
+            }
+        }
+    }
+
+    /// <summary>The bees, the Scoutmaster and the mushroom zombies bring their sounds along; the zombies' burst (<see cref="ZombieBursts"/>) plays its own.</summary>
     private static readonly string[] Swarming = { "BeeSwarm", "Character_Scoutmaster", "MushroomZombie" };
 
     private static IEnumerator Swarms()
     {
         int count = 0;
-        foreach (AudioClip clip in Swarming.SelectMany(name => SoundsOf(Prefab(name))).ToList())
+        HashSet<AudioClip> burst = new HashSet<AudioClip>();
+        TakeAll(Prefab(A14_Shroomberries.SporeBurst), burst);
+        foreach (AudioClip clip in Swarming.SelectMany(name => SoundsOf(Prefab(name))).Concat(burst).ToList())
         {
             if (Load(clip))
             {
@@ -528,23 +622,72 @@ internal static class WarmUp
     }
 
     /// <summary>
-    /// The music that begins at a place's border, and at its sunrise and sunset. Only what this map can play: it is up to a
-    /// minute and a half each. The places are those the level's file names, or the map's own.
+    /// What comes along in the middle of a climb is made from the game's files only then, and the first of each held the game up:
+    /// a tornado for 670 ms (the sound of its wind is two minutes long), the Gloom's big ghost for 120 and its burst for 40.
     /// </summary>
-    private static IEnumerator Music(bool fromTheFile)
+    private static readonly string[] Visiting = { "Tornado", "GhostBall", "RavenVoiceThief", "MushroomZombie_Player", "PetrifiedScout", A14_Shroomberries.SporeBurst };
+
+    /// <summary>The sounds of the tornadoes and of the big ghost, if they come on this map.</summary>
+    private static IEnumerator Visitors(bool fromTheFile)
     {
-        ICollection<Biome.BiomeType> here = null;
+        ICollection<Biome.BiomeType> here;
+        while (!PlacesKnown(fromTheFile, out here))
+        {
+            yield return Later;
+        }
+        HashSet<AudioClip> clips = new HashSet<AudioClip>();
+        if (here != null && here.Contains(Biome.BiomeType.Mesa) || Rules.Enabled(Lvl.AllWeather))
+        {
+            clips.UnionWith(SoundsOf(Prefab("Tornado")));
+        }
+        if (here != null && here.Contains(Biome.BiomeType.Swamp))
+        {
+            GameObject ghost = Prefab("GhostBall");
+            clips.UnionWith(SoundsOf(ghost));
+            Peak.GhostBall bursts = ghost != null ? ghost.GetComponent<Peak.GhostBall>() : null;
+            TakeAll(bursts != null ? bursts.explosionPrefab : null, clips);
+        }
+        int count = 0;
+        foreach (AudioClip clip in LongestFirst(clips))
+        {
+            if (Load(clip))
+            {
+                count++;
+                yield return null;
+            }
+        }
+        yield return $"{count} sounds";
+    }
+
+    /// <summary>Which places there are on the map: those the level's file names (once it has been read: false), or the map's own. Null if nobody knows.</summary>
+    private static bool PlacesKnown(bool fromTheFile, out ICollection<Biome.BiomeType> here)
+    {
+        here = null;
         if (fromTheFile)
         {
-            while (!places.IsCompleted)
+            if (!places.IsCompleted)
             {
-                yield return Later;
+                return false;
             }
             here = places.Status == TaskStatus.RanToCompletion ? PlacesOf(places.Result) : null;
         }
         else if (MapHandler.Exists)
         {
             here = Singleton<MapHandler>.Instance.biomes;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// The music that begins at a place's border, and at its sunrise and sunset. Only what this map can play: it is up to a
+    /// minute and a half each.
+    /// </summary>
+    private static IEnumerator Music(bool fromTheFile)
+    {
+        ICollection<Biome.BiomeType> here;
+        while (!PlacesKnown(fromTheFile, out here))
+        {
+            yield return Later;
         }
         GameObject scout = Prefab("Character");
         AmbienceAudio of = scout != null ? scout.GetComponentInChildren<AmbienceAudio>(true) : null;
@@ -649,12 +792,12 @@ internal static class WarmUp
 
     /// <summary>
     /// What is heard on the map as something happens there: as a campfire is lit and the fog closes and opens again, which is
-    /// sure to come, first, and the rest (a geyser breaks out, a bridge creaks) the longest first, as far as the time and the
-    /// memory for them go. Each level brings its own along.
+    /// sure to come, first; then what the things standing on the mountain play (a geyser breaks out, a bridge creaks); then every
+    /// other effect. Of each the longest first, as far as the time and the memory for them go. Each level brings its own along.
     /// </summary>
     private static IEnumerator Effects()
     {
-        HashSet<AudioClip> sure = new HashSet<AudioClip>(), clips = new HashSet<AudioClip>();
+        HashSet<AudioClip> sure = new HashSet<AudioClip>(), there = new HashSet<AudioClip>(), clips = new HashSet<AudioClip>();
         MapHandler map = MapHandler.Exists ? Singleton<MapHandler>.Instance : null;
         // (Only what is on the mountain: the ending's scenes have a whole set of the scouts' own sounds.)
         List<Transform> parts = map == null || map.segments == null ? new List<Transform>()
@@ -668,64 +811,76 @@ internal static class WarmUp
             TakeSounds(fog, sure);
         }
         yield return null;
-        TakeEffects(clips);
-        yield return null;
-        foreach (AudioSource source in Object.FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (Transform part in parts.Where(part => part != null))
         {
-            AudioClip clip = source.clip;
-            if (clip != null && !clips.Contains(clip) && parts.Exists(part => part != null && source.transform.IsChildOf(part)))
+            foreach (SFX_PlayOneShot effect in part.GetComponentsInChildren<SFX_PlayOneShot>(true))
             {
-                Take(clip, clips);
+                TakeSounds(effect, there);
+            }
+            foreach (AudioSource source in part.GetComponentsInChildren<AudioSource>(true))
+            {
+                Take(source.clip, there);
             }
         }
         yield return null;
-        int count = 0;
-        foreach (AudioClip clip in LongestFirst(sure).Concat(LongestFirst(clips)))
+        TakeEffects(clips);
+        yield return null;
+        there.ExceptWith(sure);
+        clips.ExceptWith(sure);
+        clips.ExceptWith(there);
+        int count = 0, all = sure.Count + there.Count + clips.Count;
+        foreach (AudioClip clip in LongestFirst(sure).Concat(LongestFirst(there)).Concat(LongestFirst(clips)))
         {
             if (Load(clip))
             {
                 count++;
-                yield return $"{count} of {clips.Count}; {memory:0} MB of this climb's sounds in all";
+                yield return $"{count} of {all} ({sure.Count} sure to be heard, {there.Count} of things there); {memory:0} MB of this climb's sounds in all";
             }
         }
     }
 
     /// <summary>
-    /// The sounds of the items, the scouts, the Scoutmaster and the zombies, the longest first. They stay from climb to climb, so they
-    /// are got ready once a game: the airport's screen stays closed for three seconds with nothing else to do. What does not
-    /// fit in there goes on as the next level is loaded.
+    /// The sounds of the scouts (their steps, falls and splashes, heard in every climb), of the items, of the bees, the Scoutmaster
+    /// and the zombies, and then all others; of each the longest first. They stay from climb to climb, so they are got ready once a
+    /// game: the airport's screen stays closed for three seconds with nothing else to do. What does not fit in there goes on as the
+    /// next level is loaded.
     /// </summary>
     private static IEnumerator Lasting()
     {
         if (lasting == null)
         {
-            HashSet<AudioClip> clips = new HashSet<AudioClip>();
+            List<AudioClip> order = new List<AudioClip>();
+            HashSet<AudioClip> known = new HashSet<AudioClip>();
             int looked = 0;
-            foreach (GameObject prefab in SingletonAsset<ItemDatabase>.Instance.itemLookup.Values.Where(item => item != null).Select(item => item.gameObject).Concat(Swarming.Append("Character").Select(Prefab)).ToList())
+            foreach (List<GameObject> prefabs in new[]
             {
-                if (prefab == null)
+                new List<GameObject> { Prefab("Character") },
+                SingletonAsset<ItemDatabase>.Instance.itemLookup.Values.Where(item => item != null).Select(item => item.gameObject).ToList(),
+                Swarming.Select(Prefab).ToList(),
+            })
+            {
+                HashSet<AudioClip> clips = new HashSet<AudioClip>();
+                foreach (GameObject prefab in prefabs.Where(each => each != null))
                 {
-                    continue;
-                }
-                foreach (AudioSource source in prefab.GetComponentsInChildren<AudioSource>(true))
-                {
-                    Take(source.clip, clips);
-                }
-                foreach (MonoBehaviour script in prefab.GetComponentsInChildren<MonoBehaviour>(true))
-                {
-                    if (script != null)
+                    TakeAll(prefab, clips);
+                    foreach (MonoBehaviour script in prefab.GetComponentsInChildren<MonoBehaviour>(true))
                     {
-                        TakeSounds(script, clips);
-                        TakeMade(script, clips);
+                        if (script != null)
+                        {
+                            TakeMade(script, clips);
+                        }
+                    }
+                    if ((++looked & 15) == 0)
+                    {
+                        yield return null;
                     }
                 }
-                if ((++looked & 15) == 0)
-                {
-                    yield return null;
-                }
+                order.AddRange(LongestFirst(clips).Where(known.Add));
             }
-            TakeEffects(clips);
-            lasting = new Queue<AudioClip>(LongestFirst(clips));
+            HashSet<AudioClip> others = new HashSet<AudioClip>();
+            TakeEffects(others);
+            order.AddRange(LongestFirst(others).Where(known.Add));
+            lasting = new Queue<AudioClip>(order);
             yield return null;
         }
         int count = 0;

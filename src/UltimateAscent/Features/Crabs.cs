@@ -731,7 +731,7 @@ internal sealed class BeachCrab : Mob
     private Collider homeGround;
     private bool homeLooked;
     private bool homeGone;
-    private float wakesWithin;
+    private float wakesWithin, nextHomeLook;
 
     /// <summary>For the tests: a crab whose beach is switched off is left to fall, as before.</summary>
     internal static bool MindsGround = true;
@@ -744,6 +744,12 @@ internal sealed class BeachCrab : Mob
     /// </summary>
     private bool HeldWhileGroundGone()
     {
+        // (Asleep to the engine as well, it takes nothing: a look now and then whether its ground is back.)
+        if (homeGone && Time.time < nextHomeLook && rig.IsSleeping())
+        {
+            return true;
+        }
+        nextHomeLook = Time.time + 0.5f;
         if (!homeLooked)
         {
             homeLooked = true;
@@ -766,12 +772,16 @@ internal sealed class BeachCrab : Mob
                     UpdateSleeping();
                 }
             }
-            rig.linearVelocity = Vector3.zero;
-            rig.angularVelocity = Vector3.zero;
-            rig.constraints = RigidbodyConstraints.FreezeAll;
-            if ((rig.position - startPos).sqrMagnitude > 0.01f)
+            if (!rig.IsSleeping())
             {
-                rig.position = transform.position = startPos;
+                rig.linearVelocity = Vector3.zero;
+                rig.angularVelocity = Vector3.zero;
+                rig.constraints = RigidbodyConstraints.FreezeAll;
+                if ((rig.position - startPos).sqrMagnitude > 0.01f)
+                {
+                    rig.position = transform.position = startPos;
+                }
+                rig.Sleep();
             }
             return true;
         }
@@ -947,6 +957,9 @@ internal sealed class CrabLook : MonoBehaviour
     private AudioSource scuttleSource;
     private AudioSource voice;
 
+    /// <summary>Asleep (nobody within 50 m) and silent: nothing changes about it until somebody comes or it is taken or cooked.</summary>
+    private bool quiet;
+
     /// <summary>For the tests: how loud its scuttle is now (of its full loudness), and its clicks heard.</summary>
     internal float ScuttleLoudness => scuttleSource != null && scuttleSource.isPlaying ? scuttleSource.volume / Crabs.ScuttleVolume : 0f;
     internal int ClicksHeard { get; private set; }
@@ -1031,10 +1044,6 @@ internal sealed class CrabLook : MonoBehaviour
         source.clip = clip;
         source.loop = loop;
         source.volume = loop ? 0f : 1f;
-        if (loop && clip != null)
-        {
-            source.time = Random.Range(0f, clip.length * 0.95f);
-        }
         return source;
     }
 
@@ -1120,6 +1129,15 @@ internal sealed class CrabLook : MonoBehaviour
         {
             return;
         }
+        if (quiet)
+        {
+            if (brain.sleeping && item.itemState == ItemState.Ground && Crabs.Cooked(item) == 0)
+            {
+                return;
+            }
+            quiet = false;
+            lastPosition = transform.position;
+        }
         float dt = Time.deltaTime;
         float now = Time.time;
         int cooked = Crabs.Cooked(item);
@@ -1137,7 +1155,7 @@ internal sealed class CrabLook : MonoBehaviour
             if (scuttleSource != null && scuttleSource.isPlaying)
             {
                 scuttleSource.volume = 0f;
-                scuttleSource.Pause();
+                scuttleSource.Stop();
             }
             return;
         }
@@ -1258,20 +1276,27 @@ internal sealed class CrabLook : MonoBehaviour
         // scout or is held (its pinch is then the one snap heard).
         if (scuttleSource != null && scuttleSource.clip != null)
         {
-            float loud = asleep || held ? 0f : Crabs.ScuttleVolume * Mathf.Clamp01(speed / 1.2f);
-            scuttleSource.volume = Mathf.MoveTowards(scuttleSource.volume, loud, dt * 4f);
-            scuttleSource.pitch = 0.9f + 0.3f * Mathf.Clamp01(speed / 3f);
-            if (scuttleSource.volume > 0.001f && !scuttleSource.isPlaying)
+            float loud = asleep || held ? 0f : Crabs.ScuttleVolume * Mathf.Clamp01(speed / 1.2f), was = scuttleSource.volume, volume = Mathf.MoveTowards(was, loud, dt * 4f);
+            if (volume != was)
             {
-                scuttleSource.Play();
+                scuttleSource.volume = volume;
             }
-            else if (scuttleSource.volume <= 0.001f && scuttleSource.isPlaying)
+            if (volume > 0.001f)
             {
-                scuttleSource.Pause();
+                scuttleSource.pitch = 0.9f + 0.3f * Mathf.Clamp01(speed / 3f);
+                if (!scuttleSource.isPlaying)
+                {
+                    SilentLoops.Begin(scuttleSource);
+                }
+            }
+            else if (scuttleSource.isPlaying)
+            {
+                scuttleSource.Stop();
             }
         }
         if (asleep)
         {
+            quiet = !held && !attacking && speed < 0.01f && (scuttleSource == null || !scuttleSource.isPlaying);
             return;
         }
         if (held || target != null)

@@ -204,6 +204,143 @@ internal sealed partial class Runner
         yield return new WaitForSeconds(2f);
     }
 
+    /// <summary>
+    /// What a scout can do with the item in their hand while a small spirit has them in the air (flightitem, 17), clicking like a
+    /// player whenever the item allows it: eat something; fire the Rescue Claw, whose kick tears them away from the spirit; and
+    /// the things that want firm ground under the scout (the rope cannons, the Chain Launcher) or close by (the Portable Stove).
+    /// </summary>
+    private IEnumerator FlightItemCheck()
+    {
+        Character local = Local;
+        Action calm = CalmForMeasuring();
+        Protect(true);
+        bool running = true;
+        Harmony button = new Harmony("UltimateAscent.SmokeTest.flightitem");
+        button.Patch(AccessTools.Method(typeof(CharacterInput), "Sample"), postfix: new HarmonyMethod(typeof(Runner), nameof(UseInput)));
+        IEnumerator NoGhosts()
+        {
+            while (running)
+            {
+                GloomSpirits.Wait = 60f;
+                if (GhostBallSpawner.Instance != null)
+                {
+                    GhostBallSpawner.Instance.tick = 0f;
+                    if (GhostBallSpawner.Instance.currentGhostBall != null)
+                    {
+                        PhotonNetwork.Destroy(GhostBallSpawner.Instance.currentGhostBall.gameObject);
+                    }
+                }
+                yield return null;
+            }
+        }
+        try
+        {
+            yield return UntilUp(local);
+            yield return ToTheGloom();
+            if (!Map.InGloom)
+            {
+                Info("using things on a spirit's flight is skipped", $"no Gloom on this map ({Map.CurrentPlace}); run with -Biome MS");
+                yield break;
+            }
+            StartCoroutine(NoGhosts());
+            float surface = GloomUpperFog.SleepyFogTop;
+            Vector3 floor = Vector3.zero, way = Vector3.zero;
+            IEnumerable<Vector3> spots = FindObjectsByType<StatusFieldGloom>(FindObjectsSortMode.None).Where(f => f.isActiveAndEnabled).Select(f => f.transform.position);
+            if (!spots.Any(near => GhostLane(near, 6f, out floor, out way, out _, at => at.y + 3f < surface)))
+            {
+                Fail("open ground in the sleepy fog");
+                yield break;
+            }
+            Protect(false);
+            int shots = 0, freed = 0;
+            foreach ((string thing, float pitch) in new[] { ("Granola Bar", 0f), ("RescueHook", 0f), ("RescueHook", -15f), ("RescueHook", -15f), ("RopeShooter", -15f), ("RopeShooterAnti", -15f), ("ChainShooter", -15f), ("PortableStovetopItem", -55f) })
+            {
+                GloomSpirits.BlindUntil = 0f;
+                yield return WarpOnto(floor + Vector3.up * 1.1f);
+                yield return Steady(local);
+                ClearStatuses(Afflictions);
+                Afflictions.SetStatus(Status.Hunger, 0.5f);
+                yield return SpawnIntoHand(ItemByName(thing));
+                Item item = held;
+                RescueHook claw = item != null ? item.GetComponent<RescueHook>() : null;
+                HashSet<Campfire> fires = new HashSet<Campfire>(FindObjectsByType<Campfire>(FindObjectsSortMode.None));
+                float hunger = Afflictions.GetCurrentStatus(Status.Hunger), injury = Afflictions.GetCurrentStatus(Status.Injury), takes = item != null ? item.usingTimePrimary : -1f, began = Time.time;
+                local.data.lookValues = new Vector2(local.data.lookValues.x, pitch);
+                GloomSpirits.Call(local);
+                GloomSpirits.Spirit spirit = GloomSpirits.Around.LastOrDefault();
+                bool took = spirit != null && spirit.Flight != null;
+                float seconds = took ? spirit.Seconds : 0f, first = -1f, done = -1f, last = 0f, off = 0f;
+                int frames = 0, ready = 0, touching = 0, clicks = 0;
+                bool Used() => item == null || item.lastFinishedCast > began;
+                while (spirit != null && spirit.Flight != null)
+                {
+                    last = spirit.Age;
+                    off = Mathf.Max(off, spirit.Flight.Off);
+                    done = done < 0f && Used() ? last : done;
+                    // Well up in the air: clicked as soon as the item allows it, held for as long as it does.
+                    bool up = last > 0.5f && last < seconds - 0.5f, can = item != null && item.CanUsePrimary();
+                    frames += up ? 1 : 0;
+                    ready += up && can ? 1 : 0;
+                    touching += up && local.data.isGrounded ? 1 : 0;
+                    bool press = up && done < 0f && item != null && (can || item.isUsingPrimary);
+                    clicks += press && !useButton ? 1 : 0;
+                    first = first < 0f && press ? last : first;
+                    useButton = press;
+                    yield return null;
+                }
+                useButton = false;
+                done = done < 0f && Used() ? last : done;
+                // What the claw does with them then.
+                Vector3 let = local.Center;
+                float pulled = 0f, taken = 0f;
+                for (float until = Time.time + 2.5f; Time.time < until;)
+                {
+                    yield return null;
+                    pulled += claw != null && claw.isPulling ? Time.deltaTime : 0f;
+                    taken = Mathf.Max(taken, Vector3.Distance(local.Center, let));
+                }
+                float hurt = (Afflictions.GetCurrentStatus(Status.Injury) - injury) * 100f;
+                string found = $"looking {pitch:0} degrees up; carried {took}, for {last:0.00} of {seconds:0.00} s, at most {off:0.00} m off the way; it takes {takes:0.0#} s to use and could be used in {ready} of {frames} frames ({touching} of them by the ground); clicked {clicks} times, first at {first:0.00} s, used {(done < 0f ? "never" : $"at {done:0.00} s")}; injury {hurt:+0.#;-0.#;0}";
+                if (thing == "Granola Bar")
+                {
+                    Check("a scout can eat what they hold while a small spirit has them in the air (17)", took && first > 0f && done > first && done < last && last > seconds - 0.15f, found + $"; hunger {hunger * 100f:0.#} to {Afflictions.GetCurrentStatus(Status.Hunger) * 100f:0.#}");
+                }
+                else if (claw != null)
+                {
+                    shots += done >= 0f ? 1 : 0;
+                    freed += done >= 0f && last < done + 0.15f && last < seconds - 0.2f ? 1 : 0;
+                    Info("the Rescue Claw on a spirit's flight", found + $"; then it pulled for {pulled:0.00} s, {taken:0.0} m from where the spirit let go");
+                }
+                else if (thing == "PortableStovetopItem")
+                {
+                    Info("the Portable Stove on a spirit's flight", found);
+                }
+                else
+                {
+                    Check($"{item?.GetItemName() ?? thing} cannot be fired while a small spirit has them in the air: it wants firm ground (17)", took && frames > 50 && ready == 0 && done < 0f, found);
+                }
+                foreach (Campfire fire in FindObjectsByType<Campfire>(FindObjectsSortMode.None).Where(f => !fires.Contains(f)))
+                {
+                    PhotonNetwork.Destroy(fire.gameObject);
+                }
+                yield return PutAway(ItemByName(thing));
+            }
+            Check("the Rescue Claw can be fired in the air, and its kick tears the scout away from the spirit (17)", shots > 0 && freed == shots, $"fired on {shots} of 3 flights, torn away {freed} times");
+        }
+        finally
+        {
+            running = false;
+            useButton = useButtonBefore = false;
+            button.UnpatchSelf();
+            SpiritsGone();
+            GloomSpirits.BlindUntil = 0f;
+            ClearStatuses(Afflictions);
+            Protect(true);
+            calm();
+        }
+        yield return UntilUp(local);
+    }
+
     private IEnumerator SpiritFlightCheck()
     {
         Character local = Local;

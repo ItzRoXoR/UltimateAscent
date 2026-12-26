@@ -10,7 +10,7 @@ namespace UltimateAscent.Features;
 /// <summary>
 /// The stairs that lead from the Gloom up to the Citadel. A scout who has reached them has the Gloom behind them (the user's,
 /// 2026-12-23): its small spirits (17, <see cref="GloomSpirits"/>) no longer come for them, and there is no upper fog (18,
-/// <see cref="GloomUpperFog"/>) for them any more, until they come into the sleepy fog again. The first steps one sees come out
+/// <see cref="GloomUpperFog"/>; ascent 25's comes in its place) for them any more, until they come into the sleepy fog again. The first steps one sees come out
 /// of the ground right at that fog's surface; there, "again" means off the stairs, or back down into it from above. (The big
 /// ghost needs no such rule: the game never sends it for a scout who is that far along, from 54 m before the stairs on.)
 /// Every player's game works this out for all the scouts from where they are, so whoever watches another sees what they see.
@@ -80,12 +80,15 @@ internal static class GloomStairs
         next = 0f;
     }
 
+    /// <summary>The Gloom a scout is in, as something to know it by: the next one of a Builder's chain is another (null: in none).</summary>
+    internal static object Gloom(Character scout) => scout != null && climbs.TryGetValue(scout, out Climb climb) ? climb : null;
+
     /// <summary>Whether a scout has reached the stairs and not come into the sleepy fog since.</summary>
     internal static bool Reached(Character scout) => scout != null && climbs.TryGetValue(scout, out Climb climb) && climb.reached;
 
     internal static void Tick()
     {
-        if (!Rules.Enabled(Lvl.Hazards) || !Map.InGloom)
+        if (!Rules.Enabled(Lvl.Hazards) && !Rules.Enabled(Lvl.ExtremeWeather) || !Map.InGloom)
         {
             climbs.Clear();
             return;

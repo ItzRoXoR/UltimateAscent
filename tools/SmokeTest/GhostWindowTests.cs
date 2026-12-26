@@ -15,7 +15,7 @@ namespace UltimateAscent.SmokeTest;
 
 /// <summary>
 /// How long the Gloom ghost can be stopped by getting away from it (ghostwindow, 17): for 0.9 s after it arms, in the game
-/// for 1.5 s; and how far its burst reaches (ghostreach): 8 m on every ascent, in the game 10 m. The game's own ghost comes for
+/// for 1.5 s; and how far its burst reaches (ghostreach): 9 m, below ascent 17 only 8 m (the game: 10 m). The game's own ghost comes for
 /// the scout and arms by itself each time.
 /// </summary>
 internal sealed partial class Runner
@@ -132,8 +132,8 @@ internal sealed partial class Runner
     }
 
     /// <summary>
-    /// The ghost's burst reaches 8 m on every ascent and in custom runs (ghostreach): the ghost goes off with the scout standing
-    /// just outside that, where the game's 10 m would hit, and just inside it. Then the scout starts running from it half a
+    /// The ghost's burst reaches 8 m, and 9 m from ascent 17 (ghostreach): the ghost goes off with the scout standing just
+    /// outside that and just inside it, on ascents 17 and 3 and in a custom run. Then the scout starts running from it half a
     /// second after it arms.
     /// </summary>
     private IEnumerator GhostReachCheck()
@@ -172,13 +172,13 @@ internal sealed partial class Runner
         Protect(true);
         try
         {
-            foreach ((string where, int ascent, bool custom, float stand, bool hits) in new[]
+            foreach ((string where, int ascent, bool custom, float reach, float stand, bool hits) in new[]
             {
-                ("on ascent 17", 17, false, 8.5f, false),
-                ("on ascent 3", 3, false, 8.5f, false),
-                ("in a custom run", climbed, true, 8.5f, false),
-                ("on ascent 3", 3, false, 7.5f, true),
-                ("on ascent 17", 17, false, 7.5f, true),
+                ("on ascent 17", 17, false, 9f, 9.5f, false),
+                ("on ascent 17", 17, false, 9f, 8.5f, true),
+                ("on ascent 3", 3, false, 8f, 8.5f, false),
+                ("on ascent 3", 3, false, 8f, 7.5f, true),
+                ("in a custom run", climbed, true, 8f, 8.5f, false),
             })
             {
                 Climb(ascent, custom);
@@ -189,8 +189,9 @@ internal sealed partial class Runner
                 Climb(climbed, false);
                 RunSettings.SetValue(CustomRunAscent.Setting, savedPick);
                 (float reach, float apart) burst = GhostBursts.Seen.Count == 1 ? GhostBursts.Seen[0] : (-1f, -1f);
-                Check($"{where} the ghost's burst reaches 8 m: a scout {(hits ? "just inside that is hit" : "just outside that is not hit, where the game's 10 m would have")}",
-                    Mathf.Abs(burst.reach - 8f) < 0.001f && games == 10f && (hits ? burst.apart > 6.5f && burst.apart < 8f && seen.Pushes > 0 && seen.Down > 0f : burst.apart > 8f && burst.apart < 9.8f && seen.Pushes == 0 && seen.Down <= 0f),
+                Check($"{where} the ghost's burst reaches {reach:0} m: a scout {(hits ? "just inside that is hit" : reach < 10f ? "just outside that is not hit, where the game's 10 m would have" : "just outside that is not hit")}",
+                    Mathf.Abs(burst.reach - reach) < 0.001f && games == 10f
+                        && (hits ? burst.apart > reach - 1.5f && burst.apart < reach && seen.Pushes > 0 && seen.Down > 0f : burst.apart > reach && burst.apart < (reach < 10f ? 9.8f : reach + 1.8f) && seen.Pushes == 0 && seen.Down <= 0f),
                     $"the scout {burst.apart:0.00} m from it, {(seen.Pushes > 0 ? $"thrown, down for {seen.Down:0.#} s" : "not touched")}; reach {burst.reach:0.##} m (the game's {games:0.##}), "
                     + $"the mod's rules at {level}, it went off after {seen.OffAt:0.00} s, {GhostBursts.Seen.Count} burst(s)");
             }
@@ -199,14 +200,14 @@ internal sealed partial class Runner
             yield return CountGhost(spawner, spot, along, 30f, 0.5f, null, late);
             // From how the scout got going: the least time that takes them out of the burst, before it goes off.
             float went = late.OffAt + 0.03f;
-            float need = 8f - late.ArmedFrom + WayAt(late, went, w => w.ghost);
+            float need = 9f - late.ArmedFrom + WayAt(late, went, w => w.ghost);
             float took = 0f;
             while (took < went - 0.5f && WayAt(late, 0.5f + took, w => w.scout) - WayAt(late, 0.5f, w => w.scout) < need)
             {
                 took += 0.01f;
             }
             Info("on foot: the scout starts sprinting from the ghost 0.5 s after it arms (17)", $"sprinting {late.Sprinted}; {(late.Pushes > 0 ? "hit" : "not hit")}, "
-                + $"{(GhostBursts.Seen.Count > 0 ? GhostBursts.Seen[0].apart : -1f):0.00} m from the burst; out of its 8 m {took:0.00} s after starting, so starting {went - took:0.00} s after it armed would still do; {late.Told}");
+                + $"{(GhostBursts.Seen.Count > 0 ? GhostBursts.Seen[0].apart : -1f):0.00} m from the burst; out of its 9 m {took:0.00} s after starting, so starting {went - took:0.00} s after it armed would still do; {late.Told}");
         }
         finally
         {

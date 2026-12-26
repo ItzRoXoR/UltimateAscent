@@ -249,6 +249,8 @@ internal static class AscentCatalog
         }
         // The Custom Run screen's Ascent setting, its name written like the threats'.
         Put(table, Features.CustomRunAscent.LabelKey, capitals ? "ASCENT" : "Ascent", capitals ? "ВОСХОЖДЕНИЕ" : "Восхождение");
+        // The slider among the game's Graphics settings; all of their names are in capitals.
+        Put(table, Features.Brightness.NameKey, Features.Brightness.NameKey, "УСИЛЕНИЕ ЯРКОСТИ");
         textsAdded = true;
     }
 

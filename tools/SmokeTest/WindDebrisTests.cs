@@ -423,7 +423,13 @@ internal sealed partial class Runner
             int[] gust = WindDebris.Sent.Select((n, i) => n - sentBefore[i]).ToArray();
             int[] gustHits = WindDebris.Hits.Select((n, i) => n - hitsBeforeGust[i]).ToArray();
             zone.RPCA_ToggleWind(false, wind, 100000f);
-            yield return new WaitForSeconds(WindDebris.LiesSeconds + WindDebris.FadeSeconds + 4f);
+            // (The last to set off may fly for as long as any can, and lie there then.)
+            float over = Time.time, longest = WindDebris.FlightSeconds + WindDebris.LiesSeconds + WindDebris.FadeSeconds + 0.2f;
+            while (WindDebris.Needles + WindDebris.Others > 0 && Time.time - over < longest)
+            {
+                yield return null;
+            }
+            float gone = Time.time - over;
             int left = WindDebris.Needles + WindDebris.Others;
             int[] planned = WindDebris.Planned.ToArray();
             int[] passed = WindDebris.PassedBy.Select((n, i) => n - passedBefore[i]).ToArray();
@@ -448,7 +454,7 @@ internal sealed partial class Runner
             Check("a gust of the Roots wind carries debris round the scout: pieces only near them and never more than allowed, the far needles as pictures, all of it gone soon after (18)",
                 mostNeedles <= WindDebris.MostNeedles && mostOthers <= WindDebris.MostPieces && farthest <= WindDebris.NearRadius * 2f && mostFar > 50 && left == 0,
                 $"in a 14 s gust (strongest {strongest:0.00}): at most {mostNeedles} needles and {mostOthers} other pieces at a time, "
-                + $"the farthest {farthest:0} m from the scout; at most {mostFar} far needles ({WindDebris.FarShading}); {left} left 7 s after the gust; "
+                + $"the farthest {farthest:0} m from the scout; at most {mostFar} far needles ({WindDebris.FarShading}); {left} left {gone:0.0} s after the gust; "
                 + $"{WindDebris.Stopped - stoppedBefore} stopped by the land, {WindDebris.CameNear - nearBefore} came within 2.5 m of them");
             TidyThorns();
             Protect(false);

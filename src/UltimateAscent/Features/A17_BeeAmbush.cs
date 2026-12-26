@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -16,8 +17,9 @@ namespace UltimateAscent.Features;
 /// alone. A scout the bees set upon after the day's first roll gets no second roll that day: nobody is
 /// ambushed more than once a day (a day and the night after it). Once the Tropics' campfire is lit (the climb counts as
 /// the next place from then on) the bees leave everyone alone, also those still on Tropics ground by that campfire, and the
-/// swarms still out disperse. The swarm appears 5 m from its scout.
-/// It loses its scout only once they are both more than 150 m from where it appeared and more than 12 m from the bees
+/// swarms still out disperse. The swarm appears 5 m from its scout, hovers there for 2 s, buzzing loudly, and only then sets
+/// off after them; all its times run from there on.
+/// It loses its scout only once they are both more than 100 m from where it appeared and more than 12 m from the bees
 /// (8 m when it has calmed down), or pass out. It stays angry for 50 s; after 30 s in all without a scout to go for it
 /// disperses. Bees only ambush in the Tropics:
 /// a scout standing anywhere else (also one lagging behind on the shore) is left alone.
@@ -30,7 +32,7 @@ internal static class A17_BeeAmbush
     internal const float AngrySeconds = A17_Hazards.BeeAngerSeconds;
 
     /// <summary>An ambush swarm never loses a scout who is within this distance of where it appeared.</summary>
-    internal const float ChaseDistance = 150f;
+    internal const float ChaseDistance = 100f;
 
     /// <summary>Beyond it the scout gets away by being this far from the bees: angry ones, and calmed down ones.</summary>
     internal const float LoseAngry = 12f;
@@ -48,18 +50,32 @@ internal static class A17_BeeAmbush
     /// <summary>The room a swarm's body needs (it is solid to the land: put above a low ceiling it would stay there).</summary>
     private const float BodyRadius = 0.5f;
 
+    /// <summary>An ambush swarm hovers where it appeared for this long, buzzing, before it goes for its scout (the user, 2026-12-26).</summary>
+    internal const float BuzzSeconds = 2f;
+
+    /// <summary>
+    /// Meanwhile it is heard as from so many times nearer: from 5 m its buzz can be lost in the Tropics' own sounds. That goes
+    /// again within this long as it sets off, while it really comes nearer.
+    /// </summary>
+    internal const float SoundsNearer = 2.5f;
+    internal const float NearerGoes = 1.5f;
+
     /// <summary>An ambush swarm chases its scout at least this long, wherever they get to (warped away, say).</summary>
     internal const float MinChaseSeconds = 12f;
 
+    /// <summary>An ambush on the host's game: for whom, when it sets off, whether it has, and until when it cannot be shaken off then.</summary>
     private sealed class Chase
     {
+        internal Character scout;
+        internal float from;
+        internal bool on;
         internal float until;
     }
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BeeSwarm, Chase> chases = new System.Runtime.CompilerServices.ConditionalWeakTable<BeeSwarm, Chase>();
 
     /// <summary>For the tests: an ambush swarm still in its sure chase.</summary>
-    internal static bool StillChasing(BeeSwarm swarm) => swarm != null && chases.TryGetValue(swarm, out Chase chase) && Time.time < chase.until;
+    internal static bool StillChasing(BeeSwarm swarm) => swarm != null && chases.TryGetValue(swarm, out Chase chase) && chase.on && Time.time < chase.until;
 
     /// <summary>Two scouts' ambush moments are at least this far apart (real seconds of the clock's run).</summary>
     internal const float ApartSeconds = 30f;
@@ -422,13 +438,30 @@ internal static class A17_BeeAmbush
         swarm.beehiveID = -1;
         swarm.maxHiveDistance = ChaseDistance;
         swarm.beesDispersalTime = AloneSeconds;
-        swarm.currentAggroCharacter = target;
-        swarm.GetAngry(AngrySeconds);
-        chases.AddOrUpdate(swarm, new Chase { until = Time.time + MinChaseSeconds });
+        chases.AddOrUpdate(swarm, new Chase { scout = target, from = Time.time + BuzzSeconds });
         sent.RemoveAll(s => s == null);
         sent.Add(swarm);
         Plugin.Log.LogInfo($"Ascent 17: a bee swarm ambushes {target.characterName}.");
         return true;
+    }
+
+    /// <summary>Whether it only hovers yet; when that is over, it sets off after its scout: its times begin then.</summary>
+    private static bool Hovers(BeeSwarm swarm)
+    {
+        if (!chases.TryGetValue(swarm, out Chase chase) || chase.on)
+        {
+            return false;
+        }
+        if (Time.time < chase.from)
+        {
+            return true;
+        }
+        chase.on = true;
+        chase.until = Time.time + MinChaseSeconds;
+        swarm.beeDispersalTick = 0f;
+        swarm.currentAggroCharacter = chase.scout;
+        swarm.GetAngry(AngrySeconds);
+        return false;
     }
 
     /// <summary>
@@ -496,8 +529,54 @@ internal static class A17_BeeAmbush
     }
 
     /// <summary>
-    /// An ambush swarm keeps after its scout until they got away (<see cref="Lost"/>; not in its first 12 s) or pass out
-    /// (the game drops a target beyond its aggro range or leash).
+    /// An ambush is heard from its first moment on, buzzing as it does when it comes: the game turns a swarm's sound up little
+    /// by little, and its buzz while it only hovers can hardly be heard from 5 m.
+    /// </summary>
+    [HarmonyPatch(typeof(BeeSwarm), nameof(BeeSwarm.Start))]
+    private static class HeardAtOnce
+    {
+        private static void Postfix(BeeSwarm __instance)
+        {
+            if (IsSent(__instance))
+            {
+                __instance.beeAngryLoop.volume = Fixes.BeeFixes.Loud;
+                __instance.StartCoroutine(AsFromNearer(__instance.beeAngryLoop));
+            }
+        }
+
+        private static IEnumerator AsFromNearer(AudioSource buzz)
+        {
+            yield return null;
+            float near = buzz.minDistance, far = buzz.maxDistance;
+            for (float from = Time.time, age = 0f; age < BuzzSeconds + NearerGoes; age = Time.time - from)
+            {
+                float times = Mathf.Lerp(SoundsNearer, 1f, (age - BuzzSeconds) / NearerGoes);
+                buzz.maxDistance = far * times;
+                buzz.minDistance = near * times;
+                yield return null;
+            }
+            buzz.minDistance = near;
+            buzz.maxDistance = far;
+        }
+    }
+
+    /// <summary>So it goes on as long as it hovers (on the host's game; the others take it to be after its scout already: <see cref="Fixes.BeeFixes"/>).</summary>
+    [HarmonyPatch(typeof(BeeSwarm), nameof(BeeSwarm.UpdateBeehavior))]
+    private static class BuzzesLoudly
+    {
+        private static void Postfix(BeeSwarm __instance)
+        {
+            if (chases.TryGetValue(__instance, out Chase chase) && !chase.on && !__instance.dispersing && __instance.photonView.IsMine)
+            {
+                __instance.beeAngryLoop.volume = Fixes.BeeFixes.Loud;
+                __instance.beeIdleLoop.volume = 0f;
+            }
+        }
+    }
+
+    /// <summary>
+    /// An ambush swarm keeps after its scout until they got away (<see cref="Lost"/>; not in the first 12 s after it set off)
+    /// or pass out (the game drops a target beyond its aggro range or leash).
     /// </summary>
     [HarmonyPatch(typeof(BeeSwarm), nameof(BeeSwarm.TryDeAggro))]
     private static class KeepsItsScout
@@ -518,8 +597,8 @@ internal static class A17_BeeAmbush
     }
 
     /// <summary>
-    /// Like hive bees, an ambush swarm that lost its target near the edge of its range does not pick
-    /// a new one there; it drifts back to where it appeared and disperses.
+    /// An ambush swarm goes for nobody as long as it hovers. Like hive bees, one that lost its target near the edge of
+    /// its range does not pick a new one there; it drifts back to where it appeared and disperses.
     /// </summary>
     [HarmonyPatch(typeof(BeeSwarm), nameof(BeeSwarm.UpdateAggro))]
     private static class StayLeashed
@@ -531,6 +610,10 @@ internal static class A17_BeeAmbush
                 return true;
             }
             bool sent = IsSent(__instance);
+            if (sent && Hovers(__instance))
+            {
+                return false;
+            }
             __instance.maxHiveDistance = sent ? ChaseDistance : A17_Hazards.BeeChaseDistance;
             if (sent)
             {

@@ -14,7 +14,7 @@
     stands in the chain, repeats included: a Nadir block is the Nadir (ascents 9, 17, 18 and 25), a
     Kiln anywhere has its ash and eruptions, every Caldera its own tide and last stretch ablaze (in one TFA made
     larger the eruptions elsewhere are TFA's, on the surface like this mod's), every
-    Gloom its upper fog from its own sleepy fog up, every
+    Gloom its upper fog from its own sleepy fog up, every Citadel its own rain of arrows once its gloom rises, every
     Shore, Tropics and Alpine block its own crabs, snakes or goats, every Shore, Tropics and Roots its own stones and
     sticks, and the peak after the chain's last block its zombies and bees. One storm of
     each kind blows at ascent 25 however often a biome repeats. TFA's rest stops spare the resting scouts
@@ -23,7 +23,7 @@
     the ticket, and unlocks the mod's cosmetics, only where TFA lets the chain earn achievements.
   * **Blocks that go down, giant blocks and the lagoon** (TFA 3.2 on): on a mountain you climb down, the snakes and
     goats live all over it as on any other, and the storms blow a little down the way instead of up it. TFA lets no
-    lava, fog or ghosts rise there, so a Kiln you climb down has no hot ash either. Ascent 11's Scoutmaster keeps to the
+    lava, fog or ghosts rise there, so a Kiln you climb down has no hot ash either, and a Citadel no rain of arrows. Ascent 11's Scoutmaster keeps to the
     rules of TFA's own: he hunts nobody where the way goes down, at a rest stop or in the lagoon, and in a block made
     higher the lead he needs (150 m) is as many times bigger. The ladder TFA puts up the dome of a Kiln or a Citadel you
     climb down stays as easy as TFA makes it: ascent 17's worse ladders are the game's own. A block made larger has twice
@@ -42,15 +42,15 @@
     cactus rain, the poison fog's mines, supply drops, the Pollen Storm's bees, the Wisp Swarm's ghosts, High Noon's
     tumbleweeds, the Supercell's tornado) keeps TFA's numbers, without ascents 10, 17, 18 and
     21. During TFA's Blackout, Watch and Crimson Hunt, ascent 11's Scoutmaster hunt steps aside; the Sleep Fog's
-    Early Worms wake you fully. The break a lit campfire brings in TFA's weather holds for ascent 25's storms and
-    tornadoes too. While an avalanche has buried you, lightning has struck you or the Spore Bloom has made you a
+    Early Worms wake you fully. The break a lit campfire brings in TFA's weather holds for ascent 25's storms,
+    tornadoes, fog and eruptions too. While an avalanche has buried you, lightning has struck you or the Spore Bloom has made you a
     zombie, this mod's keys (C for the Glider, X to pick up a scout) do nothing either. A warp (a Warp Fungus, the Warp
     Compass) sets a scout who is a Cactus Ball down where it should; without this mod it flings them thousands of metres
     off the map. What TFA's weathers change for a while works on top of the ascent's own rules: in its extreme Sandstorm
     you climb as slowly as TFA makes you (and as fast as before once it is over), in its extreme Hot Sun your heat heals
     half as fast, and in its reversed gravity a balloon tied to you pulls down. While an Apocalypse weather runs, the sun rules rest (ascent 23's
     heat, the roasting of ascents 18 and 23, ascent 15's leaky sunscreen), the way TFA rests More
-    Ascents' sun, and so do ascent 25's storms, which run in the breaks between TFA's weather events. Once a status is on your bar it is yours, wherever it came from: how it heals and
+    Ascents' sun, and so do ascent 25's storms, fog and eruptions, which run in the breaks between TFA's weather events. Once a status is on your bar it is yours, wherever it came from: how it heals and
     what it does (ascents 16 and 22) stay the ascent's.
   * **Spike Boots and scouts' sizes:** with TFA's Spike Boots on, what they hold out against (a jellyfish, a banana peel,
     a tumbleweed, a beetle, an explosion, the Rescue Claw) does not knock you down by this mod's rules either, and a
@@ -64,16 +64,19 @@
     no shots.
   * **Other mods' weather:** a TFA weather another mod starts through TFA (TFA 3.0 on) is handled the same
     way, in any climb, with or without Apocalypse: what it does lands as TFA gives it, the sun rules rest,
-    ascent 11's Scoutmaster hunt steps aside for its Blackout and Watch, and ascent 25's storms keep calm
-    while it runs.
-* **Item Stats 0.6.1** and **Effect Preview 1.2.0** — supported: they show what items do on the ascent
+    ascent 11's Scoutmaster hunt steps aside for its Blackout and Watch, and ascent 25's storms, fog and
+    eruptions keep calm while it runs.
+* **Item Stats 0.6.1** and **Effect Preview 1.4.0** — supported: they show what items do on the ascent
   you climb (half food, weaker cures, partial cure-alls, ascent 14's boost and exact poison totals, the
   rules' crashes, weights and durations, suitcase pain, cannibalism, campfire petrification, Jetpack
   fuel, the Toxic Drink's poison and the drowsiness it takes off, Scout's Generosity's price for the Warp Compass
   and the Toxic Drink) instead of the game's numbers; Item Stats also shows the Lightweight Parasol weighing nothing
   in custom runs, and the drowsiness a Toxic Drink (below ascent 15 a cooked Energy Drink too) takes off: on its own
   it writes "+0%" over it. From ascent 17 Effect Preview shows no cooking stages, since cooking ruins the food
-  at once. Item Stats on its own rebuilds all its numbers on every inventory slot every frame (the game redraws
+  at once. What pulling an arrow out of yourself does to your bar shows only while you are pulling, on every ascent and
+  with an item in your hands too, as it will land (invincible, as a skeleton or with a custom run's damage setting as
+  well); on its own Effect Preview shows it as long as the game offers to pull it out, but only with empty hands.
+  Item Stats on its own rebuilds all its numbers on every inventory slot every frame (the game redraws
   the slots every frame), which costs 4–5 ms a frame (on the Shore 82 FPS without it, about 60 with it); with
   Ultimate Ascent it rebuilds a slot only when what it shows there changes (the held item, its cooking, the slot's
   name shown) and at least twice a second, which gives back nearly all of that (measured: 3.9 ms a frame).
@@ -116,9 +119,10 @@
   on every run. It is only for the look (no cold, no wind) and thin enough to keep the view clear; under a
   roof or an overhang it stops.
 * **Shelter from snowstorms and wind storms** (on every ascent): a hill, rock or wall between you and the oncoming
-  snowstorm or wind storm shelters you (from its cold and its push alike), out in the lowlands too (also on True Final Ascent's own terrain). The game only asks
+  snowstorm (ascent 25's sandstorm too) or wind storm shelters you (from its cold and its push alike), out in the lowlands too (also on True Final Ascent's own terrain). The game only asks
   whether the sky above you is open. It only ever adds shelter: standing in the open, you are as exposed
-  as before, and a gentle slope rising toward the storm does not count. Items lying on the ground (a backpack you
+  as before, and a gentle slope rising toward the storm does not count. (Inside the Citadel and the Kiln, where
+  ascent 25's storms blow too, only what stands within 4 m of you shelters you.) Items lying on the ground (a backpack you
   put down, food, anything) are sheltered from a wind storm the same way, as you would be where they lie: the game
   blew them all away, under a roof or behind a rock as much as in the open.
 * **Breaking free** from a spider's web or a fly trap (on every ascent): jumps while caught need no stamina
@@ -138,7 +142,7 @@
   on a plane seat that does not start passed out began without it. They get it as they appear.
 * **The Scoutmaster** (on every ascent): he gives up on his target when another scout is within 35 m of them (the
   game: 15 m); not while a hunt called by his Bugle or a Looker lasts.
-* **The Gloom ghost's explosion** (on every ascent): it reaches 8 m (the game: 10 m).
+* **The Gloom ghost's explosion** (on every ascent): it reaches 8 m, and 9 m from ascent 17 (the game: 10 m).
 * **Scouts warm each other** (on every ascent): a scout gives off warmth once nothing has made them cold for 2 s
   (the game: 3 s).
 * **Waterfalls** (on every ascent): the falling water knocks you down when it hits you and washes you out of it at

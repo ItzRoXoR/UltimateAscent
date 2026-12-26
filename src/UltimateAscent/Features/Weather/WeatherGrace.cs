@@ -4,7 +4,7 @@ using UnityEngine;
 namespace UltimateAscent.Features.Weather;
 
 /// <summary>
-/// Ascent 25: storms stay calm for the first 30 seconds after the scouts wake up (new run or a
+/// Ascent 25: storms stay calm (and neither its fog nor its eruptions come) for the first 30 seconds after the scouts wake up (new run or a
 /// campfire save), so nobody freezes while still lying on the beach. The host starts the shared
 /// timer; tornadoes are not affected.
 /// </summary>

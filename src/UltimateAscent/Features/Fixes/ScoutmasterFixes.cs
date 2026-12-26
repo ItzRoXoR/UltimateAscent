@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using Photon.Pun;
@@ -19,6 +20,10 @@ namespace UltimateAscent.Features.Fixes;
 /// <item>He turned round and round: looking nearly straight up (a scout above him), his facing went any way, and the
 /// facing other players see went the long way round each time it passed north. His facing is now kept on the turn it
 /// is on, and kept as it was while the scout is right above him.</item>
+/// <item>After a throw he was dragged after the scout by his own hand, off a ledge too. The game draws his right hand to his target,
+/// however far off, while his reaching is played; when he got hold of a scout in the middle of it, nothing ever said it was over (about
+/// every second throw; his next hunts went on with it). Now it is over when he lets go of them, until he reaches for somebody again.
+/// </item>
 /// <item>The Scoutmaster's Bugle blown by the scout he was after already did nothing (the game sends no call for the
 /// target he has), so he still gave up with other scouts near. It now makes that hunt the Bugle's: for its whole time,
 /// whoever is near.</item>
@@ -164,6 +169,41 @@ internal static class ScoutmasterFixes
             }
             return __exception;
         }
+    }
+
+    /// <summary>Those who have let go of a scout and not reached for anybody since. (Taking back the sign itself does nothing: his movements write it anew in every step.)</summary>
+    private static readonly HashSet<Scoutmaster> hasLetGo = new HashSet<Scoutmaster>();
+
+    [HarmonyPatch(typeof(CharacterGrabbing), nameof(CharacterGrabbing.RPCA_GrabUnattach))]
+    private static class HisReachIsOver
+    {
+        private static void Postfix(Character ___character)
+        {
+            if (___character != null && ___character.data.isScoutmaster && ___character.TryGetComponent(out Scoutmaster scoutmaster))
+            {
+                hasLetGo.RemoveWhere(gone => gone == null);
+                hasLetGo.Add(scoutmaster);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(CharacterGrabbing), nameof(CharacterGrabbing.RPCA_StartReaching))]
+    private static class HeReachesAgain
+    {
+        private static void Postfix(Character ___character)
+        {
+            if (hasLetGo.Count > 0 && ___character != null && ___character.TryGetComponent(out Scoutmaster scoutmaster))
+            {
+                hasLetGo.Remove(scoutmaster);
+            }
+        }
+    }
+
+    /// <summary>(The pull is all the game does in this step.)</summary>
+    [HarmonyPatch(typeof(Scoutmaster), nameof(Scoutmaster.FixedUpdate))]
+    private static class NotDrawnAfterThem
+    {
+        private static bool Prefix(Scoutmaster __instance) => hasLetGo.Count == 0 || !hasLetGo.Contains(__instance);
     }
 
     [HarmonyPatch(typeof(Scoutmaster), "LookAt")]

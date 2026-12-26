@@ -138,6 +138,9 @@ internal static partial class WindDebris
     private const float FarLife = 4f;
     private const float FarSize = 2.5f;
 
+    /// <summary>They set off a few at a time, so often (s): for each lot the engine waits until the last step of all of them is worked out.</summary>
+    private const float LotEvery = 0.06f;
+
     private sealed class Piece
     {
         internal Kind kind;
@@ -160,6 +163,12 @@ internal static partial class WindDebris
         internal bool over;
         /// <summary>How long into its flight its way was looked along before it set off: past that it stops at the back of a surface too (another scout's, shown here, from the start).</summary>
         internal float clearFor;
+        /// <summary>Its look's place in the world, and how it is turned.</summary>
+        internal Transform body;
+        internal Quaternion turn;
+        /// <summary>How much longer (s) its way is known to be free, and for how much longer it is looked at frame by frame (see <see cref="MeetsNow"/>).</summary>
+        internal float free;
+        internal float watched;
     }
 
     private static readonly List<Piece> pieces = new List<Piece>();
@@ -181,6 +190,7 @@ internal static partial class WindDebris
     }
     private static ParticleSystem far;
     private static float farOwed;
+    private static float nextLot;
 
     /// <summary>The gust's debris: when in it (0 its start, 1 its end) each piece is due, the next due, and the gust it is for.</summary>
     private static readonly List<(float at, Kind kind)> plan = new List<(float, Kind)>();
@@ -217,9 +227,22 @@ internal static partial class WindDebris
     /// <summary>For the tests: the next piece's kind, once; and no pieces of the debris's own (only those the tests send).</summary>
     internal static Kind? NextKind;
     internal static bool OnlySent;
+    /// <summary>For the tests: every piece looked at and drawn anew in every frame, as in 1.7.0; no far needles.</summary>
+    internal static bool EveryFrame, NoFar;
 
-    internal static int Needles => pieces.Count(p => !p.seen && p.kind == Kind.Needle);
-    internal static int Others => pieces.Count(p => !p.seen && p.kind != Kind.Needle);
+    internal static int Needles => InTheAir(true);
+    internal static int Others => InTheAir(false);
+
+    private static int InTheAir(bool needles)
+    {
+        int count = 0;
+        foreach (Piece piece in pieces)
+        {
+            count += !piece.seen && piece.kind == Kind.Needle == needles ? 1 : 0;
+        }
+        return count;
+    }
+
     internal static float FarthestFrom(Vector3 at) => pieces.Where(p => !p.seen).Select(p => Vector3.Distance(p.at, at)).DefaultIfEmpty(0f).Max();
     internal static int FarCount => far != null ? far.particleCount : 0;
     /// <summary>For the tests: far needles sent.</summary>
@@ -245,6 +268,15 @@ internal static partial class WindDebris
             }
         }
         pieces.Clear();
+        foreach (Stack<GameObject> kind in spare)
+        {
+            while (kind.Count > 0)
+            {
+                Object.Destroy(kind.Pop());
+            }
+        }
+        bodyOf = null;
+        bodyFrame = -1;
         zones.RemoveAll(z => z == null);
         looked.RemoveWhere(z => z == null);
         if (far != null)
@@ -252,7 +284,7 @@ internal static partial class WindDebris
             Object.Destroy(far.gameObject);
         }
         far = null;
-        farOwed = 0f;
+        farOwed = nextLot = 0f;
         plan.Clear();
         planNext = 0;
         planZone = null;
@@ -392,6 +424,18 @@ internal static partial class WindDebris
     }
 
     /// <summary>
+    /// Inside the Citadel and the Kiln (see <see cref="Weather.StormsInside"/>) a wall soon stands on the storm's side: a piece comes from this far
+    /// in front of it there, and none where it is nearer than that to what the piece is aimed at (m).
+    /// </summary>
+    private const float OffWall = 1f, NearestWall = 5f;
+
+    /// <summary>For the tests: how many would have flown past a scout inside behind a wall, where nobody sees them, and were left out.</summary>
+    internal static int BehindWalls;
+
+    /// <summary>A piece that can't set off from as far away as it was to is tried from nearer by.</summary>
+    private static readonly float[] Shares = { 1f, 0.7f, 0.45f };
+
+    /// <summary>
     /// A piece sent from upwind, past the scout (65% of the needles, half of the rest) or at them, or at the point given
     /// (for the tests); false if there are as many of its kind as there may be, or nowhere in the open upwind to send it
     /// from.
@@ -438,10 +482,21 @@ internal static partial class WindDebris
         float sink = needle ? NeedleSink : PieceSink;
         Vector3 way = Quaternion.AngleAxis(Random.Range(-8f, 8f), Vector3.up) * along;
         float distance = Random.Range(FromMin, FromMax);
+        if (Weather.StormsInside.Here(scout.Center))
+        {
+            float free = Nearest(aim, aim - way * distance, true, out bool behind);
+            if (behind || free < NearestWall)
+            {
+                // (One at the scout is tried again, another way; were one flying past them too, all that come would come at them.)
+                BehindWalls += passing ? 1 : 0;
+                return passing;
+            }
+            distance = Mathf.Min(distance, free - OffWall);
+        }
         Vector3 start = Vector3.zero;
         bool open = false;
         float clearFor = 0f;
-        foreach (float share in new[] { 1f, 0.7f, 0.45f })
+        foreach (float share in Shares)
         {
             float seconds = distance * share / speed;
             start = aim - way * (distance * share) + Vector3.up * (0.5f * sink * seconds * seconds);
@@ -486,8 +541,10 @@ internal static partial class WindDebris
             seen = seen,
             harmless = seen,
             clearFor = clearFor,
+            body = look.transform,
+            turn = needle && velocity != Vector3.zero ? Quaternion.LookRotation(velocity) : Random.rotation,
         };
-        look.transform.SetPositionAndRotation(at, needle && velocity != Vector3.zero ? Quaternion.LookRotation(velocity) : Random.rotation);
+        piece.body.SetPositionAndRotation(at, piece.turn);
         pieces.Add(piece);
         return piece;
     }
@@ -528,10 +585,11 @@ internal static partial class WindDebris
     /// Whether a piece setting off here, this way, is in the open air: clear of anything solid round it, and its way (this
     /// far) never out through the back of a surface. A rock's, a hill's or the ground's surface is hollow to the physics
     /// (a cast does not meet it from behind), so from inside one the first surface met on the way is the back of it; its
-    /// front, from outside, stops the piece as it flies.
+    /// front, from outside, stops the piece as it flies: so far (m) its way is free.
     /// </summary>
-    private static bool InOpen(Vector3 at, Vector3 way, float reach)
+    private static bool InOpen(Vector3 at, Vector3 way, float reach, out float free)
     {
+        free = reach;
         if (Physics.CheckSphere(at, 0.4f, Solid, QueryTriggerInteraction.Ignore))
         {
             return false;
@@ -539,15 +597,24 @@ internal static partial class WindDebris
         bool backs = Physics.queriesHitBackfaces;
         try
         {
-            Physics.queriesHitBackfaces = false;
-            float front = Physics.Raycast(at, way, out RaycastHit outside, reach, Solid, QueryTriggerInteraction.Ignore) ? outside.distance : float.PositiveInfinity;
             Physics.queriesHitBackfaces = true;
-            float first = Physics.Raycast(at, way, out RaycastHit any, reach, Solid, QueryTriggerInteraction.Ignore) ? any.distance : float.PositiveInfinity;
-            if (first < front - 0.01f)
+            if (!Physics.Raycast(at, way, out RaycastHit any, reach, Solid, QueryTriggerInteraction.Ignore))
             {
-                StartsInside++;
-                return false;
+                return true;
             }
+            // (Met from the front, that is the way's end. Only the back of something, met first, needs a second look: of a thin thing it is the front as well.)
+            float front = any.distance;
+            if (EveryFrame || Vector3.Dot(any.normal, way) > 0f)
+            {
+                Physics.queriesHitBackfaces = false;
+                front = Physics.Raycast(at, way, out RaycastHit outside, reach, Solid, QueryTriggerInteraction.Ignore) ? outside.distance : float.PositiveInfinity;
+                if (any.distance < front - 0.01f)
+                {
+                    StartsInside++;
+                    return false;
+                }
+            }
+            free = Mathf.Min(front, reach);
             return true;
         }
         finally
@@ -579,8 +646,9 @@ internal static partial class WindDebris
             float step = Mathf.Min(FlightStep, FlightSeconds - seconds);
             Vector3 to = from + velocity * step + Vector3.down * (0.5f * sink * step * step);
             velocity += Vector3.down * (sink * step);
-            float front = Nearest(from, to, false);
-            float back = Nearest(from, to, true);
+            // (As above: one look where nothing, or the front of something, is met first.)
+            float back = Nearest(from, to, true, out bool behind);
+            float front = behind || EveryFrame ? Nearest(from, to, false, out _) : back;
             if (back < front - 0.01f)
             {
                 if (Vector3.Dot(from + (to - from).normalized * back - scout, ahead) < 0f)
@@ -607,9 +675,10 @@ internal static partial class WindDebris
 
     private static readonly RaycastHit[] onWay = new RaycastHit[16];
 
-    /// <summary>How far along the line between two points the first surface is (not a fog wall), met from the front only or from either side; infinity if none.</summary>
-    private static float Nearest(Vector3 from, Vector3 to, bool backs)
+    /// <summary>How far along the line between two points the first surface is (not a fog wall), met from the front only or from either side; infinity if none. And whether that one is met from behind.</summary>
+    private static float Nearest(Vector3 from, Vector3 to, bool backs, out bool behind)
     {
+        behind = false;
         Vector3 way = to - from;
         float length = way.magnitude;
         if (length < 0.0001f)
@@ -633,15 +702,31 @@ internal static partial class WindDebris
             if (onWay[i].distance < nearest && !Map.IsFogWall(onWay[i].collider))
             {
                 nearest = onWay[i].distance;
+                behind = Vector3.Dot(onWay[i].normal, way) > 0f;
             }
         }
         return nearest;
     }
 
+    /// <summary>
+    /// The pieces not in the air just now, by kind, far below and out of sight, to be used again: for each new one, and each that is gone, the engine
+    /// would write its list of all there is to draw anew.
+    /// </summary>
+    private static readonly Stack<GameObject>[] spare = { new Stack<GameObject>(), new Stack<GameObject>(), new Stack<GameObject>(), new Stack<GameObject>() };
+    private static readonly Vector3 OutOfSight = Vector3.down * 5000f;
+
     /// <summary>A piece's look: a needle built here, or a copy of what the Stick, the Spruce Branch or the Stone show (nothing solid).</summary>
     private static GameObject Look(Kind kind)
     {
         GameObject made;
+        while (spare[(int)kind].Count > 0)
+        {
+            made = spare[(int)kind].Pop();
+            if (made != null)
+            {
+                return made;
+            }
+        }
         if (kind == Kind.Needle)
         {
             made = new GameObject("UltimateAscent Wind Needle");
@@ -701,9 +786,14 @@ internal static partial class WindDebris
                 continue;
             }
             Character scout = piece.of;
-            Vector3 fromScout = scout != null ? piece.at - scout.Center : Vector3.zero;
-            if (now - piece.born > FlightSeconds || scout == null || fromScout.magnitude > NearRadius * 1.5f
-                || (fromScout.magnitude > NearRadius && Vector3.Dot(piece.velocity, fromScout) > 0f))
+            if (scout != null)
+            {
+                LookAtBody(scout);
+            }
+            Vector3 fromScout = scout != null ? piece.at - bodyMiddle : Vector3.zero;
+            float away = fromScout.magnitude;
+            if (now - piece.born > FlightSeconds || scout == null || away > NearRadius * 1.5f
+                || (away > NearRadius && Vector3.Dot(piece.velocity, fromScout) > 0f))
             {
                 Remove(i);
                 continue;
@@ -712,7 +802,7 @@ internal static partial class WindDebris
             piece.velocity += Vector3.down * (piece.sink * dt);
             Vector3 step = piece.velocity * dt;
             float radius = needle ? 0.02f : 0.08f;
-            if (Meets(piece.at, radius, step, now - piece.born > piece.clearFor, out RaycastHit ground))
+            if (MeetsNow(piece, radius, step, away, out RaycastHit ground))
             {
                 if (!piece.seen)
                 {
@@ -741,7 +831,7 @@ internal static partial class WindDebris
                     piece.sink = 9.8f;
                     piece.harmless = true;
                     piece.at = ground.point + ground.normal * (radius + 0.02f);
-                    piece.look.transform.position = piece.at;
+                    piece.body.position = piece.at;
                     if (!piece.seen)
                     {
                         BouncedOffItems++;
@@ -751,10 +841,10 @@ internal static partial class WindDebris
                 }
                 piece.at = ground.point + ground.normal * radius;
                 piece.landedAt = now;
-                piece.look.transform.position = piece.at;
+                piece.body.position = piece.at;
                 continue;
             }
-            if (!piece.harmless && !scout.data.dead && Touches(scout, piece.at, piece.at + step, ReachOf(scout, piece.kind), out Vector3 point))
+            if (!piece.harmless && !scout.data.dead && Touches(piece.at, piece.at + step, (needle ? NeedleReach : PieceReach) * bodySize, out Vector3 point))
             {
                 if (wind == null || wind.windPlayerFactor < ExposedFrom)
                 {
@@ -770,6 +860,7 @@ internal static partial class WindDebris
                         piece.velocity = -piece.velocity.normalized * 1.5f + Vector3.up * 1f;
                         piece.sink = 9.8f;
                         piece.harmless = true;
+                        piece.free = 0f;
                         Changed(piece, true);
                     }
                     else
@@ -781,30 +872,122 @@ internal static partial class WindDebris
                     }
                 }
             }
-            if (!piece.cameNear && Vector3.Distance(piece.at, scout.Center) < 2.5f)
+            if (!piece.cameNear && away < 2.5f)
             {
                 piece.cameNear = true;
                 CameNear += piece.seen ? 0 : 1;
             }
-            if (!piece.whooshed && !needle && Vector3.Distance(piece.at, scout.Center) < WhooshFrom)
+            if (!piece.whooshed && !needle && away < WhooshFrom)
             {
                 piece.whooshed = true;
                 StickItem.SwingSound()?.Play(piece.at);
             }
             piece.at += step;
-            piece.look.transform.position = piece.at;
-            if (needle)
-            {
-                piece.look.transform.rotation = Quaternion.LookRotation(piece.velocity);
-            }
-            else
-            {
-                piece.look.transform.rotation = Quaternion.AngleAxis(piece.spin * dt, piece.spinAxis) * piece.look.transform.rotation;
-            }
+            piece.turn = needle ? Quaternion.LookRotation(piece.velocity) : Quaternion.AngleAxis(piece.spin * dt, piece.spinAxis) * piece.turn;
+            piece.body.SetPositionAndRotation(piece.at, piece.turn);
         }
     }
 
+    /// <summary>
+    /// Where the parts of a scout's body are this frame, looked at once for all the pieces round them, and how far from its middle the farthest is:
+    /// what flies past farther off than that touches none.
+    /// </summary>
+    private static readonly List<Vector3> bodyAt = new List<Vector3>();
+    private static Character bodyOf;
+    private static int bodyFrame = -1;
+    private static Vector3 bodyMiddle;
+    private static float bodyReach;
+    private static float bodySize = 1f;
+
+    /// <summary>The scout, or one beside them, holds something: it moves with them, and a piece can meet it at any time.</summary>
+    private static bool bodyHolds;
+
+    private static void LookAtBody(Character scout)
+    {
+        if (ReferenceEquals(scout, bodyOf) && Time.frameCount == bodyFrame && !EveryFrame)
+        {
+            return;
+        }
+        bodyOf = scout;
+        bodyFrame = Time.frameCount;
+        bodyMiddle = scout.Center;
+        bodySize = Compat.Tfa.SizeOf(scout);
+        bodyReach = 0f;
+        bodyAt.Clear();
+        foreach (Bodypart part in scout.refs.ragdoll.partList)
+        {
+            if (part != null)
+            {
+                Vector3 at = part.transform.position;
+                bodyAt.Add(at);
+                bodyReach = Mathf.Max(bodyReach, Vector3.Distance(at, bodyMiddle));
+            }
+        }
+        bodyHolds = false;
+        foreach (Character one in Character.AllCharacters)
+        {
+            bodyHolds |= one != null && one.data.currentItem != null && Vector3.Distance(one.Center, bodyMiddle) < 2f * AheadBeyond;
+        }
+    }
+
+    /// <summary>
+    /// A piece's way is looked along for so long (s) at once, and farther than twice this (m) from the scout's body for longer: straight to where it
+    /// will be by then, and this much wider than the piece (the curve it flies strays less from that).
+    /// </summary>
+    private const float AheadBeyond = 4f;
+    private const float Ahead = 0.1f, AheadFar = 0.25f;
+    private const float AheadMargin = 0.01f;
+
+    /// <summary>
+    /// What a piece meets this frame, if anything. Away from the scout there is only the land and what stands on it, so its way is looked along for a
+    /// tenth of a second at once, or a quarter of one: with nothing on it the piece flies on without another look until then. Near a scout who holds
+    /// something (it moves with them), and with something ahead, it is looked at frame by frame.
+    /// </summary>
+    private static bool MeetsNow(Piece piece, float radius, Vector3 step, float away, out RaycastHit first)
+    {
+        float dt = Time.deltaTime, flown = Time.time - piece.born;
+        if (dt <= piece.free)
+        {
+            piece.free -= dt;
+            first = default;
+            return false;
+        }
+        piece.free = 0f;
+        piece.watched -= dt;
+        if (!EveryFrame && piece.watched <= 0f && dt < Ahead && (away > bodyReach + AheadBeyond || !bodyHolds) && piece.sink <= PieceSink)
+        {
+            float ahead = away > bodyReach + 2f * AheadBeyond ? AheadFar : Ahead;
+            Vector3 way = piece.velocity * ahead + Vector3.down * (0.5f * piece.sink * ahead * (ahead - dt));
+            if (Clear(piece.at, radius + AheadMargin, way, flown + ahead > piece.clearFor))
+            {
+                piece.free = ahead - dt;
+                first = default;
+                return false;
+            }
+            piece.watched = ahead;
+        }
+        return Meets(piece.at, radius, step, flown > piece.clearFor, out first);
+    }
+
     private static readonly RaycastHit[] met = new RaycastHit[8];
+
+    /// <summary>
+    /// Nothing at all is on this way, nor so near its start that it is touched already: a single cast says nothing of that, and a needle that skims
+    /// over the water would fly on right through it.
+    /// </summary>
+    private static bool Clear(Vector3 from, float radius, Vector3 way, bool backs)
+    {
+        float length = way.magnitude;
+        int count = Physics.SphereCastNonAlloc(from, radius, way / length, met, length, Solid, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            if (!Map.IsFogWall(met[i].collider))
+            {
+                return false;
+            }
+        }
+        return count < met.Length && !(backs && Behind(from, way, length, out _));
+    }
 
     /// <summary>The item a scout holds that this collider is part of, if it is one.</summary>
     private static Item HeldItem(Collider collider)
@@ -895,29 +1078,40 @@ internal static partial class WindDebris
 
     private static void Remove(int index)
     {
-        if (pieces[index].look != null)
+        Piece piece = pieces[index];
+        if (piece.look != null)
         {
-            Object.Destroy(pieces[index].look);
+            if (!EveryFrame && spare[(int)piece.kind].Count < (piece.kind == Kind.Needle ? MostNeedles : MostPieces))
+            {
+                piece.body.position = OutOfSight;
+                piece.body.localScale = piece.size;
+                spare[(int)piece.kind].Push(piece.look);
+            }
+            else
+            {
+                Object.Destroy(piece.look);
+            }
         }
-        pieces[index].over = true;
+        piece.over = true;
         pieces.RemoveAt(index);
     }
 
-    /// <summary>Whether a piece's way this frame passes this near a part of the scout's body, and where on its way it passes nearest (where it hits them).</summary>
-    private static bool Touches(Character scout, Vector3 from, Vector3 to, float reach, out Vector3 point)
+    /// <summary>Whether a piece's way this frame passes this near a part of the scout's body (see <see cref="LookAtBody"/>), and where on its way it passes nearest (where it hits them).</summary>
+    private static bool Touches(Vector3 from, Vector3 to, float reach, out Vector3 point)
     {
-        point = scout.Center;
+        point = bodyMiddle;
+        Vector3 way = to - from;
+        float length = way.sqrMagnitude;
+        float Along(Vector3 at) => length > 1e-6f ? Mathf.Clamp01(Vector3.Dot(at - from, way) / length) : 0f;
+        if (Vector3.Distance(bodyMiddle, from + way * Along(bodyMiddle)) > bodyReach + reach && !EveryFrame)
+        {
+            return false;
+        }
         float best = reach;
         bool touched = false;
-        foreach (Bodypart part in scout.refs.ragdoll.partList)
+        foreach (Vector3 at in bodyAt)
         {
-            if (part == null)
-            {
-                continue;
-            }
-            Vector3 at = part.transform.position;
-            Vector3 way = to - from;
-            float t = way.sqrMagnitude > 1e-6f ? Mathf.Clamp01(Vector3.Dot(at - from, way) / way.sqrMagnitude) : 0f;
+            float t = Along(at);
             float distance = Vector3.Distance(at, from + way * t);
             if (distance < best)
             {
@@ -971,7 +1165,7 @@ internal static partial class WindDebris
     private static void Far(Character scout, WindChillZone wind)
     {
         Vector3 along = wind != null ? Vector3.ProjectOnPlane(wind.currentWindDirection, Vector3.up) : Vector3.zero;
-        if (Strength <= 0f || scout == null || along.sqrMagnitude < 0.0001f || SecondsInto(wind) < StartSeconds)
+        if (Strength <= 0f || scout == null || along.sqrMagnitude < 0.0001f || SecondsInto(wind) < StartSeconds || NoFar)
         {
             farOwed = 0f;
             return;
@@ -986,13 +1180,19 @@ internal static partial class WindDebris
         }
         Vector3 velocity = along.normalized * NeedleSpeed + Vector3.down * 0.5f;
         farOwed += FarPerSecond * Strength * Time.deltaTime;
+        if (Time.time < nextLot && !EveryFrame)
+        {
+            return;
+        }
+        nextLot = Time.time + LotEvery;
         while (farOwed >= 1f)
         {
             farOwed -= 1f;
             Vector3 at = scout.Center + Random.onUnitSphere * Random.Range(FarFrom, FarTo);
-            if (InOpen(at, velocity.normalized, velocity.magnitude * FarLife))
+            // It flies straight on, so it ends where its way does (a tree, a hill), not through it.
+            if (InOpen(at, velocity.normalized, velocity.magnitude * FarLife, out float free))
             {
-                far.Emit(new ParticleSystem.EmitParams { position = at, velocity = velocity, startLifetime = FarLife }, 1);
+                far.Emit(new ParticleSystem.EmitParams { position = at, velocity = velocity, startLifetime = Mathf.Max(free / velocity.magnitude, 0.05f) }, 1);
                 FarSent++;
             }
         }
@@ -1001,9 +1201,9 @@ internal static partial class WindDebris
     /// <summary>
     /// Needles drawn by a particle system: the needle itself drawn as each particle (at this many times a needle's size),
     /// in the needles' shading, along the way it flies (the game's particle shadings do not draw a picture of the mod's
-    /// own in this pipeline), each ending where it meets what is in these layers; none sent yet.
+    /// own in this pipeline); none sent yet.
     /// </summary>
-    private static ParticleSystem NeedleSystem(string name, float size, int most, int meets)
+    private static ParticleSystem NeedleSystem(string name, float size, int most)
     {
         Material needle = SpruceLook.Materials[SpruceLook.Green];
         FarShading = $"{needle.name} ({needle.shader?.name}), meshes";
@@ -1024,16 +1224,6 @@ internal static partial class WindDebris
         main.maxParticles = most;
         ParticleSystem.EmissionModule emission = system.emission;
         emission.rateOverTimeMultiplier = 0f;
-        // They end where they meet anything solid (a tree, a hill), not through it.
-        ParticleSystem.CollisionModule meetsSolid = system.collision;
-        meetsSolid.enabled = true;
-        meetsSolid.type = ParticleSystemCollisionType.World;
-        meetsSolid.mode = ParticleSystemCollisionMode.Collision3D;
-        meetsSolid.quality = ParticleSystemCollisionQuality.High;
-        meetsSolid.collidesWith = meets;
-        meetsSolid.enableDynamicColliders = false;
-        meetsSolid.lifetimeLoss = 1f;
-        meetsSolid.radiusScale = 0.2f;
         ParticleSystemRenderer look = holder.GetComponent<ParticleSystemRenderer>();
         look.renderMode = ParticleSystemRenderMode.Mesh;
         look.mesh = SpruceLook.Needle;
@@ -1046,7 +1236,7 @@ internal static partial class WindDebris
     /// <summary>The far needles: bigger than a needle, each sent on its own (its place and way).</summary>
     private static ParticleSystem MakeFar()
     {
-        ParticleSystem system = NeedleSystem("UltimateAscent Wind Needles", FarSize, 1000, Solid);
+        ParticleSystem system = NeedleSystem("UltimateAscent Wind Needles", FarSize, 1000);
         ParticleSystem.ShapeModule shape = system.shape;
         shape.enabled = false;
         system.Play();

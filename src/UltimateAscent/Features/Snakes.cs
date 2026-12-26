@@ -2228,8 +2228,46 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
     private float Now => Time.time - frozenFor;
     private float frozenFor;
 
+    /// <summary>The time this look at it stands for: the last frame's, or that of several (see <see cref="Waits"/>).</summary>
+    private float dt;
+    private float waited;
+
+    /// <summary>Its place among those taking turns, and the frame in which its turn comes.</summary>
+    private readonly int place = Turns.Place();
+    private int nextTurn;
+
+    /// <summary>How far the nearest scout was as it last looked for one; farther than this it may take turns.</summary>
+    private float nearestScout;
+    private const float AloneFrom = 30f;
+
+    /// <summary>For the tests: each is worked out in every frame.</summary>
+    internal static bool EveryFrame;
+
+    /// <summary>After nobody, no scout near it and not to be seen from close by: it takes turns (see <see cref="Turns"/>).</summary>
+    private bool Waits()
+    {
+        if (posedFrame < 0 || Puppet || !Idle || EveryFrame || nearestScout < AloneFrom)
+        {
+            return false;
+        }
+        if (Turns.Waits(nextTurn, waited))
+        {
+            return true;
+        }
+        bool inView = InView(head, length + ShadowRoom, out float distance);
+        nextTurn = distance > AloneFrom ? Turns.Next(place, inView, distance) : 0;
+        return false;
+    }
+
     private void Update()
     {
+        waited += Time.deltaTime;
+        if (Waits())
+        {
+            return;
+        }
+        dt = waited;
+        waited = 0f;
         bool before = Frozen;
         Frozen = Compat.Tfa.FrozenAt(head) && AtRest;
         if (Frozen)
@@ -2237,10 +2275,10 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
             if (!before)
             {
                 // Drawn once more as it freezes: out of view it was not (see Drawn), and it may come into view frozen.
-                poseDelta += Time.deltaTime;
+                poseDelta += dt;
                 Pose();
             }
-            frozenFor += Time.deltaTime;
+            frozenFor += dt;
             Fade(slither, 0f, StunnedHush, 1f);
             Fade(rattle, 0f, StunnedHush, 1f);
             return;
@@ -2251,8 +2289,9 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
         }
         else
         {
-            head = (netHead - head).sqrMagnitude > JumpDistance * JumpDistance ? netHead : Vector3.Lerp(head, netHead, Time.deltaTime * 12f);
-            facing = Vector3.Slerp(facing, netFacing, Time.deltaTime * 12f).normalized;
+            head = (netHead - head).sqrMagnitude > JumpDistance * JumpDistance ? netHead : Vector3.Lerp(head, netHead, dt * 12f);
+            facing = Vector3.Slerp(facing, netFacing, dt * 12f).normalized;
+            nearestScout = float.MaxValue;
         }
         transform.position = head;
         if (Drawn())
@@ -2268,20 +2307,21 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
 
     /// <summary>
     /// The body is posed this frame: it is in the camera's view (its whole length round the head, and room for its shadow)
-    /// and drawn, every frame within <see cref="FarPose"/> and every third frame beyond; or it is within
+    /// and drawn, every frame within <see cref="ClosePose"/>, up to a hundred times a second within <see cref="FarPose"/> and every third
+    /// frame beyond; or it is within
     /// <see cref="NearPose"/> of the camera; or it is after a scout or stunned (its strike starts from where its head is
     /// drawn, and what hits it is told by its body, on every game); or it was never posed, or the tests move it.
     /// Otherwise it is not: an idle snake's pose is most of its work, and nobody would see it (see <see cref="Track"/>).
     /// </summary>
     private bool Drawn()
     {
-        poseDelta += Time.deltaTime;
+        poseDelta += dt;
         if (posedFrame < 0 || Puppet || body == null || !Idle)
         {
             return true;
         }
         bool inView = InView(head, length + ShadowRoom, out float distance);
-        if (distance <= NearPose || (inView && body.isVisible && (distance <= FarPose || (Time.frameCount + farTurn) % 3 == 0)))
+        if (distance <= NearPose || (inView && body.isVisible && (distance <= ClosePose || EveryFrame || (distance <= FarPose ? poseDelta >= OftenEnough : Time.frameCount - posedFrame >= 3))))
         {
             return true;
         }
@@ -2292,15 +2332,17 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
     /// <summary>Asleep, wandering by itself or going home: after nobody.</summary>
     private bool Idle => state == State.Sleeping || state == State.Wandering || state == State.Returning;
 
-    /// <summary>Within this of the camera a snake is always posed; beyond this, in view, every third frame.</summary>
+    /// <summary>
+    /// Within this of the camera a snake is always posed; within this, in view, every frame; beyond that no more often than this (s: a hundred
+    /// times a second); and beyond this every third frame.
+    /// </summary>
     private const float NearPose = 8f;
+    private const float ClosePose = 12f;
+    private const float OftenEnough = 0.0099f;
     private const float FarPose = 60f;
 
     /// <summary>The room round its body kept in view for its shadow.</summary>
     private const float ShadowRoom = 1.5f;
-
-    /// <summary>Which of the three frames a far snake is posed in (spread over the snakes).</summary>
-    private readonly int farTurn = Random.Range(0, 3);
 
     /// <summary>The camera's view this frame (worked out once a frame for every snake) and where it is.</summary>
     private static readonly Plane[] viewPlanes = new Plane[6];
@@ -2309,7 +2351,7 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
     private static Vector3 viewFrom;
 
     /// <summary>A box round a spot is in the camera's view (with no camera, everything is), and how far the spot is from it.</summary>
-    private static bool InView(Vector3 at, float reach, out float distance)
+    internal static bool InView(Vector3 at, float reach, out float distance)
     {
         if (viewFrame != Time.frameCount)
         {
@@ -2400,7 +2442,6 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
         source.SetCustomCurve(AudioSourceCurveType.CustomRolloff, new AnimationCurve(
             new Keyframe(0f, 1f), new Keyframe(0.1f, 0.72f), new Keyframe(0.3f, 0.36f), new Keyframe(0.6f, 0.12f), new Keyframe(1f, 0f)));
         source.outputAudioMixerGroup = SFX_Player.instance != null ? SFX_Player.instance.defaultMixerGroup : null;
-        source.time = Random.Range(0f, clip.length * 0.95f);
         return source;
     }
 
@@ -2411,13 +2452,13 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
     /// </summary>
     private void Voice()
     {
-        float moved = Time.deltaTime > 0f ? Vector3.Distance(head, heardAt) / Time.deltaTime : 0f;
+        float moved = dt > 0f ? Vector3.Distance(head, heardAt) / dt : 0f;
         heardAt = head;
         if (moved > 15f)
         {
             moved = 0f;
         }
-        pace = Mathf.Lerp(pace, moved, Time.deltaTime * 6f);
+        pace = Mathf.Lerp(pace, moved, dt * 6f);
         float quick = Mathf.Clamp01(pace / Snakes.GroundChaseSpeed);
         bool stunned = state == State.Stunned;
         bool crawling = state != State.Sleeping && state != State.Hissing && state != State.Lunging && state != State.Waking && state != State.Rearing && !stunned;
@@ -2429,25 +2470,25 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
     /// <summary>Stunned, its sounds die away this fast (volume a second): in about a tenth of a second.</summary>
     private const float StunnedHush = 8f;
 
-    private static void Fade(AudioSource source, float to, float speed, float pitch)
+    private void Fade(AudioSource source, float to, float speed, float pitch)
     {
         // (Silent, and to stay so: nothing to tell the sound engine, which stops for every word.)
         if (source == null || (to <= 0f && source.volume <= 0f))
         {
             return;
         }
-        source.volume = Mathf.MoveTowards(source.volume, to, speed * Time.deltaTime);
+        source.volume = Mathf.MoveTowards(source.volume, to, speed * dt);
         source.pitch = pitch;
         if (source.volume > 0.001f)
         {
             if (!source.isPlaying)
             {
-                source.Play();
+                SilentLoops.Begin(source);
             }
         }
         else if (source.isPlaying && to <= 0f)
         {
-            source.Pause();
+            source.Stop();
         }
     }
 
@@ -2466,8 +2507,8 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
         }
         if (now >= nextMapCheck)
         {
-            // Under the map (fallen through a gap between the map's pieces): back at its spot.
-            nextMapCheck = now + 2f;
+            // Under the map (fallen through a gap between the map's pieces): back at its spot. (With no scout about there is no hurry.)
+            nextMapCheck = now + (Idle && nearestScout > AloneFrom && !EveryFrame ? 6f : 2f);
             // Looked at from its head (from further out it could start in the rock right above, in a crack or under an overhang).
             // Inside a rock for two looks in a row, not on a way that leads through a crack: the same.
             Vector3 outward = onWall || (clinging && way == null) ? wallNormal : Vector3.up;
@@ -2485,6 +2526,7 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
             }
         }
         Character nearest = Nearest(out float distance);
+        nearestScout = distance;
         if (state != State.Lunging && !SomeoneWithin(120f))
         {
             return;
@@ -2540,7 +2582,7 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
                 Vector3 facingScout = Vector3.ProjectOnPlane(target.Center - head, Vector3.up);
                 if (facingScout.sqrMagnitude > 0.01f)
                 {
-                    facing = Vector3.Slerp(facing, facingScout.normalized, Time.deltaTime * 10f).normalized;
+                    facing = Vector3.Slerp(facing, facingScout.normalized, dt * 10f).normalized;
                 }
                 if (now >= stateUntil && !target.warping)
                 {
@@ -2566,7 +2608,7 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
                 Vector3 toScout = Vector3.ProjectOnPlane(target.Center - head, Vector3.up);
                 if (toScout.sqrMagnitude > 0.01f)
                 {
-                    facing = Vector3.Slerp(facing, toScout.normalized, Time.deltaTime * 6f).normalized;
+                    facing = Vector3.Slerp(facing, toScout.normalized, dt * 6f).normalized;
                 }
                 if (now >= stateUntil)
                 {
@@ -2705,7 +2747,7 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
                 }
                 else
                 {
-                    head = Vector3.MoveTowards(head, home, Time.deltaTime * ClimbSpeed);
+                    head = Vector3.MoveTowards(head, home, dt * ClimbSpeed);
                     if (Vector3.Distance(head, home) < 0.1f)
                     {
                         state = State.Sleeping;
@@ -2758,14 +2800,14 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
                 }
                 // (Right under a foot up on a ledge it crawls nowhere, with nothing in its way: stuck too.)
                 Vector3 from = head;
-                stuckFor = Crawl(way[nearest], Snakes.WanderSpeed * 1.5f) && head != from ? 0f : stuckFor + Time.deltaTime;
+                stuckFor = Crawl(way[nearest], Snakes.WanderSpeed * 1.5f) && head != from ? 0f : stuckFor + dt;
                 if (stuckFor < 2f || Vector3.Distance(head, way[nearest]) > 6f)
                 {
                     return;
                 }
             }
             // Close by it, or stuck near it (an edge between it and its way): it slithers straight across to it.
-            head = Vector3.MoveTowards(head, way[nearest], ClimbSpeed * Time.deltaTime);
+            head = Vector3.MoveTowards(head, way[nearest], ClimbSpeed * dt);
             clinging = true;
             if (Vector3.Distance(head, way[nearest]) > 0.1f)
             {
@@ -2776,7 +2818,7 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
             onWay = true;
             alongWay = wayAt[nearest];
         }
-        alongWay += ClimbSpeed * Time.deltaTime;
+        alongWay += ClimbSpeed * dt;
         float end = wayAt[wayAt.Length - 1];
         if (alongWay >= end)
         {
@@ -2934,7 +2976,7 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
         {
             // Nothing under it: somehow inside the map's rock or under it. Lost for 2 s, it is back at its spot.
             fallSpeed = 0f;
-            lostFor += Time.deltaTime;
+            lostFor += dt;
             if (lostFor > 2f)
             {
                 lostFor = 0f;
@@ -2952,8 +2994,8 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
             fallSpeed = 0f;
             return;
         }
-        fallSpeed = Mathf.Min(fallSpeed + Physics.gravity.magnitude * Time.deltaTime, MaxFallSpeed);
-        head.y = Mathf.Max(floor, head.y - fallSpeed * Time.deltaTime);
+        fallSpeed = Mathf.Min(fallSpeed + Physics.gravity.magnitude * dt, MaxFallSpeed);
+        head.y = Mathf.Max(floor, head.y - fallSpeed * dt);
     }
 
     /// <summary>Where a jump at a scout ends: low on them (a snake strikes at the legs), a little short of them.</summary>
@@ -3020,7 +3062,7 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
     /// <summary>Knocked back by a hit: the head slides with the shove, over the ground (off an edge it falls).</summary>
     private void Shoved()
     {
-        Vector3 next = head + shove * Time.deltaTime;
+        Vector3 next = head + shove * dt;
         if (GroundAt(next, out Vector3 ground, out bool drop, out Collider under) && !LeavesTropics(under, next))
         {
             Vector3 to = drop || head.y - ground.y > AirborneHeight ? new Vector3(next.x, head.y, next.z) : ground;
@@ -3098,14 +3140,14 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
             return true;
         }
         dir.Normalize();
-        facing = Vector3.Slerp(facing, dir, Time.deltaTime * 6f).normalized;
-        wave += Time.deltaTime * speed * SerpentPace * WavesPerLength / length * Mathf.PI * 2f;
+        facing = Vector3.Slerp(facing, dir, dt * 6f).normalized;
+        wave += dt * speed * SerpentPace * WavesPerLength / length * Mathf.PI * 2f;
         Vector3 heading = Quaternion.AngleAxis(Mathf.Sin(wave) * SerpentDegrees, Vector3.up) * facing;
         if (!IsTree && OntoWall(towards, heading))
         {
             return true;
         }
-        float run = speed * SerpentPace * Time.deltaTime;
+        float run = speed * SerpentPace * dt;
         Vector3 next = head + heading * run;
         bool below = GroundAt(next, out Vector3 ground, out bool drop, out Collider under);
         if (!IsTree && below && !drop && groundNormal.y < Snakes.SteepNormal && Mathf.Abs(towards.y - head.y) >= ClimbFor && Climbable(under) && !LeavesTropics(under, next))
@@ -3296,8 +3338,8 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
             dir = Quaternion.AngleAxis(sideAngle, wallNormal) * dir;
         }
         float pace = Mathf.Min(speed, WallSpeed);
-        float step = pace * SerpentPace * Time.deltaTime;
-        wave += Time.deltaTime * pace * SerpentPace * WavesPerLength / length * Mathf.PI * 2f;
+        float step = pace * SerpentPace * dt;
+        wave += dt * pace * SerpentPace * WavesPerLength / length * Mathf.PI * 2f;
         Vector3 heading = Quaternion.AngleAxis(Mathf.Sin(wave) * SerpentDegrees * 0.5f, wallNormal) * dir;
         Vector3 at = head;
         Vector3 normal = wallNormal;
@@ -3328,7 +3370,7 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
         {
             WallStop = !held ? "nothing to hold on to" : normal.y < -0.3f ? "an overhang" : $"not rock: {on.name}";
             nextWander = 0f;
-            wallStuck += Time.deltaTime;
+            wallStuck += dt;
             if (wallStuck > WallHoldOn)
             {
                 LetGo();

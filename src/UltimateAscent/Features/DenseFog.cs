@@ -49,6 +49,9 @@ internal sealed class DenseFog
     private bool failed;
     private LastInTheFrame drawer;
 
+    /// <summary>For the tests: its parts in the drawer's list, as anything else.</summary>
+    internal static bool InTheList;
+
     /// <summary>Its colour, as the materials take it (linear light, before the game's grading).</summary>
     internal Vector4 Tint;
 
@@ -165,9 +168,11 @@ internal sealed class DenseFog
             wall.Turn(Time.time * 0.5f * Drift);
         }
         wall.Shown = solid;
+        wall.Listed = InTheList;
         foreach (Veil layer in layers)
         {
             layer.Shown = true;
+            layer.Listed = InTheList;
         }
     }
 
@@ -240,7 +245,7 @@ internal sealed class DenseFog
 
     /// <summary>
     /// The rising fog's swirls laid round a ball without a seam: a picture as wide as once around and as high as from
-    /// straight down to straight up. Made in the background as the scouts come into the Gloom, once a session.
+    /// straight down to straight up. Made in the background as the scouts come into the Gloom (at ascent 25, as a climb begins), once a session.
     /// </summary>
     internal static void Weave()
     {
@@ -371,6 +376,7 @@ internal sealed class DenseFog
 
         private readonly GameObject holder;
         private readonly MeshRenderer renderer;
+        private readonly DisallowGPUDrivenRendering unlisted;
         private readonly Mesh mesh;
         private readonly Corner[] corners = new Corner[Rows * (Around + 1)];
         // The surface as it was last made.
@@ -390,6 +396,21 @@ internal sealed class DenseFog
                 if (renderer != null && renderer.enabled != value)
                 {
                     renderer.enabled = value;
+                }
+            }
+        }
+
+        /// <summary>
+        /// The engine draws what there is many of from a list, and whatever is changed is taken out of it and put in again, with the whole list of the
+        /// mountain's 13,000 parts sorted anew. The layers change in every frame (see <see cref="SortAt"/>): half a millisecond. So they are not in it.
+        /// </summary>
+        internal bool Listed
+        {
+            set
+            {
+                if (unlisted != null && unlisted.enabled == value)
+                {
+                    unlisted.enabled = !value;
                 }
             }
         }
@@ -440,6 +461,7 @@ internal sealed class DenseFog
             renderer.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;
             renderer.allowOcclusionWhenDynamic = false;
             renderer.enabled = false;
+            unlisted = holder.AddComponent<DisallowGPUDrivenRendering>();
         }
 
         /// <summary>

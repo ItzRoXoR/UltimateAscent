@@ -250,6 +250,9 @@ internal static class NewMobs
         return under < UnderLooks && (sky >= OpenLooks || !OpenOnly);
     }
 
+    /// <summary>A spot under a roof is in a room, and not between a room's walls or in a rock: nothing over it is seen from its back.</summary>
+    internal static bool InARoom(Vector3 spot) => SeenFromBelow(spot + Vector3.up * 0.3f, null, out _) <= RoomLooks;
+
     /// <summary>For the tests: spots with no sky over them taken too (as before).</summary>
     internal static bool OpenOnly = true;
 
@@ -294,6 +297,7 @@ internal static class NewMobs
     /// <summary>The looks up from a spot: straight up, and all round 30 and 60 degrees from it; this many seeing the map from below is under it.</summary>
     private static readonly Vector3[] SkyLooks = MakeSkyLooks();
     private const int UnderLooks = 5;
+    private const int RoomLooks = 1;
     private const int OpenLooks = 3;
     private const int InsideLooks = 10;
 

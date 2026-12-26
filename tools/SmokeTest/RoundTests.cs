@@ -28,9 +28,13 @@ internal sealed partial class Runner
         /// <summary>The hits trap by trap.</summary>
         internal static readonly Dictionary<ArrowShooter, int> HitsBy = new Dictionary<ArrowShooter, int>();
 
+        /// <summary>Every shot: when, and by which trap.</summary>
+        internal static readonly List<(double at, ArrowShooter trap)> Shots = new List<(double, ArrowShooter)>();
+
         private static void Prefix(ArrowShooter __instance, bool hitPlayer)
         {
             Count++;
+            Shots.Add((Time.fixedTimeAsDouble, __instance));
             if (hitPlayer)
             {
                 Hits++;
@@ -2418,12 +2422,19 @@ internal sealed partial class Runner
         }
         Check("an arrow trap fires at a loose body in its line, but not at a swinging spike ball (9)", fired[false] > 0 && fired[true] == 0,
             $"a loose body: {fired[false]} shots, the same body as part of a spike ball: {fired[true]}");
-        // The green warning line (17): 5 m out of the opening (past the trap's mouth, where the line leaves its housing),
-        // but all the way for the first 3 s of every 20 by the room's clock; the game's whole line with the rule off.
+        yield return WarningLineCheck(shooter);
+    }
+
+    /// <summary>
+    /// The green warning line (17): 3 m out of the opening (past the trap's mouth, where the line leaves its housing), but all
+    /// the way for the first 3 s of every 20 by the room's clock; the game's whole line with the rule off.
+    /// </summary>
+    private IEnumerator WarningLineCheck(ArrowShooter shooter)
+    {
         if (Rules.Enabled(Lvl.Hazards))
         {
             float WholeLine(ArrowShooter s) => (Physics.Raycast(s.pos, s.forward, out RaycastHit hit, s.range, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore) ? hit.distance : s.range) - GameFixes.Bore(s).mouth;
-            // The trap with the longest line, so the whole line and the 5 m one differ.
+            // The trap with the longest line, so the whole line and the 3 m one differ.
             ArrowShooter lineTrap = FindObjectsByType<ArrowShooter>(FindObjectsSortMode.None).Where(s => s != null && s.isActiveAndEnabled && !s.empty && s.lineRenderer != null && s.lineRenderer.enabled)
                 .OrderByDescending(WholeLine).FirstOrDefault() ?? shooter;
             float mouth = GameFixes.Bore(lineTrap).mouth;
@@ -2475,8 +2486,8 @@ internal sealed partial class Runner
             float againLine = OutOfTheMouth();
             yield return ArrowLinePicture(lineTrap, mouth, "arrow-trap-warning-line");
             float cut = Mathf.Min(A17_Traps.WarningLineReach, whole);
-            Check("an arrow trap's green warning line reaches 5 m out of its opening, and all the way for 3 s in every 20 by the room's clock (17); with the rule off the game's whole line",
-                shown && whole > A17_Traps.WarningLineReach + 0.5f && Mathf.Abs(shortLine - cut) < 0.02f && Mathf.Abs(longest - whole) < 0.05f
+            Check("an arrow trap's green warning line reaches 3 m out of its opening, and all the way for 3 s in every 20 by the room's clock (17); with the rule off the game's whole line",
+                shown && cut == 3f && whole > A17_Traps.WarningLineReach + 0.5f && Mathf.Abs(shortLine - cut) < 0.02f && Mathf.Abs(longest - whole) < 0.05f
                 && Mathf.Abs(stretch - A17_Traps.FullLineSeconds) < 0.4f && (phaseAtStart < 0.35f || phaseAtStart > A17_Traps.FullLineEvery - 0.05f)
                 && Mathf.Abs(afterLine - cut) < 0.02f && Mathf.Abs(gameLine - whole) < 0.05f && Mathf.Abs(againLine - cut) < 0.02f,
                 $"the longest-lined trap's whole line {whole:0.00} m out of the mouth ({mouth:0.00} m past the muzzle), shown {shown}: cut {shortLine:0.00} m; all the way ({longest:0.00} m) for {stretch:0.00} s, from {phaseAtStart:0.00} s into the 20 s; "

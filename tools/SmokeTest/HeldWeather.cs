@@ -15,10 +15,31 @@ internal static class HeldWeather
 {
     internal static bool On { get; private set; }
 
+    /// <summary>No tornado comes by itself, whatever else blows.</summary>
+    internal static bool NoTornadoes;
+
     internal static void Hold(bool on)
     {
         On = on;
-        if (!on || !PhotonNetwork.IsMasterClient)
+        // Ascent 25's fog and eruptions too.
+        StrayEruptions.Held = on;
+        GloomUpperFog.ElsewhereForTests = on ? false : (bool?)null;
+        if (on)
+        {
+            TakeTornadoesAway();
+        }
+    }
+
+    /// <summary>No tornado comes any more, and those about are gone.</summary>
+    internal static void NoTornado()
+    {
+        NoTornadoes = true;
+        TakeTornadoesAway();
+    }
+
+    private static void TakeTornadoesAway()
+    {
+        if (!PhotonNetwork.IsMasterClient)
         {
             return;
         }
@@ -89,12 +110,12 @@ internal static class HeldWeather
     private static class TornadoSpawns
     {
         [HarmonyPriority(Priority.First)]
-        private static bool Prefix() => !On;
+        private static bool Prefix() => !On && !NoTornadoes;
     }
 
     [HarmonyPatch(typeof(ExtraTornadoes), nameof(ExtraTornadoes.Tick))]
     private static class ExtraTornadoSpawns
     {
-        private static bool Prefix() => !On;
+        private static bool Prefix() => !On && !NoTornadoes;
     }
 }

@@ -13,7 +13,7 @@ namespace UltimateAscent.Features;
 /// than climbing on (climbing on is as in the game's rain; at ascent 25 outside the Tropics a little easier, see
 /// <see cref="WetWalls"/>); vines get slippery and take more stamina,
 /// most in the Tropics (see <see cref="WetVines"/>); gravity and jumps are left as they are. Snowstorms chill 20%
-/// more in the Alpine segment and at night, and scorch you by day elsewhere, a heat only sunscreen keeps
+/// more in the Alpine and at night, and scorch you by day everywhere else, the Mesa included, a heat only sunscreen keeps
 /// off (from ascent 15 all but a quarter of it). While a snowstorm blows where you are, no sun burns
 /// through it: the scorching sun (the Mesa's, and ascent 23's everywhere) neither heats you nor roasts
 /// what shields you.</item>
@@ -167,8 +167,8 @@ internal static class A18_ExtremeWeather
                 return false;
             }
             Place place = Map.CurrentPlace;
-            // The game's segments, as a regular map has them: the Alpine's holds the Mesa, the Caldera's the Gloom.
-            bool alpineSegment = place == Place.Alpine || place == Place.Mesa;
+            // The game's segment, as a regular map has it: the Caldera's holds the Gloom. (The Alpine's holds the Mesa, where a snowstorm therefore used
+            // to chill by day as well; now it scorches there as it does elsewhere, the user's.)
             bool calderaSegment = place == Place.Caldera || place == Place.Gloom;
             string name = __instance.name;
             if (name == "SnowStorm")
@@ -224,7 +224,7 @@ internal static class A18_ExtremeWeather
                 {
                     // Neither cold nor heat (see above).
                 }
-                else if (alpineSegment || Map.IsNight)
+                else if (place == Place.Alpine || Map.IsNight)
                 {
                     character.refs.afflictions.AddStatus(CharacterAfflictions.STATUSTYPE.Cold, amount * 1.2f);
                 }
@@ -494,7 +494,7 @@ internal static class A18_ExtremeWeather
             {
                 return false;
             }
-            RaycastHit shade = Compat.Tfa.SunLineCheck(local.Center + clock.sun.transform.forward * -1000f, local.Center, HelperFunctions.LayerType.AllPhysical);
+            RaycastHit shade = A23_HotSun.Shade(local);
             if (shade.transform != null && shade.transform.root != local.transform.root)
             {
                 return false;

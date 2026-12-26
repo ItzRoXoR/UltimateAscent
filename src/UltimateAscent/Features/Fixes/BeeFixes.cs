@@ -13,7 +13,7 @@ namespace UltimateAscent.Features.Fixes;
 internal static class BeeFixes
 {
     /// <summary>The game's own volume and pace for the loops.</summary>
-    private const float Loud = 0.75f;
+    internal const float Loud = 0.75f;
     private const float Pace = 2f;
 
     private sealed class After

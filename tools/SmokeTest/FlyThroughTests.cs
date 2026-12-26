@@ -405,6 +405,11 @@ internal sealed partial class Runner
             FirstHeard.Begin();
         }
         flyDowns = 0;
+        bool flies = true;
+        if (AskedFor("silentloops"))
+        {
+            StartCoroutine(EveryLoopHeard("in flight over the whole mountain", () => flies));
+        }
         try
         {
             int parts = map.segments.Length, first = 0;
@@ -524,7 +529,9 @@ internal sealed partial class Runner
                 FirstHeard.End();
             }
             HeldWeather.Hold(false);
+            flies = false;
         }
         LandFlight();
+        yield return FramesPass(2);
     }
 }

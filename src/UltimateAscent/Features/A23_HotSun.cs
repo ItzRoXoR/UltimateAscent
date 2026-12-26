@@ -104,6 +104,12 @@ internal static class A23_HotSun
     /// <summary>Hot Mode's sun applies where the scouts are, as <see cref="ScorchingHere"/> for ascent 23's.</summary>
     private static bool HotModeHere => ChallengeModes.HotRoasts && A09_FogAndKiln.BeforeTheVolcano;
 
+    /// <summary>How often it is looked at anew what stands between the sun and the scout (s).</summary>
+    private const float ShadeEvery = 0.05f;
+
+    private static RaycastHit shade;
+    private static float shadeAt = float.NegativeInfinity;
+
     private static readonly Dictionary<Item, Exposure> exposures = new Dictionary<Item, Exposure>();
     private static readonly List<Item> warmItems = new List<Item>();
 
@@ -112,6 +118,18 @@ internal static class A23_HotSun
         exposures.Clear();
         waking = null;
         wakingEyes = null;
+        shadeAt = float.NegativeInfinity;
+    }
+
+    /// <summary>What stands between the sun and the local scout, the scout's own body included (for this sun and the Mesa's: a ray over a thousand metres).</summary>
+    internal static RaycastHit Shade(Character local)
+    {
+        if (Time.time - shadeAt >= ShadeEvery)
+        {
+            shadeAt = Time.time;
+            shade = Compat.Tfa.SunLineCheck(local.Center + DayNightManager.instance.sun.transform.forward * -1000f, local.Center, HelperFunctions.LayerType.AllPhysical);
+        }
+        return shade;
     }
 
     /// <summary>The game lays the scout down to wake up: its eyes stay shut for 3 s and its body limp for 7 s.</summary>
@@ -195,9 +213,8 @@ internal static class A23_HotSun
     /// </summary>
     private static Item Sunbathe(Character local, float heat)
     {
-        Transform sun = DayNightManager.instance.sun.transform;
         Item held = local.data.currentItem;
-        RaycastHit hit = Compat.Tfa.SunLineCheck(local.Center + sun.forward * -1000f, local.Center, HelperFunctions.LayerType.AllPhysical);
+        RaycastHit hit = Shade(local);
         bool blockedByHeld = hit.transform != null && held != null && hit.transform.GetComponentInParent<Item>() == held;
         bool inSunlight = hit.transform == null || hit.transform.root == local.transform.root || blockedByHeld;
         if (!inSunlight)

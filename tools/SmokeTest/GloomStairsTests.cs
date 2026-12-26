@@ -199,6 +199,15 @@ internal sealed partial class Runner
             Check("before the stairs, in the sleepy fog, all is as ever: spirits come, the upper fog is there (18)", !GloomStairs.Reached(local) && due && GloomUpperFog.Drawn >= 1f && local.Center.y < surface, $"{Along(local.Center):0.0} m from the first step, {surface - local.Center.y:0.0} m under the surface: reached {GloomStairs.Reached(local)}, spirits due {due}, upper fog {GloomUpperFog.Drawn:0.00}");
             Screenshot("stairs-before");
             yield return null;
+            // (Their first check is made here: from then on nothing but the stairs keeps the spirits away over the fog.)
+            GloomSpirits.Wait = 0f;
+            yield return null;
+            yield return null;
+            Check("their first spirit comes for them there (17)", GloomSpirits.Around.Count == 1, $"{GloomSpirits.Around.Count} came");
+            SpiritsGone();
+            GloomSpirits.BlindUntil = 0f;
+            GloomSpirits.Wait = 60f;
+            yield return Steady(local);
             float yaw = Quaternion.LookRotation(up).eulerAngles.y, reachedAt = float.NaN, reachedUnder = 0f, goneAfter = float.NaN, since = 0f, most = 0f, got = Along(local.Center), gotAt = Time.time;
             int came = 0, again = 0, jumps = 0;
             IEnumerator Walk(float turn, Func<bool> until, float seconds)
@@ -285,6 +294,7 @@ internal sealed partial class Runner
             Check("and a spirit does come for them there (17)", GloomSpirits.Around.Count == 1 && GloomSpirits.Around[0].Scout == local, $"{GloomSpirits.Around.Count} came");
             SpiritsGone();
             GloomSpirits.BlindUntil = 0f;
+            GloomSpirits.Wait = 60f;
             // The ways to get there that are no walk.
             yield return WarpOnto(before);
             bool off = GloomStairs.Reached(local);

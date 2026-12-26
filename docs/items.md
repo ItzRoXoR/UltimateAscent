@@ -78,8 +78,9 @@ switch among the Custom Run screen's mystical items; in regular runs the config'
 Alpine and the Mesa, and nowhere else (the game: only the Tropics' and the Alpine's), and in the Alpine's Explorer's
 Luggage. In the Alpine two turn up on average (see the Alpine's loot below); in the Shore's, the Tropics' and the
 Roots' suitcases half as often as in the game's Alpine (Epic), in the Mesa's a third.
-From ascent 18 a lit lamp (the Faerie Lantern, the Torch and the Candle too) or a burning Portable Stove also lets
-you see farther in the Gloom's upper fog: 9 m instead of 4 m.
+In the Gloom a lit lamp (the Faerie Lantern, the Torch and the Candle too) or a burning Portable Stove also lets you
+see farther in its fogs: 4 m instead of 2 m in the white one a small spirit leaves you in (from ascent 17), and 9 m
+instead of 4 m in the upper one (from 18).
 
 **The Alpine's loot.** On every ascent the whole Alpine, every suitcase opened, holds on average **4 Portable
 Stoves, 2 Lanterns, 7 Heat Packs, 4 Fortified Milks and 3 Torches** (the game: about 1, 1.4, 6.5, 1.4 and none;

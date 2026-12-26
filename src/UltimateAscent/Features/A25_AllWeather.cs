@@ -19,16 +19,22 @@ namespace UltimateAscent.Features;
 /// their biome so they run everywhere; storms a map lacks are rebuilt (see <see cref="StormFactory"/>).</item>
 /// <item>Every storm covers the whole mountain and makes the ground slippery; wind and snow pause
 /// 30-90 s between storms. Outside the Alpine the snowstorm is gentler (see A18_ExtremeWeather's storms,
-/// which apply it with or without ascent 18). One storm of each kind blows: where True Final Ascent's
-/// Builder repeats a biome, its copies' own storms stay calm.</item>
+/// which apply it with or without ascent 18), and by day, when it scorches, a sandstorm to look at (see
+/// <see cref="Sandstorm"/>). One storm of each kind blows: where True Final Ascent's Builder repeats a biome, its copies'
+/// own storms stay calm.</item>
 /// <item>Extra tornadoes roam near the scouts (see <see cref="ExtraTornadoes"/>).</item>
+/// <item>The Gloom's upper fog comes everywhere, a quarter less often than there (see <see cref="GloomUpperFog"/>), and the
+/// Caldera's eruptions break out everywhere, blue and cold by night (see <see cref="StrayEruptions"/>); each of the two places
+/// keeps to its own.</item>
 /// <item>From the Caldera and the Gloom up to the Peak (the Kiln and the Citadel too) the storms bring neither cold nor
 /// heat, and the wind and the snowstorm never blow together; only the Nadir keeps its normal weather.</item>
-/// <item>Weather stays calm for 30 s after waking up (see <see cref="WeatherGrace"/>).</item>
+/// <item>In the Kiln and the Citadel the storms blow inside too (see <see cref="StormsInside"/>).</item>
+/// <item>Weather stays calm for 30 s after waking up (see <see cref="WeatherGrace"/>), but for the tornadoes.</item>
 /// <item>With True Final Ascent's Apocalypse mode, TFA's weather events run as TFA runs them; between
 /// them this ascent's rain, wind and snowstorms run as above (TFA would keep the game's storms quiet the
 /// whole time, so its hush steps aside then). The extra tornadoes roam throughout. A weather another mod
-/// starts through TFA (TFA 3.0 on) runs the same way, in any climb: this ascent's storms keep calm meanwhile.</item>
+/// starts through TFA (TFA 3.0 on) runs the same way, in any climb: this ascent's storms, its fog and its eruptions keep
+/// calm meanwhile.</item>
 /// </list>
 /// </summary>
 internal static class A25_AllWeather
@@ -52,6 +58,13 @@ internal static class A25_AllWeather
 
     /// <summary>The storms this ascent runs, one of each kind (woken or rebuilt).</summary>
     private static readonly HashSet<WindChillZone> chosen = new HashSet<WindChillZone>();
+
+    /// <summary>The snowstorm among them, which by day is a sandstorm (see <see cref="Sandstorm"/>).</summary>
+    internal static WindChillZone Snowstorm { get; private set; }
+
+    /// <summary>The wind storm among them (see <see cref="StormFactory.Tick"/>).</summary>
+    internal static WindChillZone Windstorm { get; private set; }
+
     private static MapHandler inspectedMap;
     private static float nextEnsure;
 
@@ -126,7 +139,7 @@ internal static class A25_AllWeather
 
     private static void Cover(WindChillZone zone)
     {
-        if (!DrivesVanillaWeather || zone == null || Double(zone) || covered.TryGetValue(zone, out _))
+        if (zone == null || covered.TryGetValue(zone, out _) || !DrivesVanillaWeather || Double(zone))
         {
             return;
         }
@@ -165,6 +178,7 @@ internal static class A25_AllWeather
         }
         detached.Clear();
         chosen.Clear();
+        Snowstorm = Windstorm = null;
         inspectedMap = null;
         nextEnsure = 0f;
         covered = new ConditionalWeakTable<WindChillZone, Marker>();
@@ -201,7 +215,7 @@ internal static class A25_AllWeather
             WindChillZone native = Array.Find(zones, z => z != null && z.name == name);
             if (native != null)
             {
-                chosen.Add(native);
+                Choose(kind, native);
                 Wake(map, native);
                 continue;
             }
@@ -211,7 +225,7 @@ internal static class A25_AllWeather
                 if (zone != null)
                 {
                     created.Add(zone);
-                    chosen.Add(zone);
+                    Choose(kind, zone);
                     zone.gameObject.SetActive(true);
                     Cover(zone);
                     Plugin.Log.LogInfo($"Ascent 25: this map has no {name}, so one was added.");
@@ -221,6 +235,19 @@ internal static class A25_AllWeather
             {
                 Plugin.Log.LogError($"Ascent 25: could not add the {name}: {ex}");
             }
+        }
+    }
+
+    private static void Choose(StormKind kind, WindChillZone zone)
+    {
+        chosen.Add(zone);
+        if (kind == StormKind.Snow)
+        {
+            Snowstorm = zone;
+        }
+        else if (kind == StormKind.Wind)
+        {
+            Windstorm = zone;
         }
     }
 

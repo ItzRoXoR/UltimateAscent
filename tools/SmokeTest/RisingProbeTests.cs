@@ -218,6 +218,135 @@ internal sealed partial class Runner
         }
     }
 
+    /// <summary>
+    /// The whole rise of the Kiln's lava (on a Citadel map: the fog's), "-Only risetime" (9): 30 seconds of waiting, then 600
+    /// to the top; on ascent 8 the game's own times. The waiting and the first 45 seconds of the rise go at the game's normal
+    /// speed, next to a real clock; the rest ten times as fast, to see it arrive (to the frame: one may cover a second of the
+    /// game's then). The scout stands on a floor of its own beside
+    /// the mountain, out of reach of what rises but higher than the Citadel's fog wants a scout before it starts. It ends the
+    /// climb's other checks: everything below the top is under the lava then.
+    /// </summary>
+    private IEnumerator RiseTimed()
+    {
+        const float Wait = 30f, Rise = 600f, Watched = 45f, Faster = 10f;
+        Character local = Local;
+        int climbed = Ascents._currentAscent;
+        float pace = Time.timeScale, longest = Time.maximumDeltaTime;
+        try
+        {
+            Ascents._currentAscent = 8;
+            HostOptions.Invalidate();
+            MapHandler.JumpToSegment(Segment.TheKiln);
+            yield return new WaitForSeconds(6f);
+            LavaRising rising = LavaRising.ALL_LAVA.FirstOrDefault(l => l != null && l.isActiveAndEnabled && l.requiredSegment == Segment.TheKiln);
+            if (rising == null || rising.lava == null || rising.topTransform == null)
+            {
+                Fail("the Kiln's lava or the Citadel's fog is there", $"none found (in the {Map.CurrentPlace})");
+                yield break;
+            }
+            bool lava = rising.risingFieldType == LavaRising.RisingFieldType.Lava;
+            string what = lava ? "the Kiln's lava" : "the Citadel's fog";
+            float gameWait = lava ? 180f : 150f;
+            Check($"{what} keeps the game's times on ascent 8 (9)", !rising.started && Mathf.Abs(rising.initialWaitTime - gameWait) < 0.01f && Mathf.Abs(rising.travelTime - 1200f) < 0.01f,
+                $"waits {rising.initialWaitTime:0.#} s, rises in {rising.travelTime:0.#} s ({gameWait:0} and 1200 expected); in the {Map.CurrentPlace}, started {rising.started}, {rising.secondsWaitedToStart:0.0} s waited already");
+            Ascents._currentAscent = 9;
+            HostOptions.Invalidate();
+            float bottom = rising.lava.position.y, top = rising.topTransform.position.y;
+            Vector3 at = rising.lava.position + new Vector3(400f, 40f, 0f);
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.name = "UltimateAscentTestFloor";
+            floor.layer = LayerMask.NameToLayer("Map");
+            floor.transform.SetPositionAndRotation(at + Vector3.down * 0.5f, Quaternion.identity);
+            floor.transform.localScale = new Vector3(60f, 1f, 60f);
+            local.photonView.RPC("WarpPlayerRPC", Photon.Pun.RpcTarget.All, at + Vector3.up * 1.2f, false);
+
+            System.Diagnostics.Stopwatch real = System.Diagnostics.Stopwatch.StartNew();
+            // By the game's clock: since when it waits, since when it rises, when it is there; and by the real one.
+            float waits = -1f, rises = -1f, there = -1f, held = 0f, last = Time.time, own = 0f;
+            double realRise = 0, realLeft = 0;
+            float risenLeft = 0f, heightLeft = 0f, added = 0f, lastFrame = 0f;
+            string why = "";
+            List<string> odd = new List<string>(), heights = new List<string>();
+            while (there < 0f && real.Elapsed.TotalSeconds < 420.0)
+            {
+                yield return null;
+                float now = Time.time, frame = Time.deltaTime;
+                if (Mathf.Abs(now - last - frame) > 0.02f && odd.Count < 12)
+                {
+                    odd.Add($"the game's clock went on {now - last:0.00} s in a frame of {frame:0.00} s ({(rises >= 0f ? $"{now - rises:0} s into the rise" : "waiting")})");
+                }
+                last = now;
+                if (waits < 0f && rising.secondsWaitedToStart > 0f)
+                {
+                    waits = now - rising.secondsWaitedToStart;
+                }
+                else if (waits >= 0f && !rising.started && !rising.ReadyToStart())
+                {
+                    held += lava ? 0f : frame;
+                    why = $"resting {Zorro.Core.Singleton<OrbFogHandler>.Instance.PlayersAreResting}, conscious {local.data.fullyConscious}, at {local.Center.y:0.0} m";
+                }
+                if (!rising.started)
+                {
+                    continue;
+                }
+                if (rises < 0f)
+                {
+                    rises = now - rising.timeTraveled;
+                    realRise = real.Elapsed.TotalSeconds;
+                    added = rising.timeTraveled;
+                }
+                else
+                {
+                    added += frame;
+                    if (!rising.ended && Mathf.Abs(rising.timeTraveled - own - frame) > 0.02f && odd.Count < 12)
+                    {
+                        odd.Add($"the rise went on {rising.timeTraveled - own:0.00} s in a frame of {frame:0.00} s ({now - rises:0} s into it)");
+                    }
+                }
+                own = rising.timeTraveled;
+                if (heights.Count < 4 && own >= heights.Count * Rise / 4f)
+                {
+                    heights.Add($"{rising.lava.position.y:0} m after {own:0} s");
+                }
+                if (realLeft == 0 && now - rises >= Watched)
+                {
+                    realLeft = real.Elapsed.TotalSeconds;
+                    risenLeft = own;
+                    heightLeft = rising.lava.position.y;
+                    // (The longest frame counts in real time, before the speed.)
+                    Time.maximumDeltaTime = 0.1f;
+                    Time.timeScale = Faster;
+                }
+                if (rising.ended)
+                {
+                    there = now;
+                    lastFrame = frame;
+                }
+            }
+            Time.timeScale = pace;
+            Time.maximumDeltaTime = longest;
+            yield return new WaitForSeconds(0.5f);
+            float end = rising.lava.position.y;
+            double watched = realLeft - realRise;
+            // (A frame's worth is still to come in the height: the body follows a step later.)
+            double whole = (top - bottom) / ((heightLeft - bottom) / watched);
+            Info($"{what}, the whole way up", $"set to {rising.initialWaitTime:0.##} s and {rising.travelTime:0.##} s; from {bottom:0.0} to {top:0.0} m: {string.Join(", ", heights)}, {end:0.0} m at the end; "
+                + $"by the game's clock {rises - waits:0.00} s from the first second of waiting to the rise ({held:0.00} s of them on hold{(held > 0f ? ": " + why : "")}) and {there - rises:0.00} s of rising ({added:0.00} s added up, its own count {rising.timeTraveled:0.00}); "
+                + $"by a real one the first {risenLeft:0.0} s of it took {watched:0.0} s and {heightLeft - bottom:0.0} m; frames up to {longest:0.00} s; irregular: {(odd.Count == 0 ? "none" : string.Join(" | ", odd))}");
+            Check($"{what} waits 30 seconds (9)", waits >= 0f && rises >= 0f && Mathf.Abs(rises - waits - held - Wait) <= 0.5f, $"{rises - waits - held:0.0} s of waiting");
+            Check($"...rises at a pace of 600 seconds to the top at the game's normal speed, by a real clock (9)", realLeft > 0 && Math.Abs(whole - Rise) <= 12.0, $"{(heightLeft - bottom) / watched:0.000} m a second: {whole:0} s for all {top - bottom:0} m");
+            Check($"...and gets there after 600 seconds, in that very frame (9)", there >= 0f && added > Rise - 0.01f && added - lastFrame < Rise + 0.01f && Mathf.Abs(end - top) < 0.5f,
+                there < 0f ? $"not there after {added:0} s, at {end:0.0} m" : $"not yet after {added - lastFrame:0.0} s of rising, there after {added:0.0} s; {Mathf.Abs(end - top):0.00} m from the top");
+        }
+        finally
+        {
+            Time.timeScale = pace;
+            Time.maximumDeltaTime = longest;
+            Ascents._currentAscent = climbed;
+            HostOptions.Invalidate();
+        }
+    }
+
     /// <summary>Every lava on this map (in the Kiln, after a jump there): where it is, what holds it, what it covers.</summary>
     private IEnumerator LavaProbe()
     {
@@ -228,7 +357,7 @@ internal sealed partial class Runner
         }
         foreach (Lava lava in Resources.FindObjectsOfTypeAll<Lava>().Where(l => l != null && l.gameObject.scene.IsValid()))
         {
-            Transform parent = lava.transform.parent;
+            Transform parent = UltimateAscent.Features.OwnTrees.Above(lava.transform);
             Renderer plane = lava.GetComponentInChildren<MeshRenderer>(true);
             Info($"lava: {HierarchyPath(lava.transform)}", $"enabled {lava.enabled}, active {lava.gameObject.activeInHierarchy}, at {lava.transform.position:F1} (local {lava.transform.localPosition:F1}); "
                 + $"parent at {(parent != null ? parent.position.ToString("F1") : "none")}, rotation {(parent != null ? parent.eulerAngles.ToString("F0") : "-")}, scale {(parent != null ? parent.lossyScale.ToString("F2") : "-")}; "

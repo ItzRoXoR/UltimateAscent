@@ -745,7 +745,7 @@ internal sealed partial class Runner
         else if (Rules.Enabled(Lvl.FogAndKiln))
         {
             float wanted = original * A09_FogAndKiln.RiseSeconds / A09_FogAndKiln.GameRiseSeconds;
-            Check($"{name}: its lava starts within 30 s and rises at ascent 9's pace, 700 s where the game takes 1,200 (9)",
+            Check($"{name}: its lava starts within 30 s and rises at ascent 9's pace, 600 s where the game takes 1,200 (9)",
                 Mathf.Abs(lava.travelTime - wanted) < 1f && lava.initialWaitTime <= 30f,
                 $"rises in {lava.travelTime:F0} s (TFA's {original:F0} s; {wanted:F0} wanted), starts after {lava.initialWaitTime:F0} s; running {lava.isActiveAndEnabled}");
         }

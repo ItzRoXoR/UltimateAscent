@@ -74,7 +74,10 @@ internal sealed partial class Runner
         ConfigFile file = UltimateAscent.Plugin.Instance.Config;
         bool saves = file.SaveOnConfigSet;
         string path = file.ConfigFilePath;
-        string onDisk = File.Exists(path) ? File.ReadAllText(path) : null;
+        string asFound = File.Exists(path) ? File.ReadAllText(path) : null;
+        // (The harness has settings of its own in memory only: with them in the file, whatever is saved later writes the same again.)
+        file.Save();
+        string onDisk = File.ReadAllText(path);
         Dictionary<string, object> before = AllSettings();
         int events = 0;
         void Count(object sender, SettingChangedEventArgs args) => events++;
@@ -90,19 +93,21 @@ internal sealed partial class Runner
             }
             UltimateAscent.Plugin.EffectIcons.Value = !UltimateAscent.Plugin.EffectIcons.Value;
             UltimateAscent.Plugin.DefaultAscent.SetSerializedValue("5");
+            // (The brightness is the one that stays open.)
+            bool open = UltimateAscent.Plugin.BrightnessBoost.Value == 3;
+            UltimateAscent.Plugin.BrightnessBoost.Value = (int)before[UltimateAscent.Plugin.BrightnessBoost.Definition.ToString()];
+            events -= 2;
             string byMenu = Changed(before);
-            bool untouched = (File.Exists(path) ? File.ReadAllText(path) : null) == onDisk;
+            string written = File.ReadAllText(path);
+            bool untouched = written == onDisk;
+            string differs = string.Join(" | ", written.Split('\n').Except(onDisk.Split('\n')).Select(l => l.Trim()).Take(6));
             // The file edited and read again.
-            string byFile = "no file";
-            if (onDisk != null)
-            {
-                File.WriteAllText(path, onDisk.Replace("= true", "= TRUE_").Replace("= false", "= true").Replace("= TRUE_", "= false"));
-                file.Reload();
-                byFile = Changed(before);
-                File.WriteAllText(path, onDisk);
-            }
-            Check("during a climb none of the mod's settings can be changed", ConfigLock.Locked && before.Count > 25 && byMenu == "" && byFile == "" && events == 0 && untouched,
-                $"{before.Count} settings; changed as a menu does: {(byMenu == "" ? "none" : byMenu)}; by the file edited and read again: {(byFile == "" ? "none" : byFile)}; {events} change(s) told; the player's file untouched {untouched}");
+            File.WriteAllText(path, onDisk.Replace("= true", "= TRUE_").Replace("= false", "= true").Replace("= TRUE_", "= false"));
+            file.Reload();
+            string byFile = Changed(before);
+            File.WriteAllText(path, onDisk);
+            Check("during a climb none of the mod's settings can be changed but the brightness", ConfigLock.Locked && before.Count > 25 && byMenu == "" && byFile == "" && events == 0 && untouched && open,
+                $"{before.Count} settings, the brightness changed {open}; changed as a menu does: {(byMenu == "" ? "none" : byMenu)}; by the file edited and read again: {(byFile == "" ? "none" : byFile)}; {events} change(s) told; the player's file untouched {untouched}{(differs == "" ? "" : ": " + differs)}");
 
             // The mod's own record of the highest unlocked ascent, and other mods' settings.
             file.SaveOnConfigSet = false;
@@ -134,9 +139,9 @@ internal sealed partial class Runner
                 pair.Value.BoxedValue = before[pair.Key.ToString()];
             }
             file.SaveOnConfigSet = saves;
-            if (onDisk != null && File.ReadAllText(path) != onDisk)
+            if (asFound != null && File.ReadAllText(path) != asFound)
             {
-                File.WriteAllText(path, onDisk);
+                File.WriteAllText(path, asFound);
             }
             HostOptions.Invalidate();
         }
@@ -228,7 +233,8 @@ internal sealed partial class Runner
                             place = $"{above:0.0} of {area.rect.height:0} (under {row.onlyOnMainMenu.transform.parent.name}, the row {row.name})";
                         }
                     }
-                    if (controls.Length == 0 || usable == climbing || said != climbing)
+                    bool locked = climbing && !ConfigLock.Open(entry);
+                    if (controls.Length == 0 || usable == locked || said != locked)
                     {
                         wrong.Add($"{entry.Definition.Key} (controls {controls.Length}, usable {usable}, label {said})");
                     }
