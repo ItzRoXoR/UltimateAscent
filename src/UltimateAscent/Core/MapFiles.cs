@@ -43,7 +43,8 @@ internal static class MapFiles
         return null;
     }
 
-    private static readonly object OneAtATime = new object();
+    /// <summary>The buffers are there once: whoever opens a <see cref="Bundle"/> holds this meanwhile.</summary>
+    internal static readonly object OneAtATime = new object();
 
     private static char Letter(int biome) => biome switch
     {
@@ -58,7 +59,7 @@ internal static class MapFiles
     };
 
     /// <summary>A Unity asset bundle: files inside, packed in blocks that can be read one by one.</summary>
-    private sealed class Bundle : IDisposable
+    internal sealed class Bundle : IDisposable
     {
         private readonly FileStream file;
         private readonly long[] packedAt;
@@ -66,6 +67,33 @@ internal static class MapFiles
         private readonly int[] packed;
         private readonly int[] plain;
         private readonly int[] packing;
+
+        /// <summary>The file's beginning, where its sizes stand in there and where it ends; the index of its blocks and files, unpacked, and where that lies in the file; its flags.</summary>
+        internal readonly byte[] Head;
+        internal readonly int SizesAt, HeadEnd, Flags;
+        internal readonly byte[] Index;
+        internal readonly long IndexAt, Size;
+
+        /// <summary>Where the table of the blocks begins in the index: ten bytes for each (its size, its size when packed, how it is packed).</summary>
+        internal const int BlocksAt = 20, BlockEntry = 10;
+
+        internal bool IndexAtTheEnd => (Flags & 0x80) != 0;
+        internal bool BlocksAligned => (Flags & 0x200) != 0;
+        internal int Blocks => plain.Length;
+
+        /// <summary>Where a block lies in the file; the one after the last begins where they end.</summary>
+        internal long PackedAt(int number) => number < packedAt.Length ? packedAt[number] : packedAt[number - 1] + packed[number - 1];
+
+        /// <summary>A copy of the block with this byte, unpacked: its number, and where it begins.</summary>
+        internal byte[] BlockWith(long at, out int number, out long from)
+        {
+            Open(at);
+            number = Array.BinarySearch(plainAt, blockFrom);
+            from = blockFrom;
+            byte[] copy = new byte[plain[number]];
+            Buffer.BlockCopy(block, 0, copy, 0, copy.Length);
+            return copy;
+        }
 
         /// <summary>The blocks unpacked last, in buffers kept from map to map.</summary>
         private static readonly byte[][] Buffers = new byte[16][];
@@ -84,7 +112,7 @@ internal static class MapFiles
         internal Bundle(string path)
         {
             file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.RandomAccess);
-            byte[] head = From(0, 128);
+            byte[] head = Head = From(0, 128);
             int at = 0;
             if (Text(head, ref at) != "UnityFS")
             {
@@ -93,20 +121,21 @@ internal static class MapFiles
             long version = Big(head, ref at, 4);
             Text(head, ref at);
             Text(head, ref at);
-            long size = Big(head, ref at, 8);
+            SizesAt = at;
+            Size = Big(head, ref at, 8);
             int indexPacked = (int)Big(head, ref at, 4);
             int indexPlain = (int)Big(head, ref at, 4);
-            int flags = (int)Big(head, ref at, 4);
-            long next = version >= 7 ? Align(at, 16) : at;
-            bool atTheEnd = (flags & 0x80) != 0;
-            byte[] index = new byte[indexPlain];
-            Unpack(From(atTheEnd ? size - indexPacked : next, indexPacked), indexPacked, index, indexPlain, flags & 0x3F);
-            next = atTheEnd ? next : next + indexPacked;
-            if ((flags & 0x200) != 0)
+            Flags = (int)Big(head, ref at, 4);
+            HeadEnd = at;
+            IndexAt = version >= 7 ? Align(at, 16) : at;
+            byte[] index = Index = new byte[indexPlain];
+            Unpack(From(IndexAtTheEnd ? Size - indexPacked : IndexAt, indexPacked), indexPacked, index, indexPlain, Flags & 0x3F);
+            long next = IndexAtTheEnd ? IndexAt : IndexAt + indexPacked;
+            if (BlocksAligned)
             {
                 next = Align(next, 16);
             }
-            at = 16;
+            at = BlocksAt - 4;
             int blocks = (int)Big(index, ref at, 4);
             packedAt = new long[blocks];
             plainAt = new long[blocks];
@@ -282,29 +311,31 @@ internal static class MapFiles
         }
     }
 
-    /// <summary>A map's scene file in its bundle: the table of its objects, and those of them that are asked for.</summary>
-    private sealed class Scene
+    /// <summary>One of the files in a bundle: the table of its objects, and those of them that are asked for.</summary>
+    internal class Objects
     {
-        private struct Entry
+        internal struct Entry
         {
             internal long at;
             internal int size;
             internal int type;
         }
 
-        private readonly Bundle bundle;
-        private readonly List<int> classes = new List<int>();
+        protected readonly Bundle bundle;
+        protected readonly List<int> classes = new List<int>();
 
-        internal Scene(Bundle bundle, string scene)
+        /// <summary>By class: where the sign lies by which the engine knows how such an object is laid out (16 bytes).</summary>
+        private readonly List<long> layouts = new List<long>();
+
+        internal Objects(Bundle bundle, long start)
         {
             this.bundle = bundle;
-            (long start, long size) = bundle.Files.First(f => f.Key == "BuildPlayer-" + scene).Value;
             byte[] head = bundle.Read(start, 48);
             int at = 8;
             long version = Big(head, ref at, 4);
             if (version < 22 || head[16] != 0)
             {
-                throw new InvalidDataException("a scene file of another kind: " + version);
+                throw new InvalidDataException("a file of another kind: " + version);
             }
             at = 20;
             int table = (int)Big(head, ref at, 4);
@@ -323,6 +354,7 @@ internal static class MapFiles
                 int kind = bundle.Int(ref meta);
                 meta += 3;
                 meta += kind == MonoBehaviourClass ? 32 : 16;
+                layouts.Add(meta - 16);
                 if (described)
                 {
                     long nodes = bundle.Int(ref meta);
@@ -342,27 +374,53 @@ internal static class MapFiles
         }
 
         /// <summary>The object table: an entry (id, place, size, type) for each of a map's some hundred thousand objects, by id.</summary>
-        private readonly long entries;
-        private readonly int count;
+        protected readonly long entries;
+        protected readonly int count;
         private readonly long data;
 
-        private const int EntryBytes = 24;
+        protected const int EntryBytes = 24;
 
-        /// <summary>The id of the first entry of every so many: where to look for one without going through the whole table.</summary>
-        private long[] steps;
-        private const int StepEntries = 4096;
-
-        private long IdAt(int index)
+        protected long IdAt(int index)
         {
             long at = entries + (long)index * EntryBytes;
             return bundle.Long(ref at);
         }
 
-        private Entry EntryAt(int index)
+        protected Entry EntryAt(int index)
         {
             long at = entries + (long)index * EntryBytes + 8;
             return new Entry { at = data + bundle.Long(ref at), size = bundle.Int(ref at), type = bundle.Int(ref at) };
         }
+
+        /// <summary>All objects of a class, if they are laid out as this sign says; none otherwise.</summary>
+        internal IEnumerable<Entry> Of(int kind, byte[] layout)
+        {
+            int type = classes.IndexOf(kind);
+            if (type < 0 || !bundle.Read(layouts[type], layout.Length).SequenceEqual(layout))
+            {
+                yield break;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                long at = entries + (long)i * EntryBytes + 20;
+                if (bundle.Int(ref at) == type)
+                {
+                    yield return EntryAt(i);
+                }
+            }
+        }
+    }
+
+    /// <summary>A map's scene file in its bundle.</summary>
+    private sealed class Scene : Objects
+    {
+        internal Scene(Bundle bundle, string scene) : base(bundle, bundle.Files.First(f => f.Key == "BuildPlayer-" + scene).Value.at)
+        {
+        }
+
+        /// <summary>The id of the first entry of every so many: where to look for one without going through the whole table.</summary>
+        private long[] steps;
+        private const int StepEntries = 4096;
 
         private bool Find(long id, out Entry entry)
         {
@@ -519,7 +577,7 @@ internal static class MapFiles
         }
     }
 
-    private static long Align(long at, int to) => (at + to - 1) / to * to;
+    internal static long Align(long at, int to) => (at + to - 1) / to * to;
 
     private static long Big(byte[] data, ref int at, int bytes)
     {

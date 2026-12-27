@@ -1,8 +1,7 @@
 using System;
 using TMPro;
+using UltimateAscent.Features;
 using UnityEngine;
-using UnityEngine.InputSystem;
-using Zorro.Core;
 using Object = UnityEngine.Object;
 
 namespace UltimateAscent.Core;
@@ -13,13 +12,13 @@ namespace UltimateAscent.Core;
 /// </summary>
 internal sealed class KeyPrompt
 {
-    private readonly Key key;
+    private readonly OwnKeys.OwnKey key;
     private readonly Func<GUIManager, (GameObject row, TextMeshProUGUI words, GameObject before)> original;
 
     private GameObject made;
     private TextMeshProUGUI words;
 
-    internal KeyPrompt(Key key, Func<GUIManager, (GameObject row, TextMeshProUGUI words, GameObject before)> original)
+    internal KeyPrompt(OwnKeys.OwnKey key, Func<GUIManager, (GameObject row, TextMeshProUGUI words, GameObject before)> original)
     {
         this.key = key;
         this.original = original;
@@ -30,9 +29,13 @@ internal sealed class KeyPrompt
 
     internal string Words => Shown ? words.text : null;
 
-    /// <summary>Shown with these words; none: hidden.</summary>
+    /// <summary>Shown with these words; none, or without a key (the player has cleared it): hidden.</summary>
     internal void Show(string text)
     {
+        if (key.Path.Length == 0)
+        {
+            text = null;
+        }
         // Made when first needed, and again in the next scene: the game's own rows go with theirs.
         if (made == null && (text == null || !Make()))
         {
@@ -62,7 +65,7 @@ internal sealed class KeyPrompt
             return false;
         }
         made = Object.Instantiate(row, row.transform.parent);
-        made.name = "KeyPrompt" + key;
+        made.name = "KeyPrompt " + key.Name;
         made.transform.SetSiblingIndex(before.transform.GetSiblingIndex());
         words = made.GetComponentsInChildren<TextMeshProUGUI>(true)[at];
         // (The row's own words would come back whenever it is shown or the language changes.)
@@ -73,14 +76,13 @@ internal sealed class KeyPrompt
         InputIcon icon = made.GetComponentInChildren<InputIcon>(true);
         if (icon != null)
         {
-            TMP_Text picture = icon.GetComponent<TMP_Text>();
-            picture.spriteAsset = icon.keyboardSprites;
+            // (Whatever hides the row's own.)
+            icon.disableIfKeyboard = icon.disableIfController = icon.disableIfDirectInventorySelectOnController = icon.enableIfDirectInventorySelectOnController = false;
             if (icon.hold != null)
             {
                 icon.hold.SetActive(false);
             }
-            Object.DestroyImmediate(icon);
-            picture.text = SingletonAsset<InputSpriteData>.Instance.GetSpriteTagFromInputPathKeyboard("<Keyboard>/" + key.ToString().ToLowerInvariant());
+            key.ShowOn(icon);
         }
         return true;
     }

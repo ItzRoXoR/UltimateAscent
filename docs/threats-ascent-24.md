@@ -1,7 +1,7 @@
 # Threats at ascent 24
 
 Every value below is from PEAK 3.0.0 (read from the game code and the game data) and from
-Ultimate Ascent 1.7.1's rules. Status amounts use the stamina bar's scale: **100 = the whole bar**. A rule
+Ultimate Ascent 1.7.2's rules. Status amounts use the stamina bar's scale: **100 = the whole bar**. A rule
 marked *(17)* comes from that ascent; ascent 24 contains every ascent up to 24. Ultimate Ascent's
 numbers are what lands on the bar, ascent 14's boost included; below ascent 14 the same rules land
 them without that boost, so they are always lower there. Distances are the game's own units,
@@ -52,7 +52,7 @@ nothing below the minimum factor. "Knocked down" is ragdoll time.
 | Picked up | — | like a scorpion, into your hands only (put away, it is dropped): held, it pinches you (10 injury) and falls out of your hands *(17)* |
 | Kicked | — | with Helping Hand set to Kick: anywhere in front of you within the kick's reach, it flies off **2–9 m**, tumbling, and gets back on its legs **2.5 s** after it lands; a pinch it was winding up is broken off |
 | Eating one | — | only once cooked, as a cooked crab leg (darker than the live crab; it goes in a pocket or a backpack, like any food): 10 hunger and 10 extra stamina, 5 and 5 *(15)*; every way to cook it burns it *(17)*, and burnt it can still be eaten: no hunger or stamina, **35 poison** (the game's 20 for burnt food, with ascent 14's boost) |
-| Sounds | — | a claw click now and then while someone is about (three clicks, a crab never clicking the same one twice running; none while it goes for a scout or is held), a scuttle while it moves, one snap as it pinches *(17)* |
+| Sounds | — | a scuttle while it moves; its claw clicks only when it tries to pinch, once, whether it gets you or misses *(17)* |
 
 ## Tropics
 
@@ -66,7 +66,7 @@ nothing below the minimum factor. "Knocked down" is ragdoll time.
 | Bite | every 29 s: 5 poison | **every 0.5 s: 2.5 poison** = 5 poison/s per tick, 25/s with five |
 | Stops biting | after 10 bites if your poison is at least 50 | **never**: it bites until you pull it off |
 | No poison healing | each bite adds a 30 s "no poison healing" effect that **the game never uses** | your poison does not heal for **10 s** after each bite |
-| Removal | interact with it (it lands in your hand), the crosshair within 2° of its middle (17° alone in the run) | same, the crosshair **within 30 cm** of it (45 cm on yourself; about 50 cm for a fully grown one), or simply looking down for one on yourself *(every ascent)*; eating it restores **no hunger** *(15)*, and eaten raw it poisons for **5** *(15)*; any cooking chars it *(17)*: **35 poison** |
+| Removal | press the key on it (it lands in your hand), the crosshair within 2° of its middle (17° alone in the run) | **hold the key for 2 s**, like for a thorn: each time it comes off with a **50%** chance, if not you let go and hold it again; it goes on biting meanwhile *(17)*; the crosshair **within 30 cm** of it (45 cm on yourself; about 50 cm for a fully grown one), or simply looking down for one on yourself *(every ascent)*; eating it restores **no hunger** *(15)*, and eaten raw it poisons for **5** *(15)*; any cooking chars it *(17)*: **35 poison** |
 
 ### Bees
 | | Game | Ultimate Ascent at 24 |
@@ -74,7 +74,7 @@ nothing below the minimum factor. "Knocked down" is ragdoll time.
 | Swarms | one per beehive | the same, plus **ambushes**: as every day and every night begins, each scout has a **50%** chance of one at a moment of their own within it (at random, at least 30 s from anyone else's, so never two at once), if they are in the Tropics then, and never more than one a day (ambushed in the day's first roll, no second roll that day), and none once the Tropics' campfire is lit (also by that fire; a swarm still out then disperses); the swarm appears 5 m away (where there is no room, 4 m above the scout's head, or under a ceiling lower than that), hovers there for **2 s**, buzzing loudly, then turns angry, chases that scout (see below) and disperses after 30 s in all without anyone to chase; and **20 swarms without hives** hover over the peak's grassy hill (8 m apart), calm until a scout comes near, then angry like an ambush swarm, dispersing once they have lost you *(17)* |
 | Poison | calm 3/s, angry 6/s, +5 when you enter the swarm (1 s cooldown) | **calm 8/s, angry 12/s**; +7.5 on entering (the game's 5 × 1.75 *(14)*) |
 | Sting radius | 1.3 m; stops once your bar is full | **2 m**; same |
-| Aggro / lose interest | attack within 5 m (7 m angry); give up beyond 6 m (7 m angry); never more than 20 m from the hive | the same distances to the scout, but a swarm chases up to **120 m** from its hive. An ambush swarm goes for nobody in its first 2 s; after that it loses you only once you are more than **100 m** from where it appeared and more than **12 m** from the bees (8 m once calm; not in the chase's first 12 s), or pass out |
+| Aggro / lose interest | attack within 5 m (7 m angry); give up beyond 6 m (7 m angry); never more than 20 m from the hive | the same distances to the scout, but a swarm chases up to **120 m** from its hive. An ambush swarm goes for nobody in its first 2 s; after that it loses you only once you are more than **50 m** from where it appeared and more than **12 m** from the bees (8 m once calm; not in the chase's first 12 s), or pass out |
 | Anger | 8 s after the hive is grabbed, 12 s after it is destroyed | **50 s** (hive grabbed, hive destroyed, or an ambush swarm setting off) |
 
 ## Tropics and Roots
@@ -327,7 +327,7 @@ well, one to six at a time and three quarters as hard, with cold instead of heat
 | Dizziness | — | meanwhile it spins the scout round the way it flies, by 275–415° a second: **2–4½ full turns**, any angle between (your mouse still works) |
 | Flight | — | and flings them about: a couple of metres up, from side to side as fast as it flies itself (11–17 m/s), never more than **10 m** from where they were, and down again somewhere else, 5 m or more away wherever there is a place for that. No fall damage, also if it has to let go of them on the way (passed out, knocked down by something else, or torn away by firing their own Rescue Claw). They can use what they hold meanwhile; only the rope cannons and the Chain Launcher want firm ground. Only circles and spins where there is no room, or while a fly trap, a web or the Scoutmaster has hold of them |
 | White fog | — | closes in from halfway through its circles and stays until **6 s** after it is gone (about 9 s in all): you see only **2 m**, or **4 m** within 7.5 m of a lit lamp, a burning Portable Stove or a campfire (less and less up to 12.5 m), in dense white fog that nobody else sees, not even someone watching you |
-| Defence | — | where a lit bell tower (11 m), a lit Faerie Lantern (7 m) or a burning Portable Stove protects you, none come (one that is already there stays with you to its end); nor once you have reached the stairs up to the Citadel, until you go into the fog again |
+| Defence | — | where a lit bell tower (11 m), a lit Faerie Lantern (7 m) or a burning Portable Stove protects you, none come (one that is already there stays with you to its end); nor once you have reached the stairs up to the Citadel, until you go into the fog again. In a custom run the **Small Spirits** switch keeps them away |
 
 ### Carnivorous plants (Venus fly traps)
 | | Game | Ultimate Ascent at 24 |
@@ -460,7 +460,9 @@ The poisonous Button, Cluster and Bugle Shrooms look like the safe ones of the s
 The four gems from the scout statues can be used again and again while your petrification is under 100.
 Petrification heals only 10 per campfire lighting *(17)*, and revives keep it *(19)*, a checkpoint flag's save too *(15)*.
 A custom run's Mini Run that starts past the beach gives the host the gems of the parts it skips, the ones that stand on
-this map's statues there (any ascent).
+this map's statues there (any ascent). From the last campfire (**BIOME 5**) those are all four, more than the slots hold:
+the host wears a Backpack with the gems in it, and the slots and the hand stay free. The gems also come in a Backpack
+where Bing Bong *(20)* and Grapple Mode's claw together with three gems would be one thing too many.
 
 | Gem | Game | Ultimate Ascent at 24 |
 |---|---|---|
@@ -474,7 +476,7 @@ this map's statues there (any ascent).
 |---|---|---|
 | Thorny vines (Tropics) | 10 poison per touch (at most 1/s), knockback 1000 that can cause fall damage | **60 poison per touch**, knockback **1500**; a fall from the knockback → fatal *(12, 24)* |
 | Poison ivy (Tropics) | 3.5 poison per touch (2.5 on the bar), at most 1/s | at least 15 *(17)* × 1.75 → **25 per touch** |
-| Mandrake (pulled out of the ground) | while anyone awake is within 10 m it screams for 3 s every 0.75–2 s: 5 drowsiness × falloff 8 times per scream (40 up close), only for players whose own sound is on; eaten raw: 10 hunger, numb 60 s; cooked: no scream, −25 curse | up to **75 per scream** *(17)* (the game's 40 at 14–16); players whose own sound is off get half, up to **37.5** *(17)* (none at 14–16, as in the game); eaten raw: 5 hunger, numb 60 s and **30 spores** *(15)*; cooked: −15 curse, but every way to cook it chars it *(17)*: also no hunger and **35 poison** |
+| Mandrake (pulled out of the ground) | while anyone awake is within 10 m it screams for 3 s at a time, first 2 s after it is pulled out, then again after 0.75–2 s of quiet: 5 drowsiness × falloff 8 times per scream (40 up close), only for players whose own sound is on; eaten raw: 10 hunger, numb 60 s; cooked: no scream, −25 curse | the first scream **at once** as it is pulled out, the next ones after **1 s** of quiet at most *(17)*; up to **75 per scream** *(17)* (the game's 40 at 14–16); players whose own sound is off get half, up to **37.5** *(17)* (none at 14–16, as in the game); eaten raw: 5 hunger, numb 60 s and **30 spores** *(15)*; cooked: −15 curse, but every way to cook it chars it *(17)*: also no hunger and **35 poison** |
 | Snowballs (Alpine) | holding one does nothing; thrown (or rolled) into a scout fast enough, it bonks them: knocked down 1 s and pushed | holding one chills **2.5/s** and it melts after **20 s** in the hands *(15)*; a bonk gives **30 cold** and knocks down **2 s** *(15)* |
 | A teammate's Stone (beach, Tropics, Roots) | cut from the game | lies on the ground from ascent 9; flying into a scout at **10 m/s** or more of its own speed (a throw charged a third of the way, or a fall from 5 m) knocks them down **2 s**; it shatters when it hits anything at more than **18 m/s** (a throw charged most of the way), and only one that shatters on a scout injures them, **20** *(17)*, 0.25 s after the hit; landing on one does nothing |
 | A teammate's Stick (beach, Tropics, Roots) | cut from the game | lies on the ground from ascent 9; a swing (33% of the swinger's stamina) knocks down every scout and zombie a kick would reach (**2.5 m**, 55° ahead) for **4 s**, without injury |

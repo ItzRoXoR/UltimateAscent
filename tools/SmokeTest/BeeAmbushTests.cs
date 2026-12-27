@@ -206,8 +206,8 @@ internal sealed partial class Runner
             A17_BeeAmbush.chases.Remove(swarm);
             foreach ((bool angry, float gap, float away, bool keeps) in new[]
             {
-                (true, 11f, 105f, true), (true, 13f, 105f, false), (true, 13f, 95f, true), (true, 60f, 95f, true),
-                (false, 7f, 105f, true), (false, 9f, 105f, false), (false, 9f, 95f, true), (false, 60f, 95f, true),
+                (true, 11f, 55f, true), (true, 13f, 55f, false), (true, 13f, 45f, true), (true, 60f, 45f, true),
+                (false, 7f, 55f, true), (false, 9f, 55f, false), (false, 9f, 45f, true), (false, 60f, 45f, true),
             })
             {
                 swarm.beehiveDangerTick = angry ? 50f : 0f;
@@ -227,7 +227,7 @@ internal sealed partial class Runner
             }
             // Left far behind, but not far from where it appeared: it comes.
             swarm.beehiveDangerTick = 50f;
-            Move(swarm, local.Center + Vector3.up * 60f);
+            Move(swarm, local.Center + Vector3.up * 40f);
             swarm.lastSawBeehivePosition = swarm.transform.position;
             swarm.currentAggroCharacter = local;
             from = Time.time;
@@ -236,7 +236,7 @@ internal sealed partial class Runner
                 yield return null;
             }
             float came = Vector3.Distance(swarm.transform.position, local.Center);
-            Check("60 m behind its scout an ambush swarm still catches up with them standing (17)", came <= 3f && swarm.currentAggroCharacter == local, $"{came:0.0} m away after {Time.time - from:0.0} s");
+            Check("40 m behind its scout an ambush swarm still catches up with them standing (17)", came <= 3f && swarm.currentAggroCharacter == local, $"{came:0.0} m away after {Time.time - from:0.0} s");
 
             // Nobody to go for: how long it lasts, while the sound is looked at on two others.
             swarm.beehiveDangerTick = 0f;
@@ -294,9 +294,9 @@ internal sealed partial class Runner
             gapNow = 20f;
             yield return Wait(3f, Hold);
             Check("a guest hears hive bees only hover once they lost the scout, an ambush swarm still come", Chase(ambush) && Hover(hive), $"20 m away: ambush: {Says(ambush)}; a hive's: {Says(hive)}");
-            ambush.lastSawBeehivePosition = local.Center + Vector3.right * 105f;
+            ambush.lastSawBeehivePosition = local.Center + Vector3.right * 55f;
             yield return Wait(3f, Hold);
-            Check("a guest hears an ambush swarm hover once it lost the scout", Hover(ambush), $"20 m away, 105 m from where it appeared: {Says(ambush)}");
+            Check("a guest hears an ambush swarm hover once it lost the scout", Hover(ambush), $"20 m away, 55 m from where it appeared: {Says(ambush)}");
             Remove(ambush);
             Remove(hive);
             // An ambush from its first moment on: a guest hears it buzz as the host does, and then come.

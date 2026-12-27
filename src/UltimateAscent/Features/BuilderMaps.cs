@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using BepInEx;
 using UltimateAscent.Core;
 
@@ -31,13 +32,52 @@ internal static class BuilderMaps
         internal string Code = "";
     }
 
-    private static List<Map> found;
+    private static readonly List<Map> None = new List<Map>();
 
-    /// <summary>The pack's maps, by number (looked for once).</summary>
-    internal static List<Map> All => found ??= Find();
+    private static List<Map> found;
+    private static Task<List<Map>> search;
+    private static string trouble;
+
+    /// <summary>The pack's maps, by number; none before they have been read (see <see cref="Look"/>).</summary>
+    internal static List<Map> All => found ?? None;
 
     /// <summary>The pack's maps are offered: TFA can start them, and the climb is no custom run.</summary>
-    internal static bool Offered => All.Count > 0 && Compat.TfaMaps.Ready && !RunSettings.IsCustomRun;
+    internal static bool Offered => Compat.TfaMaps.Ready && !RunSettings.IsCustomRun && All.Count > 0;
+
+    /// <summary>
+    /// Reads the pack, once a game, from the title on and off the main thread: every one of its 300 files has to be opened, and
+    /// the first time after each update of Windows' virus scanner that takes three seconds, in which the game stood still as the
+    /// boarding pass was opened. Without TFA none of the maps can be played, and none is read.
+    /// </summary>
+    internal static async void Look()
+    {
+        if (search != null || Rules.ActiveScene != "Title" && Rules.ActiveScene != "Airport" || !Compat.TfaMaps.Ready)
+        {
+            return;
+        }
+        search = Task.Run(Find);
+        await search;
+        Finish();
+        MapPicker.MapsCame();
+    }
+
+    /// <summary>The maps are needed now: should they still be being read, they are waited for.</summary>
+    internal static void Finish()
+    {
+        if (found != null || search == null)
+        {
+            return;
+        }
+        found = search.Result;
+        if (trouble != null)
+        {
+            Plugin.Log.LogWarning("Builder maps: the maps could not be listed (" + trouble + ").");
+        }
+        if (found.Count > 0)
+        {
+            Plugin.Log.LogInfo($"Builder maps: {found.Count} found.");
+        }
+    }
 
     internal static int Count => Offered ? All.Count : 0;
 
@@ -71,15 +111,10 @@ internal static class BuilderMaps
         }
         catch (Exception e)
         {
-            Plugin.Log.LogWarning("Builder maps: the maps could not be listed (" + e.Message + ").");
+            trouble = e.Message;
         }
         // One map a number (the first found, should two packs hold the same).
-        maps = maps.GroupBy(m => m.Number).Select(g => g.First()).OrderBy(m => m.Number).ToList();
-        if (maps.Count > 0)
-        {
-            Plugin.Log.LogInfo($"Builder maps: {maps.Count} found{(Compat.TfaMaps.Ready ? "" : " (True Final Ascent is needed to play them)")}.");
-        }
-        return maps;
+        return maps.GroupBy(m => m.Number).Select(g => g.First()).OrderBy(m => m.Number).ToList();
     }
 
     /// <summary>

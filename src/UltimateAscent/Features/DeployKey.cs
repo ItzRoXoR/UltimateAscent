@@ -4,30 +4,28 @@ using Photon.Pun;
 using Photon.Realtime;
 using UltimateAscent.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using Zorro.ControllerSupport;
 using Zorro.Core;
 
 namespace UltimateAscent.Features;
 
 /// <summary>
-/// The Glider and the Auto-Parachute opened with a key, C, instead of by themselves: a setting for each, the Glider's on
-/// by default and the Auto-Parachute's off, each player's own.
+/// The Glider and the Auto-Parachute opened with a key, C unless the player changes it (<see cref="OwnKeys"/>), instead of
+/// by themselves: a setting for each, the Glider's on by default and the Auto-Parachute's off, each player's own.
 /// <para>The Glider: held, it is folded and does nothing at all in the air (no slower fall, no push forward, no
-/// stamina used, the scout may sprint). C opens it, in the air or before stepping off, and it glides as in the game; C
-/// again folds it, and so do landing and putting it away. Every glide takes a press of its own.</para>
-/// <para>The Auto-Parachute: it no longer opens by itself; C in the air opens it, for the same charges
+/// stamina used, the scout may sprint). Its key opens it, in the air or before stepping off, and it glides as in the game;
+/// the key again folds it, and so do landing and putting it away. Every glide takes a press of its own.</para>
+/// <para>The Auto-Parachute: it no longer opens by itself; its key in the air opens it, for the same charges
 /// (see <see cref="AutoParachute"/>).</para>
 /// <para>In True Final Ascent's water (its lagoon's, its flood's) neither opens, and going into it folds the Glider: TFA has
 /// no gliding there.</para>
-/// <para>With the Glider in the hands C is always the Glider's, also with the parachute on the back. C is free in the
+/// <para>While they share a key it is always the Glider's with the Glider in the hands, also with the parachute on the back.
+/// With a key of its own the parachute opens then too, and folds the Glider: nobody glides under a canopy. C is free in the
 /// game (F would be True Final Ascent's kick and flashlight). A gamepad has no such key and no free button: on one
 /// both keep opening by themselves.</para>
 /// </summary>
 internal static class DeployKey
 {
-    internal const Key Button = Key.C;
-
     /// <summary>
     /// Each player's own state, for the others: whether the Glider in their hands is open. Not there while theirs opens by
     /// itself (the setting off, a gamepad, an older version of the mod or none): then it glides as in the game.
@@ -80,27 +78,26 @@ internal static class DeployKey
     {
         private static void Postfix(bool playerMovementActive)
         {
-            if (playerMovementActive && Keyboard.current != null && Keyboard.current[Button].wasPressedThisFrame)
+            bool glider = OwnKeys.Glider.Pressed, parachute = OwnKeys.Parachute.Pressed;
+            if (playerMovementActive && (glider || parachute))
             {
-                Press(Character.localCharacter);
+                Press(Character.localCharacter, glider, parachute);
             }
         }
     }
 
-    private static void Press(Character scout)
+    private static void Press(Character scout, bool forGlider, bool forParachute)
     {
         if (scout == null || !scout.data.fullyConscious || Compat.Tfa.HandsTied || Compat.Tfa.UnderWater(scout.Center))
         {
             return;
         }
         Glider glider = Held(scout);
-        if (glider != null && ForGlider)
+        if (forGlider && glider != null && ForGlider)
         {
             if (glider == opened)
             {
-                opened = null;
-                // Opened again in the same flight, it takes the extra stamina the game takes for one put away and pulled out in the air.
-                glider._usedExtraOpeningCost = false;
+                Fold();
             }
             else
             {
@@ -108,10 +105,17 @@ internal static class DeployKey
             }
             flown = !scout.data.isGrounded;
         }
-        else if (ForParachute)
+        else if (forParachute && ForParachute && AutoParachute.OpenNow(scout) && opened != null)
         {
-            AutoParachute.OpenNow(scout);
+            Fold();
         }
+    }
+
+    private static void Fold()
+    {
+        // Opened again in the same flight, it takes the extra stamina the game takes for one put away and pulled out in the air.
+        opened._usedExtraOpeningCost = false;
+        opened = null;
     }
 
     internal static void Tick()
@@ -216,8 +220,8 @@ internal static class DeployKey
         }
     }
 
-    /// <summary>With the Glider in the hands its prompts tell the key too: C "open", and once it is open "fold".</summary>
-    private static readonly KeyPrompt prompt = new KeyPrompt(Button, gui => (gui.itemPromptSecondary.gameObject, gui.itemPromptSecondary, gui.itemPromptDrop.gameObject));
+    /// <summary>With the Glider in the hands its prompts tell the key too: "open", and once it is open "fold".</summary>
+    private static readonly KeyPrompt prompt = new KeyPrompt(OwnKeys.Glider, gui => (gui.itemPromptSecondary.gameObject, gui.itemPromptSecondary, gui.itemPromptDrop.gameObject));
 
     private static void ShowPrompt(Character scout)
     {

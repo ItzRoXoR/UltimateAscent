@@ -68,7 +68,13 @@ internal static unsafe class QuickLight
             shades[z] = (IntPtr)shade.GetUnsafeReadOnlyPtr();
         }
         light.DestroyLastLightMap();
-        Texture3D map = light.ConstructUncompressedLightMap();
+        // (The game makes it just so, but has all its 250 MB filled with zeros first.)
+        Texture3D map = new Texture3D(width, height, depth, TextureFormat.RGBAHalf, 1, IntPtr.Zero, createUninitialized: true)
+        {
+            name = "LightVolumeBakeTexture",
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear,
+        };
         NativeArray<ulong> all = map.GetPixelData<ulong>(0);
         if (all.Length != points * depth)
         {

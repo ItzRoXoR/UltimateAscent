@@ -25,7 +25,7 @@ public sealed class Plugin : BaseUnityPlugin
 {
     public const string Guid = "UltimateAscent";
     public const string Name = "Ultimate Ascent";
-    public const string Version = "1.7.1";
+    public const string Version = "1.7.2";
 
     internal static ManualLogSource Log;
     internal static Plugin Instance;
@@ -80,11 +80,13 @@ public sealed class Plugin : BaseUnityPlugin
     /// <summary>Off: no icons above the stamina bar for the Climbing Chalk's effect and a tree snake's paralysis.</summary>
     internal static ConfigEntry<bool> EffectIcons;
 
-    /// <summary>The picture's dark tones so much brighter, 0 to 100 (0 by default; each player's own; the one setting that is open during a climb too).</summary>
+    /// <summary>The picture's dark tones so much brighter, 0 to 100 (0 by default; each player's own; open during a climb too, like the keys).</summary>
     internal static ConfigEntry<int> BrightnessBoost;
 
     /// <summary>What makes the game stand still for a moment is spread out or done unseen (on by default; each player's own).</summary>
     internal static ConfigEntry<bool> SmootherGame;
+    internal static ConfigEntry<bool> FasterLoading;
+    internal static ConfigEntry<bool> SkipIntro;
 
     private Harmony harmony;
 
@@ -100,7 +102,10 @@ public sealed class Plugin : BaseUnityPlugin
             return;
         }
 
+        Features.QuickStart.FetchAhead();
+        Features.LongSounds.LookAhead();
         harmony = new Harmony(Guid);
+        LatePatches.Note(harmony);
         int applied = 0;
         int failed = 0;
         foreach (Type type in AccessTools.GetTypesFromAssembly(Assembly.GetExecutingAssembly()))
@@ -122,6 +127,7 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         Compat.PeakOptimizer.FinishStart();
+        LatePatches.Noted();
 
         GameObject runtime = new GameObject("UltimateAscentRuntime");
         DontDestroyOnLoad(runtime);
@@ -144,6 +150,8 @@ public sealed class Plugin : BaseUnityPlugin
         Features.ManyAtOnce.Listen();
         Features.SmallSavings.Listen();
         Features.LeanPoints.Listen();
+        Features.QuickLoading.LookAhead();
+        Features.LongSounds.AskFor();
 
         SceneManager.activeSceneChanged += OnActiveSceneChanged;
         Rules.OnActiveSceneChanged(SceneManager.GetActiveScene());
@@ -181,7 +189,7 @@ public sealed class Plugin : BaseUnityPlugin
             "The mod's additions to the boarding pass: the Blind Mode and Hot Mode boxes in its header and the map picker on its ascent card. Off: none of them shows, Blind Mode and Hot Mode stay off (your ticks are kept for when this is on again) and every climb is on today's map. Each player's own; in multiplayer the host's Blind Mode and Hot Mode count for everyone.");
         BoardingPassExtras.SettingChanged += (_, _) => RefreshOpenPass("Boarding Pass Extras");
         MapBiomes = Config.Bind("Boarding Pass", "Map Biomes", false,
-            "The map picker shows each map's biomes after its number, by the first letters of their names: MAP 90 (STMC) is Shore, Tropics, Mesa and Caldera (R: Roots, A: Alpine, G: the Gloom). Today's map shows its number only. Each player's own.");
+            "The map picker shows each map's biomes after its number, by the first letters of their names: MAP 90 (STMC) is Shore, Tropics, Mesa and Caldera (R: Roots, A: Alpine, G: the Gloom). With the game in another language their names are written out above the picker instead. Today's map shows its number only. Each player's own.");
         MapBiomes.SettingChanged += (_, _) => RefreshOpenPass("Map Biomes");
         UnlockAll = Config.Bind("Unlocks", "Unlock All Ascents", false,
             "Makes ascents 9-25 selectable on the boarding pass without beating them in order. Turning it off again brings back your normal progress.");
@@ -215,21 +223,26 @@ public sealed class Plugin : BaseUnityPlugin
         MoreWildFood = Config.Bind("Items", "More Wild Food in Multiplayer", false,
             "Only in a run that starts with more than one player in the lobby, on every ascent: every berry bush, palm, vine and mushroom patch grows half as much food again as the game gives it (the extra food lies beside the game's own). It is decided as the run starts: players joining later do not bring it, players leaving do not end it; alone in your lobby, or solo, the game's amounts. Off: the game's amounts. Only the host's settings count.");
         GliderByKey = Config.Bind("Items", "Open Glider by Key", true,
-            "The Glider opens only when you press C (in the air, or before you step off): held but not opened it does nothing, and you fall as with anything else in your hands. C again folds it, and so does landing. Off: it glides by itself whenever you are in the air, as in the game (it always does on a gamepad, which has no C). Each player's own.");
+            "The Glider opens only when you press its key (C unless you change it, see [Keys]), in the air or before you step off: held but not opened it does nothing, and you fall as with anything else in your hands. The key again folds it, and so does landing. Off: it glides by itself whenever you are in the air, as in the game (it always does on a gamepad, which has no such key). Each player's own.");
         ParachuteByKey = Config.Bind("Items", "Open Auto-Parachute by Key", false,
-            "The Auto-Parachute on your back opens only when you press C in the air. With the Glider in your hands C opens the Glider instead. Off: it opens by itself to save you from a fall (it always does on a gamepad, which has no C). Each player's own.");
+            "The Auto-Parachute on your back opens only when you press its key in the air (C unless you change it, see [Keys]). While that is the Glider's key too, it opens the Glider instead when you have one in your hands. Off: it opens by itself to save you from a fall (it always does on a gamepad, which has no such key). Each player's own.");
         NewMobs = Config.Bind("Mobs", "New Mobs", true,
             "The mod's new creatures live in regular runs on every ascent: crabs on the beach, snakes in the Tropics and mountain goats in the Alps. Below ascent 17 all they do to you is half as strong (half the injury, poison and knockback; knocked down or paralysed half as long) and snakes chase a third slower. Off: none of them appears. Custom runs have a switch for each among the Custom Run screen's threats instead (on by default), and there they are half as strong. Only the host's settings count.");
         NewMobs.SettingChanged += (_, _) => HostOptions.Invalidate();
         EffectIcons = Config.Bind("Interface", "Effect Icons", true,
             "The icons above the stamina bar for the mod's new effects: the Climbing Chalk's chalked hand and a tree snake's paralysis drop (with its time left). Off: neither shows; the effects still work. Each player's own.");
         CarryByKey = Config.Bind("Interface", "Carry Players with X", true,
-            "An unconscious player is picked up onto your back, and put down again, with X instead of E. E then gets at what is stuck in them (needles, ticks) without picking them up. Off: E does both, as in the game (it always does on a gamepad, which has no X). Each player's own.");
+            "An unconscious player is picked up onto your back, and put down again, with X (or the key you give it, see [Keys]) instead of E. E then gets at what is stuck in them (needles, ticks) without picking them up. Off: E does both, as in the game (it always does on a gamepad, which has no such key). Each player's own.");
+        Features.OwnKeys.Bind(Config);
         BrightnessBoost = Config.Bind("Interface", "Brightness Boost", 0,
-            new ConfigDescription("Makes the dark parts of the picture brighter, for monitors that show the game too dark: 0 is the game's own picture, 100 the brightest. Black stays black and white stays white; the menus and the bars do not change. It is also a slider in the game's own Graphics settings, and the only one of this mod's settings that can be changed during a climb too. Each player's own.",
+            new ConfigDescription("Makes the dark parts of the picture brighter, for monitors that show the game too dark: 0 is the game's own picture, 100 the brightest. Black stays black and white stays white; the menus and the bars do not change. It is also a slider in the game's own Graphics settings, and can be changed during a climb too. Each player's own.",
                 new AcceptableValueRange<int>(0, 100)));
         SmootherGame = Config.Bind("Performance", "Smoother Game", true,
             "More frames per second and fewer freezes: rocks and plants are drawn in groups, sounds and creatures are got ready behind the loading screen, the next part of the mountain appears bit by bit instead of all at once, the game's memory is cleaned up while nothing moves, and the processor is not kept busy with work that is done over and over for nothing. Nothing sounds or plays differently; a rock or plant turns into its finer model at once as you come closer, instead of blending into it. Off: all of it is done the game's way. Each player's own.");
+        FasterLoading = Config.Bind("Performance", "Faster Loading", true,
+            "The game starts faster and its loading screens are shorter: what comes next is read while the screen still closes, long sounds are unpacked in the background, the game connects while its logos are on, and the pauses in which nothing was loading are gone. It looks and sounds the same, only the plane flies in a little faster. Off: the game loads its own way. Each player's own; a change counts from the next start of the game.");
+        SkipIntro = Config.Bind("Performance", "Skip Intro", false,
+            "The game starts without its opening logos: the title comes about six seconds sooner. (Without this, Space or Esc skips them each time.) Each player's own.");
         VerboseLogging = Config.Bind("Debug", "Verbose Logging", false, "Writes extra diagnostic lines to the BepInEx log.");
         // The player's file is never rewritten on loading: an update only adds its new entries (with their
         // defaults), and entries a newer version no longer uses stay as the player left them (BepInEx keeps

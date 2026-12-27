@@ -2,13 +2,12 @@ using HarmonyLib;
 using UltimateAscent.Core;
 using UltimateAscent.Features.Fixes;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace UltimateAscent.Features;
 
 /// <summary>
 /// An unconscious scout is taken up on the back, and put down again, with X instead of E: a setting, on by default, each
-/// player's own.
+/// player's own. X stands here for whatever key the player has given it (<see cref="OwnKeys"/>), and E for the game's.
 /// <para>In the game E does both, and an unconscious scout's body is in the way of what is stuck in it: with the crosshair
 /// right on a needle E picked the scout up instead in 44% of looks, 15 cm beside it in some 70% (live, 32 needles one by
 /// one). Now their body is no more in E's way than that of one who is awake: E finds the needle as easily as in them and
@@ -18,13 +17,11 @@ namespace UltimateAscent.Features;
 /// </summary>
 internal static class CarryKey
 {
-    internal const Key Button = Key.X;
-
     /// <summary>How far off a scout is still worth looking for (the game reaches some 3 m; True Final Ascent's giants farther).</summary>
     private const float LookWithin = 10f;
 
-    private static readonly KeyPrompt takeUp = new KeyPrompt(Button, gui => (gui.interactPromptPrimary, gui.interactPromptText, gui.interactPromptSecondary));
-    private static readonly KeyPrompt putDown = new KeyPrompt(Button, gui => (gui.itemPromptSecondary.gameObject, gui.itemPromptSecondary, gui.itemPromptDrop.gameObject));
+    private static readonly KeyPrompt takeUp = new KeyPrompt(OwnKeys.Carry, gui => (gui.interactPromptPrimary, gui.interactPromptText, gui.interactPromptSecondary));
+    private static readonly KeyPrompt putDown = new KeyPrompt(OwnKeys.Carry, gui => (gui.itemPromptSecondary.gameObject, gui.itemPromptSecondary, gui.itemPromptDrop.gameObject));
 
     /// <summary>The unconscious scout X would take up now.</summary>
     private static CharacterInteractible aimed;
@@ -58,7 +55,7 @@ internal static class CarryKey
     {
         private static void Postfix(bool playerMovementActive)
         {
-            if (playerMovementActive && Keyboard.current != null && Keyboard.current[Button].wasPressedThisFrame)
+            if (playerMovementActive && OwnKeys.Carry.Pressed)
             {
                 Press(Character.localCharacter);
             }

@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.7.2
+
+* Rocks don't flicker anymore while you climb, and the ledge you see is the one you can stand on. The game swaps rocks for
+  simpler ones when they look small, and climbing widens your view, so with every new grip the rocks around you changed
+  shape. That's an old bug of the game's, but it got a lot worse with PeakOptimizer, which our mod brought back in 1.7.0.
+* A Mini Run in a custom run can now start from a fifth place: the last campfire, right below the Kiln or the Citadel. The
+  host gets the gems of all four parts below and, from ascent 20, Bing Bong, just like in the other Mini Runs. That's more
+  than you can carry in your slots, so the gems come in a backpack.
+* Crabs don't click their claws all the time anymore. You only hear that click when one tries to pinch you, instead of the
+  old scorpion-like snap.
+* Bee ambushes: the swarm can lose you once you're 50 m from where it appeared (was 100 m) (ascent 17+).
+* Mandrakes scream the moment you pull them out, and pause for a second at most between screams (ascent 17+).
+* To pull off a tick you now hold the key for 2 seconds, like for a thorn, and it only works half the time (ascent 17+).
+* The game starts and loads much faster. On the PC it was tested on, with a dozen other mods, it takes 25 seconds to the
+  title instead of 41 (34 instead of 61 with True Final Ascent), 3.5 to the airport instead of 11, and 10 to the island
+  instead of 22. The menu doesn't keep you waiting while it connects either. That's a new setting, Faster Loading, on by
+  default.
+* No more freeze when you open the boarding pass for the first time. With the Builder maps pack installed, the game could
+  hang there for up to three seconds, even without True Final Ascent.
+* Another new setting, Skip Intro, leaves out the logos at the start and saves about 6 more seconds. It's off by default.
+* You can now pick your own keys for opening the Glider, opening the Auto-Parachute and picking up players. They're at the
+  bottom of the game's own Controls page, and you can change them in the middle of a climb.
+* New switch in a custom run's threats: Small Spirits keeps the Gloom's little ghosts from coming for you.
+* The boarding pass no longer falls apart in Russian and other languages with longer words: its title doesn't run into the
+  Blind Mode and Hot Mode boxes, and long ascent texts stay off the map picker.
+* Map Biomes writes out the biomes' names when the game isn't in English. The single letters made little sense there.
+* Ascents 9–25 now have Russian names and descriptions. In the other languages their names are translated too, while the
+  descriptions stay in English.
+
 ## 1.7.1
 
 * The game runs a lot faster, most of all in the Tropics, the Roots, the Alps and the Mesa: around 145 FPS instead of 85

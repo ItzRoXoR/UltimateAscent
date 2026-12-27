@@ -42,10 +42,10 @@ internal static class TfaHostLoss
 
     private static bool Bind()
     {
-        Type segments = AccessTools.TypeByName(Ns + "FinalAscentSegments");
-        Type stage = AccessTools.TypeByName(Ns + "FinalAscentStage");
+        Type segments = OtherMods.Find(Ns + "FinalAscentSegments");
+        Type stage = OtherMods.Find(Ns + "FinalAscentStage");
         Type pass = segments != null ? AccessTools.Inner(segments, "StageSpawnPass") : null;
-        Type builder = AccessTools.TypeByName(Ns + "FinalAscentBuilder");
+        Type builder = OtherMods.Find(Ns + "FinalAscentBuilder");
         if (pass != null && stage != null && builder != null)
         {
             begin = AccessTools.Method(pass, "Begin", new[] { stage, typeof(bool) });

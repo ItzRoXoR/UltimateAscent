@@ -15,68 +15,89 @@ internal static class AscentCatalog
     private readonly struct Entry
     {
         internal readonly string Description;
+        internal readonly string Russian;
         internal readonly Color Color;
 
-        internal Entry(string description, Color color)
+        internal Entry(string description, string russian, Color color)
         {
             Description = description;
+            Russian = russian;
             Color = color;
         }
     }
 
-    // Shown on the boarding pass. The game appends "and all other ascents" by itself.
+    // Shown on the boarding pass. The game appends "and all other ascents" by itself. The Russian keeps to the game's own
+    // Russian words (Бин-Бон, Правило 0, багаж путешественника) and, like the game, writes no "ё"; every other language shows
+    // the English.
     private static readonly Entry[] Entries =
     {
         // 9
         new Entry("The fog, the Kiln's lava and the Citadel's gloom start rising sooner and go faster.",
+            "Туман, лава в Печи и мгла в Цитадели поднимаются раньше и быстрее.",
             new Color32(255, 166, 77, 255)),
         // 10
         new Entry("Big and Explorer's luggage have a chance to contain only one item.",
+            "В большом багаже и багаже путешественника может оказаться всего один предмет.",
             new Color32(255, 140, 64, 255)),
         // 11
         new Entry("Rule zero is stricter.",
+            "Правило 0 становится строже.",
             new Color32(255, 115, 51, 255)),
         // 12
         new Entry("Falling and helping people up make you drowsy.",
+            "Падения и помощь друзьям вызывают сонливость.",
             new Color32(242, 92, 64, 255)),
         // 13
         new Entry("Fall damage makes you drop everything.",
+            "Получив урон от падения, вы роняете все предметы.",
             new Color32(230, 72, 72, 255)),
         // 14
         new Entry("Cold, drowsiness, poison, spores and heat apply more.",
+            "Холод, сонливость, яд, споры и жар действуют сильнее.",
             new Color32(217, 56, 80, 255)),
         // 15
         new Entry("Items are worse.",
+            "Предметы становятся хуже.",
             new Color32(204, 46, 92, 255)),
         // 16
         new Entry("Heat in the Caldera and drowsiness in the Gloom heal slower.",
+            "Жар в Кальдере и сонливость во Мгле проходят медленнее.",
             new Color32(191, 38, 106, 255)),
         // 17
         new Entry("Hazards are more dangerous. Campfires are extremely hot.",
+            "Опасности становятся серьезнее. Костры пышут жаром.",
             new Color32(173, 33, 122, 255)),
         // 18
         new Entry("The weather is more extreme.",
+            "Погода становится суровее.",
             new Color32(153, 31, 140, 255)),
         // 19
         new Entry("No more revive statues, and reviving comes at a price.",
+            "Статуй возрождения больше нет, а за оживление приходится платить.",
             new Color32(133, 31, 153, 255)),
         // 20
         new Entry("Bing Bong calls upon an evil force if not given attention.",
+            "Бин-Бон призывает злую силу, если не уделять ему внимания.",
             new Color32(112, 33, 163, 255)),
         // 21
         new Entry("Suitcases are painful. Rarer luggage hurts more.",
+            "Чемоданы больно открывать. Чем они реже, тем больнее.",
             new Color32(92, 36, 168, 255)),
         // 22
         new Entry("All status ailments have unique effects.",
+            "У каждого недуга свой особый эффект.",
             new Color32(74, 38, 163, 255)),
         // 23
         new Entry("The sun is very hot.",
+            "Солнце нещадно палит.",
             new Color32(56, 38, 148, 255)),
         // 24
         new Entry("Going unconscious is instant death.",
+            "Потеря сознания — это мгновенная смерть.",
             new Color32(41, 33, 125, 255)),
         // 25
         new Entry("All weather is present everywhere, at slightly less effect.",
+            "Любая непогода бывает везде, но действует чуть слабее.",
             new Color32(20, 20, 20, 255)),
     };
 
@@ -216,11 +237,13 @@ internal static class AscentCatalog
         {
             return;
         }
+        table.TryGetValue(TitleKey(Lvl.VanillaLast).ToUpperInvariant(), out List<string> eighth);
         for (int level = Lvl.First; level <= Lvl.Last; level++)
         {
             Entry entry = Entries[level - Lvl.First];
             Put(table, TitleKey(level), DisplayTitle(level).ToUpperInvariant());
-            Put(table, LocalizedText.GetDescriptionIndex(TitleKey(level)), entry.Description.ToUpperInvariant());
+            Renumber(eighth, table[TitleKey(level).ToUpperInvariant()], level.ToString());
+            Put(table, LocalizedText.GetDescriptionIndex(TitleKey(level)), entry.Description.ToUpperInvariant(), entry.Russian.ToUpperInvariant());
         }
         foreach (KeyValuePair<string, string> name in ItemNames)
         {
@@ -247,11 +270,43 @@ internal static class AscentCatalog
         {
             Put(table, key, capitals ? english.ToUpperInvariant() : english, capitals ? russian.ToUpperInvariant() : russian);
         }
-        // The Custom Run screen's Ascent setting, its name written like the threats'.
+        // The Custom Run screen's Ascent setting, its name written like the threats'; beside the ascents' names it is the game's
+        // own word in every language.
         Put(table, Features.CustomRunAscent.LabelKey, capitals ? "ASCENT" : "Ascent", capitals ? "ВОСХОЖДЕНИЕ" : "Восхождение");
+        if (capitals)
+        {
+            Renumber(eighth, table[Features.CustomRunAscent.LabelKey.ToUpperInvariant()], "");
+        }
+        // The Mini Run's fifth place there, called as the game calls the fourth, in each of its languages.
+        if (!table.ContainsKey(Features.MiniRunFifthPlace.LabelKey) && table.TryGetValue(Features.MiniRunFifthPlace.LabelBefore, out List<string> fourth))
+        {
+            table[Features.MiniRunFifthPlace.LabelKey] = fourth.ConvertAll(text => text?.Replace('4', '5'));
+        }
+        // The mod's keys on the game's Controls page; all of its rows are in capitals.
+        foreach (Features.OwnKeys.OwnKey key in Features.OwnKeys.All)
+        {
+            Put(table, key.Name, key.English.ToUpperInvariant(), key.Russian.ToUpperInvariant());
+        }
+        Put(table, Features.OwnKeys.OffKey, "OFF", "ВЫКЛ.");
         // The slider among the game's Graphics settings; all of their names are in capitals.
         Put(table, Features.Brightness.NameKey, Features.Brightness.NameKey, "УСИЛЕНИЕ ЯРКОСТИ");
         textsAdded = true;
+    }
+
+    /// <summary>
+    /// An ascent's title in each language, as the game writes that of its ascent 8 there («ВОСХОЖДЕНИЕ 8»), with its own
+    /// number (or none: the word alone).
+    /// </summary>
+    private static void Renumber(List<string> eighth, List<string> titles, string number)
+    {
+        string eight = Lvl.VanillaLast.ToString();
+        for (int i = 0; eighth != null && i < Mathf.Min(eighth.Count, titles.Count); i++)
+        {
+            if (eighth[i] != null && eighth[i].Contains(eight))
+            {
+                titles[i] = eighth[i].Replace(eight, number).Trim();
+            }
+        }
     }
 
     private static void Put(Dictionary<string, List<string>> table, string key, string text, string russian = null)

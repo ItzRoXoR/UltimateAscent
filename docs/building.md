@@ -9,7 +9,8 @@ dotnet build src/UltimateAscent/UltimateAscent.csproj -c Release
 Paths default to `C:\Program Files (x86)\Steam\steamapps\common\PEAK` and the r2modman profile
 `FinalAscent`; override with `-p:PeakDir=...` / `-p:ProfileDir=...`.
 `tools/build.ps1` builds, runs the patch checker and writes the Thunderstore zip to `artifacts/`.
-`tools/deploy.ps1 -Profile <name>` copies the DLL into an r2modman profile.
+`tools/deploy.ps1 -Profile <name>` copies the DLL into an r2modman profile (over the copy the manager has installed there,
+if there is one).
 
 `tools/PatchCheck` statically verifies every Harmony patch against the installed game (target exists,
 not ambiguous, every injected parameter name matches).

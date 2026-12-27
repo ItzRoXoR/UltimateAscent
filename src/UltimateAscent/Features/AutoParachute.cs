@@ -165,13 +165,15 @@ internal static class AutoParachute
     }
 
     /// <summary>The key pressed (<see cref="DeployKey"/>): it opens if the scout is in the air, by the same rules as by itself but at once.</summary>
-    internal static void OpenNow(Character scout)
+    internal static bool OpenNow(Character scout)
     {
         CharacterData data = scout.data;
-        if (!data.isGrounded && !data.isClimbingAnything && data.currentClimbHandle == null && !data.isCarried && Ready(scout))
+        bool opens = !data.isGrounded && !data.isClimbingAnything && data.currentClimbHandle == null && !data.isCarried && Ready(scout);
+        if (opens)
         {
             scout.refs.balloons.SetParachute(shouldOpen: true);
         }
+        return opens;
     }
 
     /// <summary>What one save costs here and now.</summary>

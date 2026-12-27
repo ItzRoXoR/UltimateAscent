@@ -221,7 +221,6 @@ internal sealed partial class Runner
             int pinchesBefore = Crabs.PinchesTaken, knockedBefore = Crabs.ItemsKnockedOut, flashesBefore = Crabs.Flashes, soundsBefore = Crabs.PinchSounds;
             float widest = 0f;
             bool faced = false;
-            int clicksBefore = pincherLook.ClicksHeard;
             pincher.Unaware = false;
             bool pinchShot = false;
             SoundWatch heard = new SoundWatch();
@@ -253,11 +252,10 @@ internal sealed partial class Runner
             float injury = afflictions.GetCurrentStatus(Status.Injury) - injuryBefore;
             bool knocked = Crabs.ItemsKnockedOut > knockedBefore && local.data.currentItem == null;
             bool lying = stone != null && UnityEngine.Object.FindObjectsByType<Item>(FindObjectsSortMode.None).Any(i => i != null && i.itemID == stone.itemID && i.itemState == ItemState.Ground && Vector3.Distance(i.transform.position, local.Center) < 4f);
-            int clicksHeard = pincherLook.ClicksHeard - clicksBefore;
-            Check("a crab pinches a scout near it, facing them: its big claw rises, opens and snaps (one snap heard, no claw clicks before it), with the scorpion's glint and sparks; a landed pinch deals 10 injury and knocks the item out of their hands (17)",
-                Crabs.PinchesTaken > pinchesBefore && Mathf.Abs(injury - Crabs.PinchInjury * NewMobs.Strength) < 0.006f && knocked && lying && Crabs.Flashes - flashesBefore >= 2 && Crabs.PinchSounds - soundsBefore == 1 && clicksHeard == 0 && heard.Audible && Mathf.Abs(landedAfter - Crabs.DamageAfterSnap) < 0.06f && widest >= 30f && faced,
+            Check("a crab pinches a scout near it, facing them: its big claw rises, opens and snaps (one snap heard), with the scorpion's glint and sparks; a landed pinch deals 10 injury and knocks the item out of their hands (17)",
+                Crabs.PinchesTaken > pinchesBefore && Mathf.Abs(injury - Crabs.PinchInjury * NewMobs.Strength) < 0.006f && knocked && lying && Crabs.Flashes - flashesBefore >= 2 && Crabs.PinchSounds - soundsBefore == 1 && heard.Audible && Mathf.Abs(landedAfter - Crabs.DamageAfterSnap) < 0.06f && widest >= 30f && faced,
                 $"pinched {Crabs.PinchesTaken - pinchesBefore}; +{injury * 100f:0.0} injury; the Stone {(inHand != null ? "held" : "not held")} before, knocked out {knocked}, lying by the scout {lying}; "
-                + $"glints and sparks {Crabs.Flashes - flashesBefore}; snaps heard {Crabs.PinchSounds - soundsBefore} ({heard}), the pinch landing {landedAfter:0.00} s after its snap, claw clicks {clicksHeard}; its claw opened up to {widest:0} degrees; facing the scout as it struck {faced}");
+                + $"glints and sparks {Crabs.Flashes - flashesBefore}; snaps heard {Crabs.PinchSounds - soundsBefore} ({heard}), the pinch landing {landedAfter:0.00} s after its snap; its claw opened up to {widest:0} degrees; facing the scout as it struck {faced}");
             ClearStatuses(afflictions);
             held = null;
 
@@ -312,24 +310,17 @@ internal sealed partial class Runner
             yield return SpawnIntoHand(Crabs.Template);
             Item heldCrab = held;
             CrabLook heldLook = heldCrab != null ? heldCrab.GetComponent<CrabLook>() : null;
-            int heldClicksBefore = heldLook != null ? heldLook.ClicksHeard : 0;
             injuryBefore = afflictions.GetCurrentStatus(Status.Injury);
             pinchesBefore = Crabs.PinchesTaken;
             knockedBefore = Crabs.ItemsKnockedOut;
             soundsBefore = Crabs.PinchSounds;
             local.data.lookValues = new Vector2(local.data.lookValues.x, -35f);
             bool heldShot = false;
-            // Its clicks counted while it is held (falling out of the hands, it is gone and a new crab lies on the ground).
-            int heldClicks = heldLook != null ? 0 : -1;
             SoundWatch heldHeard = new SoundWatch();
             for (float until = Time.time + 8f; Time.time < until && Crabs.PinchSounds == soundsBefore;)
             {
                 yield return null;
                 heldHeard.Before();
-                if (heldLook != null)
-                {
-                    heldClicks = heldLook.ClicksHeard - heldClicksBefore;
-                }
                 if (!heldShot && heldCrab != null && heldCrab.GetComponent<BeachCrab>() is BeachCrab inHands && inHands.Striking)
                 {
                     heldShot = true;
@@ -342,10 +333,6 @@ internal sealed partial class Runner
             for (float until = Time.time + 1f; Time.time < until && Crabs.PinchesTaken == pinchesBefore;)
             {
                 yield return null;
-                if (heldLook != null)
-                {
-                    heldClicks = heldLook.ClicksHeard - heldClicksBefore;
-                }
             }
             if (Crabs.PinchesTaken > pinchesBefore)
             {
@@ -360,9 +347,9 @@ internal sealed partial class Runner
             {
                 dropped.Unaware = true;
             }
-            Check("a crab held pinches its holder (10 injury), as a scorpion stings, with one snap and no claw clicks, and falls out of their hands (17)",
-                Crabs.PinchesTaken > pinchesBefore && Mathf.Abs(injury - Crabs.PinchInjury * NewMobs.Strength) < 0.006f && fellOut && droppedNear && Crabs.PinchSounds - soundsBefore == 1 && heldHeard.Audible && Mathf.Abs(heldLandedAfter - Crabs.DamageAfterSnap) < 0.06f && heldClicks == 0,
-                $"pinched {Crabs.PinchesTaken - pinchesBefore}; +{injury * 100f:0.0} injury; snaps heard {Crabs.PinchSounds - soundsBefore} ({heldHeard}), the pinch landing {heldLandedAfter:0.00} s after its snap, claw clicks while held {heldClicks}; out of the hands {fellOut}; a crab on the ground by the scout {droppedNear}");
+            Check("a crab held pinches its holder (10 injury), as a scorpion stings, with one snap, and falls out of their hands (17)",
+                Crabs.PinchesTaken > pinchesBefore && Mathf.Abs(injury - Crabs.PinchInjury * NewMobs.Strength) < 0.006f && fellOut && droppedNear && Crabs.PinchSounds - soundsBefore == 1 && heldHeard.Audible && Mathf.Abs(heldLandedAfter - Crabs.DamageAfterSnap) < 0.06f,
+                $"pinched {Crabs.PinchesTaken - pinchesBefore}; +{injury * 100f:0.0} injury; snaps heard {Crabs.PinchSounds - soundsBefore} ({heldHeard}), the pinch landing {heldLandedAfter:0.00} s after its snap; out of the hands {fellOut}; a crab on the ground by the scout {droppedNear}");
             ClearStatuses(afflictions);
             held = null;
 
@@ -684,6 +671,11 @@ internal sealed partial class Runner
         internal bool Silent => snap <= -100f && ambient <= -100f;
         internal bool Audible => Silent || snap - ambient >= 6f;
 
+        /// <summary>In dB: the snap, what played before it, and the loudest of the last half second listened to.</summary>
+        internal float Snap => snap;
+        internal float Ambient => ambient;
+        internal float Lately => before.Select(b => b.level).DefaultIfEmpty(-120f).Max();
+
         public override string ToString()
         {
             return Silent ? "the game's sound is silent: not judged" : $"the snap at {snap:0.0} dB, {snap - ambient:0.0} dB over the {ambient:0.0} dB before it";
@@ -691,137 +683,160 @@ internal sealed partial class Runner
     }
 
     /// <summary>
-    /// A crab's claw clicks, made to click nine times by a scout 2-3 m off: three clicks from the user's recording, picked
-    /// at random and never the same twice running by the same crab (how loud over the beach's waves is told).
+    /// Crabs about a scout they don't go for are heard by their legs alone: 30 s among them (until 1.7.1 each clicked its
+    /// claws every 5 to 12 s with a scout within 12 m), and no other sound comes from any of them (one put on a crab by the
+    /// test is noticed). Then the nearest is let go for the scout: its claw snaps as it pinches, and as it misses, each
+    /// snap measured by itself, everything else muted while the crab winds up (over the waves it stands out by 5 to 18 dB,
+    /// as loud as those happen to be; that is the pinch's own check).
     /// </summary>
-    private IEnumerator CrabClickCheck()
+    private IEnumerator CrabQuietCheck()
     {
         Character local = Local;
         BeachCrab crab = BeachCrabs().OrderBy(c => Vector3.Distance(c.transform.position, local.Center)).FirstOrDefault();
         Vector3? spot = crab != null ? StandNear(crab.transform.position, 2f, 3f) ?? StandNear(crab.transform.position, 2f, 3.5f, firm: false) : null;
         if (crab == null || !spot.HasValue)
         {
-            Fail("a crab on the beach with ground 2-3 m from it, for its claw clicks");
+            Fail("a crab on the beach with ground 2-3 m from it, for the sounds of its claws");
             yield break;
         }
-        CrabLook look = crab.GetComponent<CrabLook>();
-        crab.Unaware = crab.Still = true;
-        local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, spot.Value + Vector3.up * 1.2f, false);
-        yield return new WaitForSeconds(1.5f);
-        List<string> played = new List<string>();
-        List<string> loudness = new List<string>();
-        int audible = 0;
+        // What plays on the crabs besides their scuttle.
+        List<string> Others() => BeachCrabs().SelectMany(c => c.GetComponentsInChildren<AudioSource>(true)).Where(a => a.isPlaying && a.clip != Crabs.ScuttleClip)
+            .Select(a => a.clip != null ? a.clip.name : "a sound played once").ToList();
+        List<BeachCrab> about = BeachCrabs();
+        about.ForEach(c => c.Unaware = true);
         try
         {
-            for (int i = 0; i < 9; i++)
+            local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, spot.Value + Vector3.up * 1.2f, false);
+            yield return new WaitForSeconds(1.5f);
+            int snaps = Crabs.PinchSounds, heardOthers = 0, most = 0;
+            float crabSeconds = 0f, scuttle = 0f;
+            HashSet<string> what = new HashSet<string>();
+            for (float until = Time.time + 30f; Time.time < until;)
             {
-                int before = look.ClicksHeard;
-                SoundWatch heard = new SoundWatch();
-                for (float until = Time.time + 0.6f; Time.time < until;)
-                {
-                    heard.Before();
-                    yield return null;
-                }
-                look.nextClick = 0f;
-                for (float until = Time.time + 1f; Time.time < until && look.ClicksHeard == before;)
-                {
-                    yield return null;
-                }
-                if (look.ClicksHeard == before)
-                {
-                    played.Add("none");
-                    continue;
-                }
-                yield return heard.After();
-                played.Add(look.LastClick != null ? look.LastClick.name : "?");
-                loudness.Add(heard.ToString().Replace("the snap at ", ""));
-                audible += heard.Audible ? 1 : 0;
-                yield return new WaitForSeconds(0.3f);
+                yield return null;
+                List<BeachCrab> near = BeachCrabs().Where(c => !c.sleeping && Vector3.Distance(c.transform.position, local.Center) <= 12f).ToList();
+                most = Mathf.Max(most, near.Count);
+                crabSeconds += near.Count * Time.deltaTime;
+                scuttle = Mathf.Max(scuttle, near.Select(c => c.GetComponent<CrabLook>().ScuttleLoudness).DefaultIfEmpty(0f).Max());
+                List<string> others = Others();
+                heardOthers += others.Count > 0 ? 1 : 0;
+                what.UnionWith(others);
             }
-        }
-        finally
-        {
-            crab.Unaware = crab.Still = false;
-        }
-        crab.Unaware = crab.Still = true;
-        try
-        {
-            yield return ClickLoudness(look);
-        }
-        finally
-        {
-            crab.Unaware = crab.Still = false;
-        }
-        string[] names = { "Crab_click_1", "Crab_click_2", "Crab_click_3" };
-        bool repeats = played.Zip(played.Skip(1), (a, b) => a == b).Any(same => same);
-        int last = -1;
-        string formats = string.Join(", ", Enumerable.Range(0, 30).Select(_ => Crabs.ClickClip(ref last)).Where(c => c != null).GroupBy(c => c.name).OrderBy(g => g.Key)
-            .Select(g => $"{g.Key} {g.First().length * 1000f:0} ms, {g.First().channels} ch, {g.First().frequency} Hz"));
-        Check("a crab's claw clicks are the three from the recording, picked at random and never the same twice running (17)",
-            played.Count == 9 && played.All(names.Contains) && names.All(played.Contains) && !repeats,
-            $"played {string.Join(" ", played.Select(p => p.Replace("Crab_click_", "")))}; the clips: {formats}");
-        Info("a crab's claw clicks heard 2-3 m off, over the beach's waves", $"{audible} of {loudness.Count} 6 dB or more over what played before: {string.Join("; ", loudness)}");
-    }
+            snaps = Crabs.PinchSounds - snaps;
+            AudioSource put = CrabLook.Configure(crab.gameObject.AddComponent<AudioSource>(), Crabs.PinchReach);
+            int any = -1;
+            put.PlayOneShot(Crabs.PinchClip(ref any), 0.3f);
+            yield return null;
+            bool noticed = Others().Count > 0;
+            yield return new WaitForSeconds(0.5f);
+            Destroy(put);
+            Check("crabs that go for nobody are heard by their legs alone, never by their claws (17)",
+                heardOthers == 0 && snaps == 0 && crabSeconds > 20f && scuttle > 0.1f && noticed,
+                $"30 s with up to {most} crabs within 12 m ({crabSeconds:0} crab seconds; at a click every 8.5 s about {crabSeconds / 8.5f:0} clicks until 1.7.1): other sounds in {heardOthers} frames ({string.Join(", ", what)}), snaps {snaps}, "
+                + $"the scuttle up to {scuttle * 100f:0}% of its loudness; one put on a crab for the test noticed {noticed}");
 
-    /// <summary>
-    /// Each click recorded where the scout hears it, everything else muted: as loud as the first ones were (the user had them
-    /// made 2.5 times as loud, then twice as loud again) and as it is now.
-    /// </summary>
-    private IEnumerator ClickLoudness(CrabLook look)
-    {
-        ListenerRecorder recorder = ListenerRecorder.Attach();
-        AudioSource voice = look.voice;
-        if (recorder == null || voice == null || Crabs.clicks == null)
-        {
-            Fail("the claw clicks can be recorded", $"a listener {recorder != null}, the crab's voice {voice != null}, the clicks {Crabs.clicks != null}");
-            yield break;
-        }
-        const float Louder = 5f;
-        List<AudioSource> muted = new List<AudioSource>();
-        List<string> heard = new List<string>();
-        List<float> gained = new List<float>();
-        try
-        {
-            for (int i = 0; i < Crabs.clicks.Length; i++)
+            // Let go for the scout beside it: the snap, landed.
+            IEnumerator Beside(float nearest, float farthest)
             {
-                float[] peaks = new float[2];
-                for (int now = 0; now < 2; now++)
+                Vector3? at = StandNear(crab.transform.position, nearest, farthest) ?? StandNear(crab.transform.position, nearest, farthest + 0.4f, firm: false);
+                if (at.HasValue)
                 {
-                    foreach (AudioSource other in FindObjectsByType<AudioSource>(FindObjectsSortMode.None).Where(a => a != voice && !a.mute))
-                    {
-                        other.mute = true;
-                        muted.Add(other);
-                    }
-                    look.nextClick = Time.time + 30f;
-                    voice.pitch = 1f;
-                    recorder.Begin();
-                    yield return new WaitForSeconds(0.4f);
-                    voice.PlayOneShot(Crabs.clicks[i], now == 1 ? Crabs.ClickVolume : Crabs.ClickVolume / Louder);
-                    yield return new WaitForSeconds(0.4f);
-                    string path = System.IO.Path.Combine(BepInEx.Paths.BepInExRootPath, $"UltimateAscent.SmokeTest.loudness-crab-click-{i + 1}-{(now == 1 ? "now" : "before")}.wav");
-                    recorder.End(path);
-                    float[] levels = Levels(path);
-                    peaks[now] = levels[0];
-                    if (now == 1)
-                    {
-                        heard.Add($"click {i + 1}: {peaks[0]:0.0} -> {peaks[1]:0.0} dB (silence {levels[2]:0.0})");
-                    }
+                    local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, at.Value + Vector3.up * 1.2f, false);
                 }
-                gained.Add(peaks[1] - peaks[0]);
+                yield return null;
             }
+            // Every sound playing in the game, by its source and its clip (one played once has none: its object's name).
+            IEnumerable<(AudioSource source, string clip)> Playing() => FindObjectsByType<AudioSource>(FindObjectsSortMode.None).Where(a => a.isPlaying)
+                .Select(a => (a, a.clip != null ? a.clip.name : "once, on " + a.name));
+            List<string> told = new List<string>();
+            IEnumerator Pinch(bool miss)
+            {
+                crab.Still = true;
+                yield return Beside(1.1f, 1.5f);
+                yield return new WaitForSeconds(1f);
+                int before = Crabs.PinchSounds, taken = Crabs.PinchesTaken;
+                SoundWatch beach = new SoundWatch(), heard = new SoundWatch();
+                // What begins to play from its going for the scout to half a second after the snap.
+                HashSet<(AudioSource, string)> playing = new HashSet<(AudioSource, string)>(Playing());
+                List<string> began = new List<string>();
+                void Listen() => began.AddRange(Playing().Where(s => playing.Add(s)).Select(s => s.clip).ToList());
+                crab.Unaware = crab.Still = false;
+                for (float until = Time.time + 15f; Time.time < until && !crab.Striking;)
+                {
+                    yield return null;
+                    beach.Before();
+                    Listen();
+                }
+                bool wound = crab.Striking;
+                float strikes = Time.time, after = -1f;
+                int early = Crabs.PinchSounds - before;
+                List<AudioSource> muted = FindObjectsByType<AudioSource>(FindObjectsSortMode.None).Where(a => !a.mute).ToList();
+                muted.ForEach(a => a.mute = true);
+                try
+                {
+                    if (miss)
+                    {
+                        // Gone from beside it while it winds up.
+                        crab.Still = true;
+                        yield return Beside(3f, 4f);
+                    }
+                    for (float until = Time.time + 3f; Time.time < until && Crabs.PinchSounds == before;)
+                    {
+                        yield return null;
+                        heard.Before();
+                        Listen();
+                    }
+                    after = Crabs.PinchSounds > before ? Time.time - strikes : -1f;
+                    yield return heard.After();
+                }
+                finally
+                {
+                    muted.Where(a => a != null).ToList().ForEach(a => a.mute = false);
+                }
+                for (float until = Time.time + 0.5f; Time.time < until;)
+                {
+                    Listen();
+                    yield return null;
+                }
+                int snapped = Crabs.PinchSounds - before, landed = Crabs.PinchesTaken - taken;
+                int clicks = began.Count(n => n.StartsWith("Crab_click_", StringComparison.Ordinal));
+                bool scorpion = began.Concat(playing.Select(s => s.Item2)).Any(n => n.IndexOf("scorpion", StringComparison.OrdinalIgnoreCase) >= 0 || n.StartsWith("Crab_pinch", StringComparison.Ordinal));
+                bool judged = beach.Lately > -100f;
+                bool loud = !judged || (heard.Snap >= -30f && heard.Snap - heard.Ambient >= 20f);
+                Check($"going for a scout, a crab's claw is heard once as it {(miss ? "misses its pinch" : "pinches")}, a click from the recording, nothing of the scorpion's, and not while it winds up (17)",
+                    wound && early == 0 && snapped == 1 && landed == (miss ? 0 : 1) && after > 0.5f && loud && clicks == 1 && !scorpion,
+                    $"wound up {wound}, snaps before that {early}; {snapped} snap(s), {after:0.0} s after it began to wind up; {landed} pinch(es) taken; began to play: {string.Join(", ", began.GroupBy(n => n).Select(g => g.Count() > 1 ? $"{g.Key} x{g.Count()}" : g.Key))}; the snap by itself "
+                    + (judged ? $"at {heard.Snap:0.0} dB ({heard.Ambient:0.0} dB before it, all else muted; the beach {beach.Lately:0.0} dB)" : "not judged, the game's sound is silent"));
+                told.Add(miss ? "missed" : "landed");
+            }
+            yield return Pinch(miss: false);
+            yield return Pinch(miss: true);
+            if (told.Count != 2)
+            {
+                Fail("both pinches, landed and missed, were looked at", string.Join(", ", told));
+            }
+
+            // One crab's snaps, a dozen of them.
+            crab.Unaware = true;
+            CrabLook look = crab.GetComponent<CrabLook>();
+            List<string> played = new List<string>();
+            for (int i = 0; i < 12; i++)
+            {
+                look.Snap();
+                played.Add(CrabLook.LastSnap != null && CrabLook.LastSnap.clip != null ? CrabLook.LastSnap.clip.name : "none");
+                yield return new WaitForSeconds(0.35f);
+            }
+            string[] names = { "Crab_click_1", "Crab_click_2", "Crab_click_3" };
+            Check("a crab's snaps are the three clicks from the recording, picked at random and never the same twice running (17)",
+                played.All(names.Contains) && names.All(played.Contains) && !played.Zip(played.Skip(1), (a, b) => a == b).Any(same => same),
+                $"played {string.Join(" ", played.Select(p => p.Replace("Crab_click_", "")))}");
         }
         finally
         {
-            foreach (AudioSource other in muted.Where(a => a != null))
-            {
-                other.mute = false;
-            }
+            crab.Still = false;
+            about.Where(c => c != null).ToList().ForEach(c => c.Unaware = false);
+            ClearStatuses(local.refs.afflictions);
         }
-        float[] data = new float[Crabs.clicks.Max(c => c.samples * c.channels)];
-        float highest = Crabs.clicks.Max(c => c.GetData(data, 0) ? data.Take(c.samples * c.channels).Max(v => Mathf.Abs(v)) : 0f) * Crabs.ClickVolume;
-        Check("a crab's claw clicks reach the scout five times as loud as they first did (14 dB), and are not cut off (17)",
-            gained.All(db => Mathf.Abs(db - 20f * Mathf.Log10(Louder)) < 1f) && highest < 0.99f,
-            $"{string.Join("; ", heard)}; {Vector3.Distance(MainCamera.instance.transform.position, voice.transform.position):0.0} m off; at the crab at most {highest * 100f:0}% of full scale");
     }
 
     /// <summary>

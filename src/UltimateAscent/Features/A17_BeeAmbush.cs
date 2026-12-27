@@ -19,7 +19,7 @@ namespace UltimateAscent.Features;
 /// the next place from then on) the bees leave everyone alone, also those still on Tropics ground by that campfire, and the
 /// swarms still out disperse. The swarm appears 5 m from its scout, hovers there for 2 s, buzzing loudly, and only then sets
 /// off after them; all its times run from there on.
-/// It loses its scout only once they are both more than 100 m from where it appeared and more than 12 m from the bees
+/// It loses its scout only once they are both more than 50 m from where it appeared and more than 12 m from the bees
 /// (8 m when it has calmed down), or pass out. It stays angry for 50 s; after 30 s in all without a scout to go for it
 /// disperses. Bees only ambush in the Tropics:
 /// a scout standing anywhere else (also one lagging behind on the shore) is left alone.
@@ -32,7 +32,7 @@ internal static class A17_BeeAmbush
     internal const float AngrySeconds = A17_Hazards.BeeAngerSeconds;
 
     /// <summary>An ambush swarm never loses a scout who is within this distance of where it appeared.</summary>
-    internal const float ChaseDistance = 100f;
+    internal const float ChaseDistance = 50f;
 
     /// <summary>Beyond it the scout gets away by being this far from the bees: angry ones, and calmed down ones.</summary>
     internal const float LoseAngry = 12f;

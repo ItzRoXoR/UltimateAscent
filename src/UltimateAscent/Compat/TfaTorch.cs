@@ -19,7 +19,7 @@ internal static class TfaTorch
 
     private static MethodBase Find()
     {
-        System.Type flood = AccessTools.TypeByName("TrueFinalAscent.FinalAscentFlood");
+        System.Type flood = OtherMods.Find("TrueFinalAscent.FinalAscentFlood");
         MethodInfo found = flood != null ? AccessTools.Method(flood, "Candle", new[] { typeof(Item) }) : null;
         return found != null && found.IsStatic && found.ReturnType == typeof(bool) ? found : null;
     }

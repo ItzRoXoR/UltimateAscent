@@ -63,7 +63,7 @@ internal sealed partial class Runner
         Keyboard keyboard = Keyboard.current ?? InputSystem.AddDevice<Keyboard>();
         if (height > 0f)
         {
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState(gamesWay ? (Key)((int)Key.Digit1 + slot) : DeployKey.Button));
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(gamesWay ? (Key)((int)Key.Digit1 + slot) : KeyOf(OwnKeys.Glider)));
         }
         for (int frame = 0; Time.time < pressed + 8f && !local.data.isGrounded; frame++)
         {

@@ -256,6 +256,11 @@ internal sealed class DenseFog
         const int Side = 512, Wide = 1024, High = 512;
         if (weaving == null)
         {
+            if (WarmUp.ScoutToCome)
+            {
+                // (Read back from the graphics card, which has its hands full with the level now.)
+                return;
+            }
             byte[] noise = Noise(Side);
             weaving = Task.Run(() => Swirls(noise, Side, Wide, High));
         }

@@ -162,6 +162,10 @@ internal sealed partial class Runner : MonoBehaviour
         this.noApocalypse = noApocalypse;
         this.apocalypseOn = apocalypseOn;
         this.only = only;
+        if (AskedFor("ledges"))
+        {
+            new Harmony("UltimateAscent.SmokeTest.occlusion").Patch(AccessTools.Method(typeof(PostHandler), "Start"), prefix: new HarmonyMethod(typeof(Runner), nameof(NoteOcclusion)));
+        }
         if (AskedFor("flyplain"))
         {
             // Everything the game's way from the very start on (in memory only).
@@ -767,6 +771,11 @@ internal sealed partial class Runner : MonoBehaviour
             yield break;
         }
         yield return new WaitForSecondsRealtime(5f);
+        if (AskedFor("inrussian"))
+        {
+            // (In memory only: the player's own setting stays as it is.)
+            LocalizedText.SetLanguage((int)LocalizedText.Language.Russian);
+        }
         Step("ascent catalog", CheckCatalog);
         if (Selected("the mod's settings in the main menu (configlock)"))
         {
@@ -810,6 +819,10 @@ internal sealed partial class Runner : MonoBehaviour
         {
             yield return Guard("the boarding pass: the reward line, the version notice and the maps' biomes (passlayout, airport)", PassLayoutCheck());
         }
+        if (Selected("the kiosk's screens in each of the game's languages (languages, airport)"))
+        {
+            yield return Guard("the kiosk's screens in each of the game's languages (languages, airport)", KioskInEveryLanguage());
+        }
         if (Selected("TFA's own entries on the boarding pass (tfaentries, airport)"))
         {
             yield return Guard("TFA's own entries on the boarding pass (tfaentries, airport)", TfaEntriesCheck());
@@ -835,6 +848,10 @@ internal sealed partial class Runner : MonoBehaviour
         {
             yield return Guard("custom run threats in the airport", CustomRunThreats());
         }
+        if (Selected("the mod's keys on the game's Controls page (ownkeys, airport)"))
+        {
+            yield return Guard("the mod's keys on the game's Controls page (ownkeys, airport)", OwnKeysPage());
+        }
         if (Selected("the custom run's Ascent setting in the airport (customascent)"))
         {
             yield return Guard("the custom run's Ascent setting in the airport (customascent)", CustomRunAscentScreen());
@@ -846,6 +863,12 @@ internal sealed partial class Runner : MonoBehaviour
         if (MiniRunAsked(only))
         {
             yield return Guard("a custom Mini Run on the tested ascent (minirun)", MiniRunSetup());
+        }
+        if (AskedFor("onlyairport"))
+        {
+            // Nothing asked for needs the mountain.
+            Finish();
+            yield break;
         }
         if (PerfVanilla)
         {
@@ -936,9 +959,10 @@ internal sealed partial class Runner : MonoBehaviour
             ("extra tornadoes (25)", () => Tornadoes(wake)),
             ("no revive statues (19)", () => Now(CheckRevives)),
             ("Tropics only (17)", () => Now(CheckTropicsOnly)),
-            ("crabs on the beach (17)", CrabChecks),
+            ("the game's start and its loading screens took every short cut (shortcuts)", LoadingShortcuts),
+            ("crabs on the beach (beachcrabs, 17)", CrabChecks),
             ("kicked crabs go flying (mobkick, 17)", CrabKickCheck),
-            ("a crab's claw clicks (crabclicks, 17)", CrabClickCheck),
+            ("a crab's claws are heard only when it tries to pinch (crabclaws, 17)", CrabQuietCheck),
             ("Item Stats on a live crab and a cooked leg (crabstats, 17)", CrabItemStatsCheck),
             ("lit lanterns put in a backpack burn on, a guest's too (litstash, 17)", LitStashCheck),
             ("skeletons are knocked out, unless an injury did it (skelko, 17)", SkeletonKnockOutCheck),
@@ -979,6 +1003,7 @@ internal sealed partial class Runner : MonoBehaviour
             ("a custom run on a picked ascent (customascent)", CustomAscentClimb),
             ("Bing Bong in the host's hands in a custom Mini Run (minirun, 20)", MiniRunBingBongCheck),
             ("the skipped parts' gems in a custom Mini Run (minigems, minirun)", MiniRunGemsCheck),
+            ("a Mini Run from the last campfire (minifive, only when asked)", () => OnlyWhenAsked(MiniFive, MiniRunFifthCheck)),
             ("scout statues and the knocked-out (downstatue)", StatueReviveCheck),
             ("a scout's death curses the others, the dead too (deathcurse, 11)", DeathCurseCheck),
             ("a ground snake up close: yellow (snakecolour, 17)", SnakeColourCheck),
@@ -988,6 +1013,7 @@ internal sealed partial class Runner : MonoBehaviour
             ("Magic Bean thorns (15)", BeanThorns),
             ("thrown fungi (15)", ThrownFungi),
             ("checkpoint flag (15, 14, 24)", CheckpointFlagSave),
+            ("a Mandrake screams as it is pulled out, and its pauses (mandrake, 17)", MandrakePulledOut),
             ("Mandrake heard (17)", MandrakeHeard),
             ("held snowball (15)", HeldSnowball),
             ("Auto-Parachute (autoparachute, 9, 15)", AutoParachuteCheck),
@@ -1072,6 +1098,8 @@ internal sealed partial class Runner : MonoBehaviour
             ("what a scout ate, drank or used leaves its player's screen with its death (deathlooks, only when asked)", () => OnlyWhenAsked("deathlooks", DeathLooksCheck)),
             ("the banana darkness ends with its scout's death (deathpeel, only when asked)", () => OnlyWhenAsked("deathpeel", DeathPeelCheck)),
             ("taking hold of a tick (tickreach, 17)", TickReachCheck),
+            ("knocked out while pulling at a tick, and a press on the ascents below (tickout, 17)", TickOutCheck),
+            ("a tick comes off with the key held, every other time (tickpull, 17)", TickPullCheck),
             ("the mod's settings locked during a climb (configlock)", ConfigLockCheck),
             ("the game's bugs, fixed on every ascent (gamebugs)", GameBugChecks),
             ("items dropped with the hand in the ground (safedrop, only when asked)", () => OnlyWhenAsked("safedrop", SafeDropCheck)),
@@ -1092,6 +1120,7 @@ internal sealed partial class Runner : MonoBehaviour
             ("the sound the Gloom's upper fog comes with (fogsound, only when asked, 18)", () => OnlyWhenAsked("fogsound", UpperFogSound)),
             ("nothing shot in the Gloom's sleepy fog gets out of it (fogshots, only when asked, 15)", () => OnlyWhenAsked("fogshots", SleepyFogShotCheck)),
             ("the game's ghostly sounds as files (spiritsounds, only when asked)", () => OnlyWhenAsked("spiritsounds", SpiritSounds)),
+            ("the small spirits' switch in a custom run (spiritswitch, only when asked, 17)", () => OnlyWhenAsked(SpiritSwitch, SpiritSwitchCheck)),
             ("the Gloom's small spirits come for the scouts (spirits, only when asked, 17)", () => OnlyWhenAsked("spirits", SpiritCheck)),
             ("the flight a small spirit takes its scout on (ghostflight, only when asked, 17)", () => OnlyWhenAsked("ghostflight", SpiritFlightCheck)),
             ("what a scout can use while a small spirit carries them (flightitem, only when asked, 17)", () => OnlyWhenAsked("flightitem", FlightItemCheck)),
@@ -1197,6 +1226,9 @@ internal sealed partial class Runner : MonoBehaviour
             ("what the next part's arrival is made of (arrivalparts, only when asked)", () => OnlyWhenAsked("arrivalparts", ArrivalParts)),
             ("what things cost at the dearest spots of the map, by turns (placecost, only when asked)", () => OnlyWhenAsked("placecost", PlaceCost)),
             ("what a frame costs while a scout climbs, by turns (climbcost, only when asked)", () => OnlyWhenAsked("climbcost", ClimbCost)),
+            ("what a scout sees of the rocks as they climb over a ledge (ledges, only when asked)", () => OnlyWhenAsked("ledges", Ledges)),
+            ("what the near rocks at their finest models cost, by turns (rockcost, only when asked)", () => OnlyWhenAsked("rockcost", RockCost)),
+            ("whether the sun's glare goes on and off by itself at an edge (glare, only when asked)", () => OnlyWhenAsked("glare", Glare)),
             ("what drawing the mountain takes at its dearest spots, by turns (drawcost, only when asked)", () => OnlyWhenAsked("drawcost", DrawCost)),
             ("what comes up by its name in the middle of a climb: the Gloom's big ghost, the tornado, the raven that steals voices (visitors, only when asked)", () => OnlyWhenAsked("visitors", Visitors)),
             ("trials at the dearest spots, those asked for with it: leanpicture, drawnews, samebefore, stepnews, picturetakes, bigtrees, cloudkinds, graphicswait, owntrees, holdstill, whodraws, manyatonce, lookround (spottrials, only when asked, 25)", () => OnlyWhenAsked("spottrials", SpotTrials)),
@@ -2992,7 +3024,8 @@ internal sealed partial class Runner : MonoBehaviour
         List<AscentData.AscentInstanceData> list = SingletonAsset<AscentData>.Instance.ascents;
         Check("ascents 9-25 are registered", AscentCatalog.Registered && list.Count >= Lvl.Last + 3, $"{list.Count} entries in the game's ascent list");
         int languages = Enum.GetValues(typeof(LocalizedText.Language)).Length;
-        List<string> problems = new List<string>();
+        List<string> problems = new List<string>(), untranslated = new List<string>();
+        LocalizedText.mainTable.TryGetValue("ASCENT 8", out List<string> eighth);
         for (int level = Lvl.First; level <= Lvl.Last && level + 2 < list.Count; level++)
         {
             AscentData.AscentInstanceData entry = list[level + 2];
@@ -3021,7 +3054,32 @@ internal sealed partial class Runner : MonoBehaviour
                     problems.Add($"{level}: '{key}' is missing in some languages");
                 }
             }
+            for (int i = 0; i < languages; i++)
+            {
+                LocalizedText.Language language = (LocalizedText.Language)i;
+                string named = LocalizedText.GetText(AscentCatalog.TitleKey(level), language), told = LocalizedText.GetText(LocalizedText.GetDescriptionIndex(AscentCatalog.TitleKey(level)), language);
+                if (eighth == null || !eighth[i].Contains("8") || named != eighth[i].Replace("8", level.ToString()))
+                {
+                    untranslated.Add($"{level} in {language}: named '{named}', the game's own {eighth?[i]}");
+                }
+                bool russian = told.Any(c => c >= 'А' && c <= 'Я') && !told.Any(c => c < 128 && char.IsLetter(c)) && told.IndexOf('Ё') < 0;
+                if (russian != (language == LocalizedText.Language.Russian))
+                {
+                    untranslated.Add($"{level} in {language}: '{told}'");
+                }
+            }
         }
+        // (The Custom Run screen's row of them: the word alone.)
+        for (int i = 0; i < languages; i++)
+        {
+            string word = LocalizedText.GetText(CustomRunAscent.LabelKey, (LocalizedText.Language)i);
+            if (eighth == null || word != eighth[i].Replace("8", "").Trim())
+            {
+                untranslated.Add($"the Custom Run's row in {(LocalizedText.Language)i}: '{word}'");
+            }
+        }
+        Check("the ascents are named as the game names its own in every language, and described in Russian too", untranslated.Count == 0,
+            untranslated.Count == 0 ? $"{LocalizedText.GetText(AscentCatalog.TitleKey(Lvl.Last), LocalizedText.Language.Russian)}, {LocalizedText.GetText(AscentCatalog.TitleKey(Lvl.Last), LocalizedText.Language.Japanese)}" : string.Join("; ", untranslated.Take(8)));
         Check("every ascent has a title and description in every language, and no reward", problems.Count == 0,
             problems.Count == 0 ? $"{Lvl.Count} ascents, {languages} languages" : string.Join("; ", problems.Take(8)));
         Info("current language", LocalizedText.CURRENT_LANGUAGE.ToString());
@@ -3356,11 +3414,12 @@ internal sealed partial class Runner : MonoBehaviour
         List<string> others = names.Skip(1).ToList();
         int number = MapPicker.Number(today);
         List<int> order = MapPicker.Order();
-        string Expected(int m) => m == today ? shownToday : MapPicker.Builder(m) != null ? Plain(MapPicker.Name(m)) : "MAP " + MapPicker.Number(m);
+        string map = LocalizedText.CURRENT_LANGUAGE == LocalizedText.Language.Russian ? "КАРТА " : "MAP ";
+        string Expected(int m) => m == today ? shownToday : MapPicker.Builder(m) != null ? Plain(MapPicker.Name(m)) : map + MapPicker.Number(m);
         int at = order.IndexOf(today);
         string right = Expected(order[(at + 1) % order.Count]);
         string left = Expected(order[(at - 1 + order.Count) % order.Count]);
-        bool byNumber = others.All(n => n.StartsWith("MAP ", StringComparison.Ordinal) || n.StartsWith("Builder: MAP ", StringComparison.Ordinal)) && !others.Contains("MAP " + number) && others.Distinct().Count() == others.Count && names.Count > 1 && names[1] == right;
+        bool byNumber = others.All(n => n.StartsWith(map, StringComparison.Ordinal) || n.StartsWith("Builder: " + map, StringComparison.Ordinal)) && !others.Contains(map + number) && others.Distinct().Count() == others.Count && names.Count > 1 && names[1] == right;
         MapPicker.Step(-1);
         string leftShown = Plain(MapPicker.Label.text);
         MapPicker.Step(1);
@@ -5211,16 +5270,18 @@ internal sealed partial class Runner : MonoBehaviour
             {
                 newItems.Value = false;
                 HostOptions.Invalidate();
-                // (Laid out at once they are handed back, a little every frame a search for places begins.)
-                int offRegular = GroundItems.Spawn(map.segments[0].segmentParent.transform).Count + (Piecemeal.Busy ? 1 : 0);
+                // (To lay some out a search for places begins.)
+                GroundItems.Spawn(map.segments[0].segmentParent.transform);
+                bool offRegular = !Piecemeal.Busy;
                 RunSettings.IsCustomRun = true;
-                int offCustom = GroundItems.Spawn(map.segments[0].segmentParent.transform).Count + (Piecemeal.Busy ? 1 : 0);
+                GroundItems.Spawn(map.segments[0].segmentParent.transform);
+                bool offCustom = !Piecemeal.Busy;
                 bool onCustom = NewItems.WildOn;
                 newItems.Value = true;
                 HostOptions.Invalidate();
                 onCustom = NewItems.WildOn;
-                Check("with New Items off none are laid out, in a custom run too; on, a custom run has them", offRegular == 0 && offCustom == 0 && onCustom,
-                    $"off: {offRegular} laid out in this run, {offCustom} in a custom run; on, custom run: {(onCustom ? "laid out" : "none")}");
+                Check("with New Items off none are laid out, in a custom run too; on, a custom run has them", offRegular && offCustom && onCustom,
+                    $"off: {(offRegular ? "none" : "some")} laid out in this run, {(offCustom ? "none" : "some")} in a custom run; on, custom run: {(onCustom ? "laid out" : "none")}");
             }
             finally
             {
@@ -11434,7 +11495,7 @@ internal sealed partial class Runner : MonoBehaviour
             {
                 // As C does (deploykey presses the key itself).
                 opened = true;
-                DeployKey.Press(local);
+                DeployKey.Press(local, true, true);
             }
             if (airborne > 1.5f)
             {

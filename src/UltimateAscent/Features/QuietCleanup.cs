@@ -14,7 +14,8 @@ namespace UltimateAscent.Features;
 /// With "Smoother Game" on it no longer begins by itself while a scout is about: the cleanup comes before the climb is to be
 /// seen, in the pause menu, while the scout is passed out, or while it stands still and nobody touches anything (best of all in
 /// the fog round a campfire just lit; not right before a chest just opened, whose items are still tumbling out). Only when the
-/// memory that is set aside for it is nearly full does it come in the middle of things, as it always did.
+/// memory that is set aside for it is nearly full does it come in the middle of things, as it always did. The logos at the game's
+/// start, behind which much is got ready, have it once nothing of them moves any more.
 /// </summary>
 internal static class QuietCleanup
 {
@@ -26,6 +27,9 @@ internal static class QuietCleanup
     /// may grow by this much at most in the meantime.
     /// </summary>
     private const float RoomAtLeast = 96f, GrowthAtMost = 64f;
+
+    /// <summary>What is set aside may grow by this much (MB) while the logos move: a climb needs more anyway.</summary>
+    private const float LogosAtMost = 192f;
 
     private const float LookEvery = 0.25f, StillFor = 1.2f, StillForWhenFull = 0.35f;
 
@@ -86,6 +90,10 @@ internal static class QuietCleanup
     /// <summary>One look at the moment and the memory; false if the engine is to see to it (no scout yet, or a scene is being loaded).</summary>
     private static bool Look()
     {
+        if (Logos.On)
+        {
+            return Logos.Move && WhileTheLogosMove();
+        }
         Character me = Character.localCharacter;
         float now = Time.unscaledTime, unseen = WarmUp.UnseenFor;
         if (LoadingScreenHandler.loading || unseen > 0f)
@@ -105,19 +113,9 @@ internal static class QuietCleanup
         {
             return false;
         }
-        if (!ours)
+        if (!ours && !Take())
         {
-            if (GarbageCollector.GCMode != GarbageCollector.Mode.Enabled || GarbageCollector.isIncremental)
-            {
-                // Somebody else sees to it already.
-                return false;
-            }
-            // (Not "Manual": the engine then still begins by itself once some 500 things that need seeing off have gathered,
-            // such as the coroutines of a part of the map that has just come: in the middle of the next flight or climb.)
-            GarbageCollector.GCMode = GarbageCollector.Mode.Disabled;
-            Measure();
-            ours = true;
-            reservedWhenClean = reserved;
+            return false;
         }
         stillSince = !Still(me) ? -1f : stillSince < 0f ? now : stillSince;
         hiddenSince = !Hidden(me) ? -1f : hiddenSince < 0f ? now : hiddenSince;
@@ -155,6 +153,37 @@ internal static class QuietCleanup
             Clean(inTheFog ? "standing still in the fog round a campfire" : "standing still");
         }
         else if (over > 0f && (!InTheAir(me) || over > 32f))
+        {
+            Clean("the memory is full");
+        }
+        return true;
+    }
+
+    /// <summary>From now on this mod sees to it; false if somebody else does already.</summary>
+    private static bool Take()
+    {
+        if (GarbageCollector.GCMode != GarbageCollector.Mode.Enabled || GarbageCollector.isIncremental)
+        {
+            return false;
+        }
+        // (Not "Manual": the engine then still begins by itself once some 500 things that need seeing off have gathered,
+        // such as the coroutines of a part of the map that has just come: in the middle of the next flight or climb.)
+        GarbageCollector.GCMode = GarbageCollector.Mode.Disabled;
+        Measure();
+        ours = true;
+        reservedWhenClean = reserved;
+        return true;
+    }
+
+    /// <summary>(Once they have gone the engine cleans up by itself again: there is enough to begin at once.)</summary>
+    private static bool WhileTheLogosMove()
+    {
+        if (!ours)
+        {
+            return Take();
+        }
+        Measure();
+        if (reserved - reservedWhenClean > LogosAtMost)
         {
             Clean("the memory is full");
         }

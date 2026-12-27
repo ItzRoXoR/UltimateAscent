@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using UltimateAscent.Core;
 using UnityEngine;
 
@@ -431,10 +432,26 @@ internal static class StormFactory
         }
     }
 
+    /// <summary>Worked out in the background while the level is being read.</summary>
+    internal static void LookAhead() => clouds ??= Task.Run(Clouds);
+
+    private static Task<Color32[]> clouds;
+    private const int CloudSize = 256;
+
     /// <summary>A soft "cloud" noise like the game's wind texture, until that is there: overlapping soft discs, tileable.</summary>
     private static Texture2D CloudNoise()
     {
-        const int size = 256;
+        LookAhead();
+        Texture2D texture = new Texture2D(CloudSize, CloudSize, TextureFormat.RGBA32, mipChain: true) { name = "UA_CloudNoise", wrapMode = TextureWrapMode.Repeat };
+        texture.SetPixels32(clouds.Result);
+        texture.Apply(updateMipmaps: true, makeNoLongerReadable: true);
+        clouds = null;
+        return texture;
+    }
+
+    private static Color32[] Clouds()
+    {
+        const int size = CloudSize;
         float[] value = new float[size * size];
         System.Random random = new System.Random(1337);
         for (int blob = 0; blob < 140; blob++)
@@ -461,16 +478,13 @@ internal static class StormFactory
                 }
             }
         }
-        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: true) { name = "UA_CloudNoise", wrapMode = TextureWrapMode.Repeat };
         Color32[] pixels = new Color32[size * size];
         for (int i = 0; i < pixels.Length; i++)
         {
             byte v = (byte)Mathf.Clamp(16f + value[i] * 231f, 0f, 255f);
             pixels[i] = new Color32(v, v, v, 255);
         }
-        texture.SetPixels32(pixels);
-        texture.Apply(updateMipmaps: true, makeNoLongerReadable: true);
-        return texture;
+        return pixels;
     }
 
     internal static void Release()

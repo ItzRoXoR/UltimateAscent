@@ -113,6 +113,8 @@ internal sealed partial class Runner
             Fail("room for the tick checks (a floor of 24 × 22 m)");
             yield break;
         }
+        BepInEx.Configuration.ConfigEntry<bool> hazards = UltimateAscent.Plugin.AscentSwitches[Lvl.Hazards];
+        bool hazardsWere = hazards.Value;
         StandIn other = new StandIn();
         List<GameObject> things = new List<GameObject> { floor };
         bool down = false;
@@ -249,7 +251,8 @@ internal sealed partial class Runner
                 yield return null;
             }
 
-            // With the key: one on the back looking down, one on a teammate 20 cm beside the crosshair; the key mashed, one tick each.
+            // With the key, as up to ascent 16 (from 17 on it has to be held, see tickpull): one on the back looking down, one on a
+            // teammate 20 cm beside the crosshair; the key mashed, one tick each.
             foreach (bool mine in new[] { true, false })
             {
                 Character scout = mine ? local : other.Scout;
@@ -274,6 +277,9 @@ internal sealed partial class Runner
                 string prompt = GUIManager.instance.interactPromptPrimary.activeInHierarchy ? GUIManager.instance.interactPromptText.text : "none";
                 Screenshot(mine ? "tick-own-back" : "tick-teammate");
                 yield return null;
+                hazards.Value = false;
+                HostOptions.Invalidate();
+                yield return Frames(0.1f, null, Look);
                 int before = TickItems(local);
                 int frame = 0;
                 yield return Frames(1.2f, null, () =>
@@ -283,7 +289,9 @@ internal sealed partial class Runner
                 });
                 int got = TickItems(local) - before;
                 bool gone = !Bugfix.AllAttachedBugs.Any(pair => pair.Value == scout);
-                Check(mine ? "a tick on one's own back comes off with the key, looking down (17)" : "a teammate's tick comes off with the key, the crosshair 20 cm beside it (17)",
+                hazards.Value = hazardsWere;
+                HostOptions.Invalidate();
+                Check(mine ? "a tick on one's own back comes off with the key, looking down (up to 16)" : "a teammate's tick comes off with the key, the crosshair 20 cm beside it (up to 16)",
                     hovered && !oldWay && gone && got == 1, $"shown {hovered} (prompt '{prompt}'; the game's way {oldWay}); the key mashed for 1.2 s: gone {gone}, {got} tick item(s) got");
                 RemoveTicks(scout);
             }
@@ -391,6 +399,8 @@ internal sealed partial class Runner
         finally
         {
             TickFixes.Wide = true;
+            hazards.Value = hazardsWere;
+            HostOptions.Invalidate();
             UltimateAscent.Plugin.CarryByKey.Value = true;
             RemoveTicks(local);
             if (other.Scout != null)

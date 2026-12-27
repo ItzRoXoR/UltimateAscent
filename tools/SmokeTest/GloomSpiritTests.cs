@@ -211,6 +211,75 @@ internal sealed partial class Runner
         yield return WarpOnto(back);
     }
 
+    /// <summary>"-Only spiritswitch": the climb is a custom Mini Run that starts in the fourth part (a Gloom), with the small spirits switched off.</summary>
+    private const string SpiritSwitch = "spiritswitch";
+
+    /// <summary>
+    /// The small spirits' switch in a custom run: off, none comes for a scout who waits in the sleepy fog, though every
+    /// check would bring one, and their countdown stands still; on, they come. The big ghost has its own switch, and is
+    /// there either way.
+    /// </summary>
+    private IEnumerator SpiritSwitchCheck()
+    {
+        Character local = Local;
+        Action calm = CalmForMeasuring();
+        Protect(true);
+        try
+        {
+            yield return UntilUp(local);
+            if (!Map.InGloom || !RunSettings.IsCustomRun)
+            {
+                Fail("the custom Mini Run starts in a Gloom", $"custom {RunSettings.IsCustomRun}, {Map.CurrentPlace}");
+                yield break;
+            }
+            float surface = Shader.GetGlobalFloat("HeightFogHeight");
+            Vector3 floor = Vector3.zero;
+            IEnumerable<Vector3> spots = FindObjectsByType<StatusFieldGloom>(FindObjectsSortMode.None).Where(f => f.isActiveAndEnabled).Select(f => f.transform.position)
+                .Concat(FindObjectsByType<Item>(FindObjectsSortMode.None).Where(i => i.gameObject.name.StartsWith("Glizzy_CattailVariant")).Select(i => i.transform.position));
+            if (!spots.Any(near => GhostLane(near, 6f, out floor, out _, out _, at => at.y + 3f < surface)))
+            {
+                Fail("open ground in the sleepy fog");
+                yield break;
+            }
+            yield return WarpOnto(floor + Vector3.up * 1.1f);
+            yield return new WaitForSeconds(0.5f);
+            bool inFog = local.Center.y < surface;
+            IEnumerator Waits(float seconds, Func<bool> done)
+            {
+                for (float until = Time.time + seconds; Time.time < until && !done();)
+                {
+                    GhostBallSpawner.Instance.tick = 0f;
+                    if (GhostBallSpawner.Instance.currentGhostBall != null)
+                    {
+                        PhotonNetwork.Destroy(GhostBallSpawner.Instance.currentGhostBall.gameObject);
+                    }
+                    yield return null;
+                }
+            }
+            int asSet = RunSettings.GetValue(UltimateAscent.Features.CustomRunThreats.Spirits);
+            GloomSpirits.Sure = true;
+            GloomSpirits.Wait = 0.5f;
+            int came = 0;
+            yield return Waits(25f, () => (came = Mathf.Max(came, GloomSpirits.Around.Count)) > 0);
+            bool stood = GloomSpirits.Wait == 0.5f;
+            RunSettings.SetValue(UltimateAscent.Features.CustomRunThreats.Spirits, 1);
+            float from = Time.time;
+            yield return Waits(5f, () => GloomSpirits.Around.Count > 0);
+            float after = Time.time - from;
+            int then = GloomSpirits.Around.Count;
+            Check("a custom run with the small spirits switched off: none comes in the sleepy fog; switched on they come (17)", asSet == 0 && inFog && came == 0 && stood && then == 1 && after < 1.5f,
+                $"the switch as the run was started {asSet}; ascent {CustomRunAscent.Chosen}, {Map.CurrentPlace}, in the fog {inFog}; off: {came} came in 25 s, the countdown stood still {stood}; on: {then} came after {after:0.0} s");
+        }
+        finally
+        {
+            RunSettings.SetValue(UltimateAscent.Features.CustomRunThreats.Spirits, 0);
+            GloomSpirits.Sure = false;
+            GloomSpirits.BlindUntil = 0f;
+            SpiritsGone();
+            calm();
+        }
+    }
+
     private IEnumerator SpiritCheck()
     {
         Character local = Local;
@@ -331,7 +400,7 @@ internal sealed partial class Runner
                 SpiritsGone();
             }
             GloomSpirits.Sure = true;
-            Check("each check brings one in 35 of 100 cases (17)", brought > 290 && brought < 410, $"{brought} of 1000 did");
+            Check("each check brings one in 50 of 100 cases (17)", brought > 440 && brought < 560, $"{brought} of 1000 did");
             string Spread(List<float> of) => $"{of.Min():0.0}-{of.Max():0.0}, {of.Average():0.0} on average";
             // (A first one due at once comes at once, and the next is 15-20 s off: still within the minute.)
             Check("the first check comes at any moment of the first minute in the fog (17)", first.All(f => f >= -0.1f && f <= 60f) && first.Min() < 3f && first.Max() > 57f && Mathf.Abs(first.Average() - 30f) < 4f, $"400 drawn: {Spread(first)} s");

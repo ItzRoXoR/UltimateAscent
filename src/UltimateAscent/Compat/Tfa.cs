@@ -118,11 +118,11 @@ internal static class Tfa
     {
         try
         {
-            Type finalAscent = AccessTools.TypeByName(Ns + "FinalAscent");
-            Type place = AccessTools.TypeByName(Ns + "FinalAscentPlace");
-            Type apocalypse = AccessTools.TypeByName(Ns + "FinalAscentApocalypse");
-            Type builder = AccessTools.TypeByName(Ns + "FinalAscentBuilder");
-            Type weather = AccessTools.TypeByName(Ns + "FinalAscentWeather");
+            Type finalAscent = OtherMods.Find(Ns + "FinalAscent");
+            Type place = OtherMods.Find(Ns + "FinalAscentPlace");
+            Type apocalypse = OtherMods.Find(Ns + "FinalAscentApocalypse");
+            Type builder = OtherMods.Find(Ns + "FinalAscentBuilder");
+            Type weather = OtherMods.Find(Ns + "FinalAscentWeather");
 
             finalAscentActive = AccessTools.Property(finalAscent, "Active");
             placeCurrent = AccessTools.Method(place, "Current");
@@ -132,19 +132,19 @@ internal static class Tfa
             // Optional (TFA 3.0 on): a weather another mod started through TFA, in any climb.
             modWeatherApplied = weather != null ? AccessTools.Property(weather, "AppliedApi") : null;
             // Optional: without it the fog colour simply does not check for TFA's Ice Fog.
-            iceFogDrawing = AccessTools.Property(AccessTools.TypeByName(Ns + "FinalAscentIceFog"), "Drawing");
+            iceFogDrawing = AccessTools.Property(OtherMods.Find(Ns + "FinalAscentIceFog"), "Drawing");
             // Optional: without it, leaving FINAL ASCENT by wrapping around leaves the TerrainRandomiser mod as TFA set it.
-            Type terrain = AccessTools.TypeByName(Ns + "FinalAscentTerrainRandomiser");
+            Type terrain = OtherMods.Find(Ns + "FinalAscentTerrainRandomiser");
             terrainComeBack = terrain != null ? AccessTools.Method(terrain, "ComeBack") : null;
             // Optional (TFA 2.9 on): how far FINAL ASCENT has come for the cold nights; without it the progress points count.
-            Type coldNight = AccessTools.TypeByName(Ns + "FinalAscentColdNight");
+            Type coldNight = OtherMods.Find(Ns + "FinalAscentColdNight");
             coldNightReached = coldNight != null ? AccessTools.Method(coldNight, "Reached", new[] { typeof(MountainProgressHandler) }) : null;
             // Optional (TFA 3.0 on): a biome of another mod that has mild nights, where TFA's cold nights stay away.
-            Type modBiomes = AccessTools.TypeByName(Ns + "FinalAscentModBiomes");
+            Type modBiomes = OtherMods.Find(Ns + "FinalAscentModBiomes");
             mildNights = modBiomes != null ? AccessTools.Property(modBiomes, "MildNights") : null;
             // Optional (TFA 3.0 on): the Builder's climb, block by block; without it the Builder is taken as FINAL ASCENT.
-            Type segments = AccessTools.TypeByName(Ns + "FinalAscentSegments");
-            Type stage = AccessTools.TypeByName(Ns + "FinalAscentStage");
+            Type segments = OtherMods.Find(Ns + "FinalAscentSegments");
+            Type stage = OtherMods.Find(Ns + "FinalAscentStage");
             chainBuild = builder != null ? AccessTools.Property(builder, "ChainBuild") : null;
             summitKeeper = builder != null ? AccessTools.Property(builder, "SummitKeeper") : null;
             currentStage = segments != null ? AccessTools.Property(segments, "CurrentStage") : null;
@@ -164,42 +164,42 @@ internal static class Tfa
                 chainBuild = null;
             }
             // Optional (TFA 3.2 on): how big the Builder built each block; without it each counts as its normal size.
-            Type chain = AccessTools.TypeByName(Ns + "FinalAscentChain");
-            Type block = AccessTools.TypeByName(Ns + "ChainInstance");
+            Type chain = OtherMods.Find(Ns + "FinalAscentChain");
+            Type block = OtherMods.Find(Ns + "ChainInstance");
             chainBlocks = chain != null ? AccessTools.Field(chain, "Instances") : null;
             blockPercent = block != null ? AccessTools.Field(block, "Percent") : null;
             blockGrow = block != null ? AccessTools.Field(block, "Grow") : null;
             // Optional (TFA 3.0 on): the Builder's rest stops, where the weather and the sun leave resting scouts alone.
-            Type rest = AccessTools.TypeByName(Ns + "FinalAscentRestPause");
+            Type rest = OtherMods.Find(Ns + "FinalAscentRestPause");
             restPaused = rest != null ? AccessTools.Property(rest, "Paused") : null;
             restSpares = rest != null ? AccessTools.Method(rest, "Spares", new[] { typeof(Character) }) : null;
             // Optional (TFA 3.0 on): a look at the sun that passes through the Builder's invisible walls between its blocks.
-            Type shelter = AccessTools.TypeByName(Ns + "FinalAscentSunShelter");
+            Type shelter = OtherMods.Find(Ns + "FinalAscentSunShelter");
             sunLineCheck = shelter != null ? AccessTools.Method(shelter, "LineCheck") : null;
             // Optional (TFA 3.0 on): the Builder's invisible walls between its blocks, which what the wind carries passes.
             MethodInfo wall = builder != null ? AccessTools.Method(builder, "IsFogWall", new[] { typeof(Transform) }) : null;
             builderWall = wall != null ? Delegate.CreateDelegate(typeof(Func<Transform, bool>), wall, false) as Func<Transform, bool> : null;
             // Optional (TFA 3.0 on): how big its Mini and Mega sizes make a scout.
-            MethodInfo size = AccessTools.Method(AccessTools.TypeByName(Ns + "FinalAscentSizeRange"), "Of", new[] { typeof(Character) });
+            MethodInfo size = AccessTools.Method(OtherMods.Find(Ns + "FinalAscentSizeRange"), "Of", new[] { typeof(Character) });
             sizeOf = size != null ? Delegate.CreateDelegate(typeof(Func<Character, float>), size, false) as Func<Character, float> : null;
             // Optional (TFA 3.4 on): its weathers' extreme forms, and the break in the weather that a lit campfire brings.
             weatherExtreme = Flag("FinalAscentWeather", "AppliedExtreme");
             campfirePaused = Flag("FinalAscentCampfirePause", "Paused");
             // Optional (TFA 3.2 on): the Builder's blocks that go down the mountain, and what it asks of its Scoutmaster.
             stageDescends = Flag("FinalAscentDescentRules", "InStage");
-            Type reach = AccessTools.TypeByName(Ns + "FinalAscentScoutmasterReach");
+            Type reach = OtherMods.Find(Ns + "FinalAscentScoutmasterReach");
             scoutmasterShare = reach != null ? AccessTools.Method(reach, "Share") : null;
             scoutmasterSafe = Asks<Func<Character, string>>("FinalAscentScoutmasterSafe", "SafeWhy", typeof(Character));
             // Optional: water to dive in (its flood's, and from TFA 3.3 on its lagoon's).
             waterCovers = Asks<Func<Vector3, bool>>("FinalAscentFlood", "Covers", typeof(Vector3));
             lagoonFloor = Asks<LagoonFloor>("FinalAscentShoreFlat", "Floor", typeof(int), typeof(float).MakeByRefType(), typeof(Vector2).MakeByRefType(), typeof(Vector2).MakeByRefType());
-            Type flat = AccessTools.TypeByName(Ns + "FinalAscentShoreFlat");
+            Type flat = OtherMods.Find(Ns + "FinalAscentShoreFlat");
             MethodInfo flats = flat != null ? AccessTools.PropertyGetter(flat, "Places") : null;
             lagoons = flats != null && flats.IsStatic ? Delegate.CreateDelegate(typeof(Func<IReadOnlyList<int>>), flats, false) as Func<IReadOnlyList<int>> : null;
             // Optional: what takes a scout's hands from them (buried by its avalanche, struck by its lightning, a zombie of its Spore Bloom).
             handsTied = new[] { Flag("FinalAscentAvalanche", "Frozen"), Flag("FinalAscentThunder", "Frozen"), Flag("FinalAscentSporeBloom", "SelfZombie") }.Where(flag => flag != null).ToArray();
             // Optional (TFA 3.1 on): its Flash Freeze.
-            Type freeze = AccessTools.TypeByName(Ns + "FinalAscentShockFrost");
+            Type freeze = OtherMods.Find(Ns + "FinalAscentShockFrost");
             freezeHolds = Flag("FinalAscentShockFrost", "Holds");
             freezeClears = Flag("FinalAscentShockFrost", "Effective");
             freezeSolid = Flag("FinalAscentShockFrostIce", "Solid");
@@ -226,7 +226,7 @@ internal static class Tfa
     /// <summary>One of TFA's own yes-or-no properties, by name; null if it has none like that.</summary>
     private static Func<bool> Flag(string type, string property)
     {
-        Type of = AccessTools.TypeByName(Ns + type);
+        Type of = OtherMods.Find(Ns + type);
         MethodInfo getter = of != null ? AccessTools.PropertyGetter(of, property) : null;
         return getter != null && getter.IsStatic && getter.ReturnType == typeof(bool) ? Delegate.CreateDelegate(typeof(Func<bool>), getter, false) as Func<bool> : null;
     }
@@ -234,7 +234,7 @@ internal static class Tfa
     /// <summary>One of TFA's own static methods, by name; null if it has none like that.</summary>
     private static TDelegate Asks<TDelegate>(string type, string method, params Type[] takes) where TDelegate : Delegate
     {
-        Type of = AccessTools.TypeByName(Ns + type);
+        Type of = OtherMods.Find(Ns + type);
         MethodInfo found = of != null ? AccessTools.Method(of, method, takes) : null;
         return found != null && found.IsStatic ? Delegate.CreateDelegate(typeof(TDelegate), found, false) as TDelegate : null;
     }

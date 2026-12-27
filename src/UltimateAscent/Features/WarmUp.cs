@@ -9,6 +9,7 @@ using HarmonyLib;
 using Photon.Pun;
 using UltimateAscent.Core;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Zorro.Core;
 using Object = UnityEngine.Object;
 
@@ -18,9 +19,10 @@ namespace UltimateAscent.Features;
 /// Much of what a climb needs is loaded or made only as it is first used, and the game stands still for it: a sound's data as
 /// it is first heard (4-5 ms for each second of it: the bees' over their hives 180, the music of a new place 300-400, a place's
 /// title 140-240), the first snake and goat, this mod's own code as it first runs. With "Smoother Game" on it is got ready
-/// ahead, while there is nothing to be seen: the sounds of the items and the scouts, which stay, once a game as the airport
-/// comes, the music while the level is being read from the disk, what belongs to the map while the screen stays closed for the
-/// scout to settle, and what belongs to the Nadir behind the white screen on the way there.
+/// ahead, while there is nothing to be seen: the sounds of the items and the scouts, which stay, and what the mod makes itself,
+/// once a game while the logos are on ("Faster Loading"; else as the airport comes, and before the first level), the music while
+/// the level is being read from the disk, what belongs to the map while the screen stays closed for the scout to settle, and what
+/// belongs to the Nadir behind the white screen on the way there.
 /// What does not fit in is left to its first use, as before; only the mod's code goes on being got ready afterwards, hardly a
 /// millisecond a frame. (With it: what the patching library keeps of every patched method for the text of an error is let go;
 /// the memory's cleanup walked through all of it each time.)
@@ -28,12 +30,12 @@ namespace UltimateAscent.Features;
 internal static class WarmUp
 {
     /// <summary>
-    /// So much of a frame (ms): while the level is being read, and while the screen waits closed for the scout to settle; as soon
-    /// as the level is there, before the scout has come (the picture stands still for that anyway); as the screen opens (a
-    /// sixtieth of a second a frame at most, however long that takes: long frames would keep it closed longer); while the
-    /// scout's eyes are shut; and in the open.
+    /// So much of a frame (ms): while the level is being read (the aeroplane is on its way, and shall not jerk); while the screen
+    /// waits closed for the scout to settle; as soon as the level is there, before the scout has come (the picture stands still
+    /// for that anyway); as the screen opens (a sixtieth of a second a frame at most, however long that takes: long frames would
+    /// keep it closed longer); while the scout's eyes are shut; and in the open.
     /// </summary>
-    internal const double Reading = 45.0, AtOnce = 1500.0, Opening = 6.0, EyesShut = 25.0, Open = 1.0;
+    internal const double Reading = 6.0, Closed = 45.0, AtOnce = 1500.0, Opening = 6.0, EyesShut = 25.0, Open = 1.0;
 
     /// <summary>The last of the time the screen is closed is left alone (s), for the memory to be cleaned up (see <see cref="QuietCleanup"/>).</summary>
     private const float LeftAlone = 0.45f;
@@ -46,10 +48,10 @@ internal static class WarmUp
     private static float Share => SystemInfo.systemMemorySize < 12000 ? 0.5f : 1f;
 
     /// <summary>A shorter effect (s) hardly holds anything up as it is first heard, unless many are heard at once.</summary>
-    private const float LongEffect = 1f;
+    internal const float LongEffect = 1f;
 
     /// <summary>A longer one (s) is music or a place's, not an effect.</summary>
-    private const float LongestEffect = 60f;
+    internal const float LongestEffect = 60f;
 
     private enum Stage
     {
@@ -87,12 +89,20 @@ internal static class WarmUp
     private static readonly HashSet<AudioClip> music = new HashSet<AudioClip>(), titles = new HashSet<AudioClip>();
 
     private static Stage stage;
-    private static float closedFor = 3f, closedUntil, memory, lastingMemory;
-    private static bool waitsForScout;
-    private static bool bodiesMade, translated, broughtAlong;
+    private static float closedFor = 3f, closedUntil, beganAt, memory, lastingMemory;
 
-    /// <summary>Those that stay, still to be got ready, in this order (null: not gathered yet).</summary>
-    private static Queue<AudioClip> lasting;
+    /// <summary>The level begins to be read at the latest so long (s) after the game has set about it, or something is not as it was.</summary>
+    private const float PatienceAtMost = 5f;
+    private static bool waitsForScout;
+    private static bool translated, made;
+
+    /// <summary>The mod's code and what it makes itself, as far as they have got while the logos were on (see <see cref="Beforehand"/>).</summary>
+    private static IEnumerator translating, making;
+
+    /// <summary>Those that stay, still to be got ready, in this order; how far they have been gathered; and those that have been (see <see cref="Lasting"/>).</summary>
+    private static readonly List<AudioClip> lasting = new List<AudioClip>();
+    private static IEnumerator gathering;
+    private static readonly HashSet<AudioClip> gathered = new HashSet<AudioClip>();
 
     /// <summary>
     /// The places of the level that is being loaded ("STAV"), from its own file. (The game's own list of them is an older
@@ -127,8 +137,11 @@ internal static class WarmUp
         }
     }
 
+    /// <summary>The screen is closed until the level's scout has come: whatever can wait until then only keeps it closed for longer.</summary>
+    internal static bool ScoutToCome => LoadingScreenHandler.loading && Character.localCharacter == null;
+
     /// <summary>What of a frame (ms) work like this may take while nothing is to be seen of the climb (see <see cref="UnseenFor"/>).</summary>
-    internal static double UnseenShare => !LoadingScreenHandler.loading ? EyesShut : ClosedFor > 0f ? Reading : Opening;
+    internal static double UnseenShare => !LoadingScreenHandler.loading ? EyesShut : ClosedFor > 0f ? Closed : Opening;
 
     [HarmonyPatch(typeof(LoadingScreenHandler), nameof(LoadingScreenHandler.LoadSceneProcess))]
     private static class HowLongClosed
@@ -165,6 +178,7 @@ internal static class WarmUp
         private static void Prefix(string sceneName)
         {
             stage = Stage.Loading;
+            beganAt = Time.realtimeSinceStartup;
             jobs.Clear();
             Said.Clear();
             Milliseconds = 0.0;
@@ -175,27 +189,18 @@ internal static class WarmUp
             }
             try
             {
-                if (sceneName != null && sceneName.StartsWith(MapBaker.GeneratedLevelPrefix, StringComparison.Ordinal))
+                if (QuickLoading.Level(sceneName))
                 {
-                    string folder = Application.streamingAssetsPath + "/maps";
-                    places = Task.Run(() => MapFiles.Biomes(folder, sceneName));
-                    // (Before the level begins to be read: later each would wait for all of that.)
-                    if (StrayEruptions.FetchAhead())
+                    BeforeTheLevel(sceneName);
+                    askedFor = null;
+                    if (eruptionComes)
                     {
                         Add("the eruptions", 5, Eruptions(true));
-                    }
-                    foreach (string name in Swarming.Concat(Visiting).Append("Character"))
-                    {
-                        Prefab(name);
                     }
                     Add("the music", 3, Music(true));
                     Add("the visitors' sounds", 4, Visitors(true));
                     Add("the swarms' sounds", 5, Swarms());
-                    AddLasting();
-                    if (!broughtAlong)
-                    {
-                        Add("the mod's own things", 4, BroughtAlong());
-                    }
+                    AddLasting(thisScenesToo: false);
                 }
                 else
                 {
@@ -208,6 +213,38 @@ internal static class WarmUp
             {
                 Plugin.Log.LogWarning($"Getting a climb ready ahead failed: {ex.Message}");
             }
+        }
+    }
+
+    /// <summary>The level that is going to be read, and whether an eruption was asked for with it (see <see cref="BeforeTheLevel"/>).</summary>
+    private static string askedFor;
+    private static bool eruptionComes;
+
+    /// <summary>
+    /// What has to be asked for before the level begins to be read, as later each would wait for all of that: as the screen begins
+    /// to close (see <see cref="QuickLoading"/>), or else once it has.
+    /// </summary>
+    internal static void BeforeTheLevel(string sceneName)
+    {
+        if (!Plugin.SmootherGame.Value || sceneName == askedFor)
+        {
+            return;
+        }
+        askedFor = sceneName;
+        string folder = Application.streamingAssetsPath + "/maps";
+        places = Task.Run(() => MapFiles.Biomes(folder, sceneName));
+        eruptionComes = StrayEruptions.FetchAhead();
+        foreach (string name in Prefabs)
+        {
+            Prefab(name);
+        }
+        while (!made)
+        {
+            MakeSome();
+        }
+        if (Rules.Coming(Lvl.AllWeather))
+        {
+            Weather.StormFactory.LookAhead();
         }
     }
 
@@ -231,14 +268,10 @@ internal static class WarmUp
         {
             Add("the map", 0, LookThroughMap(), atOnce: true);
             Add("the titles' sounds", 1, Titles(), atOnce: true);
-            Add("the map's sounds", 2, MapSounds(), atOnce: true);
+            Add("the map's sounds", 2, MapSounds());
             if (StrayEruptions.Expected)
             {
-                Add("the eruptions, once more", 2, Eruptions(false), atOnce: true);
-            }
-            if (!bodiesMade)
-            {
-                Add("the snakes and goats", 2, Bodies(), atOnce: true);
+                Add("the eruptions' sounds", 2, Eruptions(false));
             }
             // (Again: what is ready is passed over, and now the places are certain.)
             Add("the music, once more", 3, Music(false), atOnce: true);
@@ -248,7 +281,11 @@ internal static class WarmUp
             Add("the map's empty places", 5, EmptyPlaces(), atOnce: true);
             Add("the map's effects", 6, Effects());
         }
-        AddLasting();
+        else if (Rules.ActiveScene == "Airport")
+        {
+            Add("the boarding pass", 0, MapPicker.Prepare(), atOnce: true);
+        }
+        AddLasting(thisScenesToo: true);
         Code();
     }
 
@@ -257,7 +294,7 @@ internal static class WarmUp
         if (!translated)
         {
             translated = true;
-            Add("the mod's code", 6, Translate(), inTheOpen: true);
+            Add("the mod's code", 6, translating ?? Translate(), inTheOpen: true);
         }
     }
 
@@ -294,7 +331,7 @@ internal static class WarmUp
         {
             closedUntil = Time.realtimeSinceStartup + closedFor;
         }
-        Evenly(stage == Stage.Loading && jobs.Count > 0);
+        Evenly(stage == Stage.Loading && (jobs.Count > 0 || Plugin.FasterLoading.Value));
     }
 
     private static void GoOn()
@@ -303,6 +340,11 @@ internal static class WarmUp
         {
             stage = Stage.Arrived;
         }
+        if (Logos.On || Rules.ActiveScene == "Title" && !LoadingScreenHandler.loading)
+        {
+            Beforehand();
+            return;
+        }
         if (jobs.Count == 0)
         {
             return;
@@ -310,6 +352,11 @@ internal static class WarmUp
         if (!Plugin.SmootherGame.Value)
         {
             jobs.Clear();
+            return;
+        }
+        if (stage == Stage.Loading && SceneManager.sceneCount < 2 && Time.realtimeSinceStartup - beganAt < PatienceAtMost)
+        {
+            // (The level's reading begins with one of the next frames: long ones now would only keep it waiting.)
             return;
         }
         double share = stage == Stage.Loading ? Reading : stage == Stage.NewScene ? AtOnce : UnseenShare;
@@ -388,16 +435,35 @@ internal static class WarmUp
         yield return OwnTrees.NoRoomToSpare();
     }
 
-    /// <summary>What the mod reads from its own file, or makes, as the first of it is needed: models, pictures, sounds. Once a game.</summary>
-    private static IEnumerator BroughtAlong()
+    /// <summary>A little of what the mod makes itself; what fails is made as it is needed, then.</summary>
+    private static void MakeSome()
     {
-        broughtAlong = true;
+        try
+        {
+            making ??= OwnThings();
+            made = !making.MoveNext();
+        }
+        catch (Exception ex)
+        {
+            made = true;
+            Plugin.Log.LogWarning($"Getting the mod's own things ready failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>What the mod reads from its own file, or makes, as the first of it is needed: models, pictures, sounds, the snakes' and goats' bodies. Once a game.</summary>
+    private static IEnumerator OwnThings()
+    {
         foreach (Action ready in new Action[]
         {
             ClimbingChalkModel.Prepare, ClimbingChalkItem.Prepare, ClimbingChalkHands.Prepare, LightweightParasolLook.Prepare, SnakeParalysis.Prepare, A22_Episodes.Prepare, () => StoneItem.BreakSound(),
+            () => Snake.Prepare(Snakes.Kind.Ground), () => Snake.Prepare(Snakes.Kind.Tree),
         })
         {
             ready();
+            yield return null;
+        }
+        for (IEnumerator goats = Goats.Prepare(); goats.MoveNext();)
+        {
             yield return null;
         }
     }
@@ -427,19 +493,6 @@ internal static class WarmUp
         A23_HotSun.BurnSounds();
     }
 
-    private static IEnumerator Bodies()
-    {
-        bodiesMade = true;
-        Snake.Prepare(Snakes.Kind.Ground);
-        yield return null;
-        Snake.Prepare(Snakes.Kind.Tree);
-        yield return null;
-        for (IEnumerator goats = Goats.Prepare(); goats.MoveNext();)
-        {
-            yield return null;
-        }
-    }
-
     /// <summary>
     /// A sound's data, if the game would wait for it as it is first heard: some come off the disk or are unpacked as they play
     /// (nothing to wait for), and some are ready.
@@ -461,7 +514,8 @@ internal static class WarmUp
         return clip.LoadAudioData();
     }
 
-    private static bool HoldsUp(AudioClip clip) => clip != null && clip.loadState == AudioDataLoadState.Unloaded && clip.loadType == AudioClipLoadType.DecompressOnLoad && !clip.loadInBackground;
+    /// <summary>(One that is unpacked in the background, see <see cref="MapStream"/>, only holds itself up: told to now, it is ready by the time it is to be heard.)</summary>
+    private static bool HoldsUp(AudioClip clip) => clip != null && clip.loadState == AudioDataLoadState.Unloaded && clip.loadType == AudioClipLoadType.DecompressOnLoad;
 
     /// <summary>These, one after another; they are kept for the next climbs, and what is kept of the last ones and not among them is let go.</summary>
     private static IEnumerator Load(ICollection<AudioClip> wanted, HashSet<AudioClip> kept, string what)
@@ -550,6 +604,12 @@ internal static class WarmUp
         {
             yield return Later;
         }
+        if (ahead)
+        {
+            // (The sounds can wait until all is black: a third of a second, and the aeroplane would stand still for it.)
+            yield return "there";
+            yield break;
+        }
         HashSet<AudioClip> clips = new HashSet<AudioClip>();
         TakeAll(Eruption(), clips);
         int count = 0;
@@ -627,6 +687,9 @@ internal static class WarmUp
     /// </summary>
     private static readonly string[] Visiting = { "Tornado", "GhostBall", "RavenVoiceThief", "MushroomZombie_Player", "PetrifiedScout", A14_Shroomberries.SporeBurst };
 
+    /// <summary>All that is made from the game's files in a climb and brings much along, the scout first.</summary>
+    internal static IEnumerable<string> Prefabs => Swarming.Concat(Visiting).Prepend("Character");
+
     /// <summary>The sounds of the tornadoes and of the big ghost, if they come on this map.</summary>
     private static IEnumerator Visitors(bool fromTheFile)
     {
@@ -636,7 +699,7 @@ internal static class WarmUp
             yield return Later;
         }
         HashSet<AudioClip> clips = new HashSet<AudioClip>();
-        if (here != null && here.Contains(Biome.BiomeType.Mesa) || Rules.Enabled(Lvl.AllWeather))
+        if (here != null && here.Contains(Biome.BiomeType.Mesa) || Rules.Coming(Lvl.AllWeather))
         {
             clips.UnionWith(SoundsOf(Prefab("Tornado")));
         }
@@ -841,52 +904,30 @@ internal static class WarmUp
 
     /// <summary>
     /// The sounds of the scouts (their steps, falls and splashes, heard in every climb), of the items, of the bees, the Scoutmaster
-    /// and the zombies, and then all others; of each the longest first. They stay from climb to climb, so they are got ready once a
-    /// game: the airport's screen stays closed for three seconds with nothing else to do. What does not fit in there goes on as the
-    /// next level is loaded.
+    /// and the zombies; of each the longest first. They stay from climb to climb, so they are got ready once a game: while the logos
+    /// are on and the title waits, as far as nobody can see it (see <see cref="Beforehand"/>), and what is left then behind the
+    /// loading screens. With them, once a new scene is there, all others that have come along with it. (On the way to it they would be
+    /// those of the scene that is left.)
     /// </summary>
-    private static IEnumerator Lasting()
+    private static IEnumerator Lasting(bool thisScenesToo)
     {
-        if (lasting == null)
+        for (gathering ??= Gather(); gathering.MoveNext();)
         {
-            List<AudioClip> order = new List<AudioClip>();
-            HashSet<AudioClip> known = new HashSet<AudioClip>();
-            int looked = 0;
-            foreach (List<GameObject> prefabs in new[]
-            {
-                new List<GameObject> { Prefab("Character") },
-                SingletonAsset<ItemDatabase>.Instance.itemLookup.Values.Where(item => item != null).Select(item => item.gameObject).ToList(),
-                Swarming.Select(Prefab).ToList(),
-            })
-            {
-                HashSet<AudioClip> clips = new HashSet<AudioClip>();
-                foreach (GameObject prefab in prefabs.Where(each => each != null))
-                {
-                    TakeAll(prefab, clips);
-                    foreach (MonoBehaviour script in prefab.GetComponentsInChildren<MonoBehaviour>(true))
-                    {
-                        if (script != null)
-                        {
-                            TakeMade(script, clips);
-                        }
-                    }
-                    if ((++looked & 15) == 0)
-                    {
-                        yield return null;
-                    }
-                }
-                order.AddRange(LongestFirst(clips).Where(known.Add));
-            }
+            yield return null;
+        }
+        if (thisScenesToo)
+        {
             HashSet<AudioClip> others = new HashSet<AudioClip>();
             TakeEffects(others);
-            order.AddRange(LongestFirst(others).Where(known.Add));
-            lasting = new Queue<AudioClip>(order);
+            lasting.AddRange(LongestFirst(others).Where(gathered.Add));
             yield return null;
         }
         int count = 0;
         while (lasting.Count > 0)
         {
-            if (Load(lasting.Dequeue(), ref lastingMemory, LastingAtMost))
+            AudioClip next = lasting[0];
+            lasting.RemoveAt(0);
+            if (Load(next, ref lastingMemory, LastingAtMost))
             {
                 count++;
                 yield return $"{count} ones; {lastingMemory:0} MB, {lasting.Count} left";
@@ -895,19 +936,103 @@ internal static class WarmUp
         yield return $"{count} ones; {lastingMemory:0} MB in all";
     }
 
-    private static void AddLasting()
+    private static IEnumerator Gather()
     {
-        if (lasting == null || lasting.Count > 0)
+        int looked = 0;
+        foreach (List<GameObject> prefabs in new[]
         {
-            Add("the sounds that stay", 8, Lasting());
+            new List<GameObject> { Prefab("Character") },
+            SingletonAsset<ItemDatabase>.Instance.itemLookup.Values.Where(item => item != null).Select(item => item.gameObject).ToList(),
+            Swarming.Select(Prefab).ToList(),
+        })
+        {
+            HashSet<AudioClip> clips = new HashSet<AudioClip>();
+            foreach (GameObject prefab in prefabs.Where(each => each != null))
+            {
+                TakeAll(prefab, clips);
+                foreach (MonoBehaviour script in prefab.GetComponentsInChildren<MonoBehaviour>(true))
+                {
+                    foreach (AudioSource source in script != null ? Made(script) : Enumerable.Empty<AudioSource>())
+                    {
+                        Take(source.clip, clips);
+                    }
+                }
+                if ((++looked & 15) == 0)
+                {
+                    yield return null;
+                }
+            }
+            lasting.AddRange(LongestFirst(clips).Where(gathered.Add));
         }
     }
+
+    private static void AddLasting(bool thisScenesToo) => Add("the sounds that stay", 8, Lasting(thisScenesToo));
+
+    /// <summary>
+    /// While the logos are on and the title waits: the mod's code, what it makes itself, and the sounds that stay. A short one takes
+    /// no longer than a frame may, a long one has to wait until nothing moves any more. For the tests: <see cref="Early"/>.
+    /// </summary>
+    private static void Beforehand()
+    {
+        if (!Plugin.SmootherGame.Value || !Plugin.FasterLoading.Value || LatePatches.Busy)
+        {
+            return;
+        }
+        double share = Logos.On ? Logos.Share : Logos.Moving, atMost = Math.Max(OneSound, Logos.StillFor * 1000.0);
+        frame.Restart();
+        gathering ??= Gather();
+        while (frame.Elapsed.TotalMilliseconds < share)
+        {
+            if (!translated)
+            {
+                translating ??= Translate();
+                translated = !translating.MoveNext();
+                continue;
+            }
+            if (!made)
+            {
+                MakeSome();
+                continue;
+            }
+            if (LongSounds.Busy)
+            {
+                // (It is about to give most of them the engine's own thread.)
+                break;
+            }
+            if (gathering.MoveNext())
+            {
+                continue;
+            }
+            int next = lasting.FindIndex(clip => clip == null || Cost(clip) <= atMost);
+            if (next < 0)
+            {
+                break;
+            }
+            AudioClip sound = lasting[next];
+            lasting.RemoveAt(next);
+            if (Load(sound, ref lastingMemory, LastingAtMost))
+            {
+                Early++;
+            }
+        }
+        EarlyMilliseconds += frame.Elapsed.TotalMilliseconds;
+    }
+
+    /// <summary>What a sound takes to be unpacked (ms), at most, for it to be got ready while something moves.</summary>
+    private const double OneSound = 10.0;
+
+    /// <summary>About so long (ms) a sound holds everything up as it is unpacked.</summary>
+    private static double Cost(AudioClip clip) => clip.loadInBackground ? 0.0 : clip.samples * (double)clip.channels / 21000.0;
+
+    /// <summary>For the tests: how many sounds were ready before the airport, and how long that took.</summary>
+    internal static int Early { get; private set; }
+    internal static double EarlyMilliseconds { get; private set; }
 
     private static List<AudioClip> LongestFirst(HashSet<AudioClip> clips) => clips.OrderByDescending(clip => clip.length).ToList();
 
     private static void Take(AudioClip clip, HashSet<AudioClip> clips)
     {
-        if (HoldsUp(clip) && clip.length >= LongEffect && clip.length <= LongestEffect)
+        if (HoldsUp(clip) && clip.length >= LongEffect && clip.length <= LongestEffect && !LongSounds.Replaces(clip))
         {
             clips.Add(clip);
         }
@@ -936,21 +1061,29 @@ internal static class WarmUp
     /// <summary>By a script's type: its fields with sounds in them (most have none).</summary>
     private static readonly Dictionary<Type, FieldInfo[]> soundFields = new Dictionary<Type, FieldInfo[]>();
 
-    private static void TakeSounds(MonoBehaviour script, HashSet<AudioClip> clips)
+    internal static FieldInfo[] SoundFields(Type type)
     {
-        Type type = script.GetType();
         if (!soundFields.TryGetValue(type, out FieldInfo[] fields))
         {
             List<FieldInfo> found = new List<FieldInfo>();
-            // (The music has its own turn: only what the map can play of it.)
-            for (Type of = type; of != null && of != typeof(MonoBehaviour) && type != typeof(AmbienceAudio); of = of.BaseType)
+            for (Type of = type; of != null && of != typeof(MonoBehaviour); of = of.BaseType)
             {
                 found.AddRange(of.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Where(field =>
                     field.FieldType == typeof(AudioClip) || field.FieldType == typeof(AudioClip[]) || field.FieldType == typeof(SFX_Instance) || typeof(IEnumerable<SFX_Instance>).IsAssignableFrom(field.FieldType)));
             }
             soundFields[type] = fields = found.ToArray();
         }
-        foreach (FieldInfo field in fields)
+        return fields;
+    }
+
+    private static void TakeSounds(MonoBehaviour script, HashSet<AudioClip> clips)
+    {
+        if (script is AmbienceAudio)
+        {
+            // (The music has its own turn: only what the map can play of it.)
+            return;
+        }
+        foreach (FieldInfo field in SoundFields(script.GetType()))
         {
             switch (field.GetValue(script))
             {
@@ -979,8 +1112,8 @@ internal static class WarmUp
     /// <summary>By a script's type: its fields that may hold something it makes.</summary>
     private static readonly Dictionary<Type, FieldInfo[]> madeFields = new Dictionary<Type, FieldInfo[]>();
 
-    /// <summary>The sounds of what an item makes as it is used: the smoke of a lit fuse, an explosion (another prefab, no part of the item's own).</summary>
-    private static void TakeMade(MonoBehaviour script, HashSet<AudioClip> clips)
+    /// <summary>What plays in what an item makes as it is used: the smoke of a lit fuse, an explosion (another prefab, no part of the item's own).</summary>
+    internal static IEnumerable<AudioSource> Made(MonoBehaviour script)
     {
         Type type = script.GetType();
         if (!madeFields.TryGetValue(type, out FieldInfo[] fields))
@@ -1001,7 +1134,7 @@ internal static class WarmUp
             {
                 foreach (AudioSource source in made.GetComponentsInChildren<AudioSource>(true))
                 {
-                    Take(source.clip, clips);
+                    yield return source;
                 }
             }
         }
@@ -1017,7 +1150,7 @@ internal static class WarmUp
         }
         if (!pool.ResourceCache.TryGetValue(name, out GameObject prefab) || prefab == null)
         {
-            prefab = Resources.Load<GameObject>(name);
+            prefab = QuickStart.Fetched(name, out GameObject ahead) ? ahead : Resources.Load<GameObject>(name);
             if (prefab != null)
             {
                 pool.ResourceCache[name] = prefab;

@@ -12,9 +12,10 @@ namespace UltimateAscent.Features.Fixes;
 /// scout's own chest or arm had to be hit dead on, one on their back could not be aimed at at all.
 /// <para>Now the crosshair only has to pass near the tick (<see cref="Reach"/> on another scout, <see cref="OwnReach"/> on
 /// oneself), and looking steeply down (or up, for the ones above the waist) finds any tick on oneself, as the game does
-/// with a cactus stuck to one. Other things keep their place: an item or a knocked-out scout to pick up gives way only
-/// to a tick right under the crosshair (<see cref="Core"/>), and a scout can be fed or healed with a tick in the way. (A
-/// knocked-out scout who is picked up with a key of their own, <see cref="CarryKey"/>, is in no tick's way.)</para>
+/// with a cactus stuck to one. Other things keep their place: an item (but for a tick pulled off before) or a knocked-out
+/// scout to pick up gives way only to a tick right under the crosshair (<see cref="Core"/>), and a scout can be fed or
+/// healed with a tick in the way. (A knocked-out scout who is picked up with a key of their own, <see cref="CarryKey"/>, is
+/// in no tick's way.)</para>
 /// </summary>
 internal static class TickFixes
 {
@@ -78,8 +79,8 @@ internal static class TickFixes
         return Mathf.Min(Mathf.Max(half.x, half.y, half.z), MostSize);
     }
 
-    /// <summary>The tick the crosshair means, if any (others' within the scout's reach).</summary>
-    private static Bugfix Aimed(float reach, Character local, out Aim best, out float bestAngle)
+    /// <summary>The tick the crosshair means, if any (others' within the scout's reach); with one given, only whether it can still mean that one.</summary>
+    private static Bugfix Aimed(float reach, Character local, Bugfix only, out Aim best, out float bestAngle)
     {
         best = Aim.Steep;
         bestAngle = float.MaxValue;
@@ -93,7 +94,7 @@ internal static class TickFixes
         {
             Bugfix tick = pair.Key;
             Character scout = pair.Value;
-            if (tick == null || scout == null || scout.data.dead || Pulled(tick))
+            if (tick == null || scout == null || scout.data.dead || Pulled(tick) || (only != null && tick != only))
             {
                 continue;
             }
@@ -177,14 +178,25 @@ internal static class TickFixes
                 return;
             }
             float reach = (overrideDistance == -1f ? __instance.distance : overrideDistance) + __instance.area;
-            Bugfix tick = Aimed(reach, local, out Aim aim, out float angle);
+            // The tick the key is held on (from ascent 17 pulling one off takes a while) stays it for as long as the crosshair
+            // can mean it: the scout sways, and the one next to it, or an item beyond it, would have the key held anew.
+            Aim aim = Aim.Steep;
+            float angle = 0f;
+            Bugfix held = A17_TickPull.Held(__instance);
+            Bugfix tick = held != null ? Aimed(reach, local, held, out aim, out angle) : null;
+            bool holding = tick != null;
+            if (!holding)
+            {
+                tick = Aimed(reach, local, null, out aim, out angle);
+            }
             if (tick == null)
             {
                 return;
             }
             if (scout != null)
             {
-                if (aim == Aim.Steep || (aim == Aim.Near && scout.IsPrimaryInteractible(local)))
+                // (Theirs only where the key would do something to them.)
+                if (!holding && aim != Aim.Core && scout.IsPrimaryInteractible(local))
                 {
                     return;
                 }
@@ -193,7 +205,8 @@ internal static class TickFixes
                     behind = scout;
                 }
             }
-            else if (interactableResult != null && !(interactableResult is Bugfix))
+            // (A tick already pulled off lies at one's feet if there was no pocket for it: those still biting come first.)
+            else if (!holding && interactableResult != null && !(interactableResult is Bugfix) && !A14_WorseItems.Ticks.IsTick(interactableResult as Item))
             {
                 Transform camera = MainCamera.instance.transform;
                 if (aim != Aim.Core || angle >= Vector3.Angle(interactableResult.Center() - camera.position, camera.forward))

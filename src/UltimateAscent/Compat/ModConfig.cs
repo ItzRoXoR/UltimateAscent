@@ -15,7 +15,7 @@ namespace UltimateAscent.Compat;
 /// <summary>
 /// ModConfig (PEAKModding) shows every mod's settings in the game's settings menu, during a climb too. There the mod's own
 /// are locked (<see cref="ConfigLock"/>): their rows cannot be used and say where they can be, with the label the game
-/// has for its own settings that only the main menu can change. The one that stays open, and other mods' rows, are left alone.
+/// has for its own settings that only the main menu can change. Those that stay open, and other mods' rows, are left alone.
 /// </summary>
 internal static class ModConfig
 {
@@ -29,7 +29,7 @@ internal static class ModConfig
 
     internal static bool Present => present ??= Chainloader.PluginInfos.ContainsKey(Guid);
 
-    private static Type Menu() => AccessTools.TypeByName("PEAKLib.ModConfig.Components.ModSettingsMenu");
+    private static Type Menu() => OtherMods.Find("PEAKLib.ModConfig.Components.ModSettingsMenu");
 
     private static MethodBase ShowSettings() => Menu() != null ? AccessTools.Method(Menu(), "ShowSettings", Type.EmptyTypes) : null;
 
@@ -41,7 +41,7 @@ internal static class ModConfig
     {
         SettingInputUICell input = row != null && row.m_settingsContentParent != null ? row.m_settingsContentParent.GetComponentInChildren<SettingInputUICell>(true) : null;
         object setting = input != null ? AccessTools.Field(typeof(SettingInputUICell), "_listeningSetting")?.GetValue(input) : null;
-        Type property = AccessTools.TypeByName("PEAKLib.ModConfig.IBepInExProperty");
+        Type property = OtherMods.Find("PEAKLib.ModConfig.IBepInExProperty");
         return setting != null && property != null && property.IsInstanceOfType(setting)
             ? AccessTools.Property(property, "ConfigBase")?.GetValue(setting) as ConfigEntryBase
             : null;

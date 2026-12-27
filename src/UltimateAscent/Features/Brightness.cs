@@ -13,8 +13,8 @@ namespace UltimateAscent.Features;
 /// that). It is the last step of the picture's colours, after all of the game's own, as if the monitor's gamma were turned up: black stays black
 /// and white stays white, so nothing bright burns out, and whatever takes a scout's sight still does. The menus and the bars are drawn after
 /// it and stay as they are. At 0 nothing at all is added to the picture.
-/// <para>Each player's own: in the mod's settings, and as a slider among the game's own Graphics settings. It is the only one of the mod's
-/// settings that can be changed during a climb too (<see cref="ConfigLock.Open"/>): only there does one see what it does.</para>
+/// <para>Each player's own: in the mod's settings, and as a slider among the game's own Graphics settings. It can be changed during a climb
+/// too, as few of the mod's settings can (<see cref="ConfigLock.Open"/>): only there does one see what it does.</para>
 /// </summary>
 internal static class Brightness
 {

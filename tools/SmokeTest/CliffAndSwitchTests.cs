@@ -130,7 +130,8 @@ internal sealed partial class Runner
             HostOptions.Invalidate();
             yield return new WaitForSeconds(0.6f);
             someOff = line.Shown;
-            wanted = "MODIFIERS OFF: " + string.Join(", ", new[] { Ascents._currentAscent >= Lvl.StrongerAilments ? "14" : null, "COLD NIGHTS", Ascents._currentAscent >= Lvl.HotCampfires ? "HOT CAMPFIRES" : null }.Where(w => w != null));
+            bool russian = LocalizedText.CURRENT_LANGUAGE == LocalizedText.Language.Russian;
+            wanted = (russian ? "ВЫКЛЮЧЕНЫ: " : "MODIFIERS OFF: ") + string.Join(", ", new[] { Ascents._currentAscent >= Lvl.StrongerAilments ? "14" : null, russian ? "ХОЛОДНЫЕ НОЧИ" : "COLD NIGHTS", Ascents._currentAscent >= Lvl.HotCampfires ? russian ? "ГОРЯЧИЕ КОСТРЫ" : "HOT CAMPFIRES" : null }.Where(w => w != null));
             // Just under the ascent's letters (on the screen, its top below their bottom, at most a line's height lower), lined up with their right end.
             TMPro.TMP_Text main = line.main;
             TMPro.TMP_Text own = line.GetComponentsInChildren<TMPro.TMP_Text>(true).FirstOrDefault(t => t != main);
@@ -160,6 +161,13 @@ internal sealed partial class Runner
         Check("with every switch of this ascent on, there is no modifiers line under the ascent", allOn == "", $"'{allOn}' at ascent {Ascents._currentAscent}");
         Check("with switches off it names them (ascent 14, the cold nights, the hot campfires)", someOff == wanted, $"'{someOff}' (wanted '{wanted}')");
         Check("the line sits just under the ascent's letters, lined up with them", under, where);
+        TMPro.TMP_Text name = line.main;
+        name.ForceMeshUpdate();
+        Vector3 from = name.transform.TransformPoint(name.textBounds.min), to = name.transform.TransformPoint(name.textBounds.max);
+        string titled = SingletonAsset<AscentData>.Instance.ascents[Ascents._currentAscent + 2].localizedTitle;
+        Check("the ascent at the top right is named in the game's language, all of it on the screen", name.text == titled && titled.Contains(Ascents._currentAscent.ToString())
+            && (LocalizedText.CURRENT_LANGUAGE != LocalizedText.Language.Russian || Ascents._currentAscent < 1 || titled.StartsWith("ВОСХОЖДЕНИЕ ")) && from.x >= 0f && to.x <= UnityEngine.Screen.width,
+            $"'{name.text}' at {from.x:0} to {to.x:0} of {UnityEngine.Screen.width}");
         Info("the modifiers line with the config's own switches", $"'{line.Shown}'");
     }
 

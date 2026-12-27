@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -1880,6 +1881,72 @@ internal static class A17_Hazards
         private static void Prefix(Mandrake __instance)
         {
             screamGiven.GetValue(__instance, _ => new System.Runtime.CompilerServices.StrongBox<float>()).Value = 0f;
+        }
+    }
+
+    /// <summary>When each Mandrake was last heard screaming, by the data all its copies share (the game makes a new one whenever it is dropped, picked up or packed).</summary>
+    private static readonly ConditionalWeakTable<ItemInstanceData, StrongBox<float>> lastHeard = new ConditionalWeakTable<ItemInstanceData, StrongBox<float>>();
+
+    /// <summary>
+    /// Noted in every frame it screams, not when the game calls a scream over: a new copy starts its last scream once more and
+    /// ends it in the same moment, so that each would seem to have only just fallen quiet.
+    /// </summary>
+    [HarmonyPatch(typeof(Mandrake), nameof(Mandrake.Update))]
+    private static class StillScreams
+    {
+        private static void Postfix(Mandrake __instance)
+        {
+            if (__instance.screaming && __instance.item != null && __instance.item.data != null)
+            {
+                lastHeard.GetValue(__instance.item.data, _ => new StrongBox<float>()).Value = Time.time;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A Mandrake just pulled out of the ground screams at once (the game: after 2 s), and between its screams it is quiet for
+    /// no longer than 1 s (the game: 0.75 to 2 s, picked at random). Picked here from 0.75 s to this: the frames until the
+    /// scream begins, and until a new copy of it is there, come on top. The host's game counts both.
+    /// </summary>
+    internal const float MandrakePause = 0.95f;
+
+    [HarmonyPatch(typeof(Mandrake), nameof(Mandrake.Start))]
+    private static class ScreamsAtOnce
+    {
+        private static void Postfix(Mandrake __instance, ref IEnumerator __result)
+        {
+            __result = Sooner(__instance, __result);
+        }
+
+        private static IEnumerator Sooner(Mandrake mandrake, IEnumerator start)
+        {
+            while (true)
+            {
+                // The game's own start picks the first wait, and marks one just pulled out as used, in its last step.
+                bool pulledOut = !mandrake.HasData(DataEntryKey.Used);
+                if (OnFor(mandrake))
+                {
+                    Overrides.Set(mandrake, nameof(Mandrake.screamWaitMax), MandrakePause);
+                }
+                if (!start.MoveNext())
+                {
+                    if (OnFor(mandrake))
+                    {
+                        mandrake.waitBeforeScreamTime = pulledOut ? 0f : LeftOf(mandrake, mandrake.waitBeforeScreamTime);
+                    }
+                    yield break;
+                }
+                yield return start.Current;
+            }
+        }
+
+        /// <summary>What is left of a pause for a copy made in the middle of it: starting it over, a Mandrake passed around would stay quiet.</summary>
+        private static float LeftOf(Mandrake mandrake, float pause)
+        {
+            // (One still screaming, begun by the copy before it, has its whole pause ahead.)
+            return !mandrake.screaming && mandrake.item.data != null && lastHeard.TryGetValue(mandrake.item.data, out StrongBox<float> heard)
+                ? Mathf.Clamp(heard.Value + pause - Time.time, 0f, pause)
+                : pause;
         }
     }
 

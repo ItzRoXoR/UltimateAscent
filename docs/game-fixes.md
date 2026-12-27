@@ -15,7 +15,7 @@ On every ascent (and below 9), the mod fixes these bugs and exploits of the game
   and one on your own body could hardly be aimed at at all. Now it only has to pass within 30 cm of it (45 cm on
   yourself; about 50 cm for a fully grown one at ascent 17 and above), and looking down finds any tick on you, on your
   back too. An item or a knocked-out scout beside it can still be picked up, and a scout with ticks fed or healed. A tick
-  pulled off with the key mashed gives one tick, not several.
+  pulled off with the key mashed gives one tick, not several (from ascent 17 on it takes a hold of the key).
 * **Bees** can be heard by everyone: their buzzing was turned up only on the host's game.
 * A lit **Lantern**, **Faerie Lantern** or **Torch** put in a backpack keeps burning there for everyone, not only the
   host: a guest's went out, as the host filled the backpack from their own copy of it, still unlit.
@@ -52,6 +52,13 @@ On every ascent (and below 9), the mod fixes these bugs and exploits of the game
   into them hard enough to burst them. An item a scout throws still does.
 * A **coconut** nobody has touched yet breaks into its two halves when something hits it hard. Only one half used to come
   out, and the coconut stayed whole and couldn't be broken until someone picked it up.
+* **Rocks don't flicker while you climb**, and the edge you see is the one you can stand on. The game draws a rock with a
+  simpler model the smaller it looks on the screen, and it widens the view while you hold on to a wall. So the rocks around
+  a climber, even the one in their hands, lost their finest model, the only one with the true edges, and got it back once
+  they were over the top. Whoever climbs by letting go and grabbing again higher up had the view swing with every grab,
+  and the rocks changed back and forth all the way. Now climbing doesn't change the rocks' models, and whatever can be
+  climbed or stood on within 35 m always has its finest one. Measured, that costs nothing in the Roots, the Tropics and
+  the Alps; in the Mesa's wide views it takes 3–5% of the frames a second while you climb.
 * **Fog walls** between the segments cannot be climbed or stood on.
 * **Lava** gives no stamina (a lava pillar's had 10 for a scout it bounced off); it stays climbable.
 * **Dynamite** explodes once. **Balloons** pop on lava and in an explosion that reaches them.

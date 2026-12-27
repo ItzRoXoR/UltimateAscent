@@ -19,6 +19,56 @@ namespace UltimateAscent.SmokeTest;
 /// </summary>
 internal sealed partial class Runner
 {
+    /// <summary>
+    /// The zombies on the peak (17) taken away as they come: they are not what is tested. (Not in their first frame: the
+    /// game names them in the next, and fails on one already gone.)
+    /// </summary>
+    private static void ClearZombies()
+    {
+        foreach (MushroomZombie zombie in FindObjectsByType<MushroomZombie>(FindObjectsSortMode.None).Where(z => z != null && z.photonView.IsMine && z.gameObject.name.StartsWith("Zombie")))
+        {
+            PhotonNetwork.Destroy(zombie.gameObject);
+        }
+    }
+
+    /// <summary>A place to stand in front of the statue on the peak, on level ground, seeing the spot its gem lies on.</summary>
+    private static Vector3 InFrontOf(ScoutStatue statue)
+    {
+        Vector3 gemAt = statue.gemSpot.position;
+        for (int k = 0; k < 24; k++)
+        {
+            Vector3 beside = Quaternion.Euler(0f, k * 15f, 0f) * statue.transform.forward * 1.7f;
+            if (Physics.Raycast(new Vector3(gemAt.x, gemAt.y + 1.5f, gemAt.z) + beside, Vector3.down, out RaycastHit floor, 6f, HelperFunctions.terrainMapMask) && floor.normal.y > 0.8f
+                && !Physics.CheckSphere(floor.point + Vector3.up * 1.1f, 0.45f, HelperFunctions.terrainMapMask))
+            {
+                return floor.point + Vector3.up * 1.1f;
+            }
+        }
+        return gemAt + statue.transform.forward * 1.7f + Vector3.up;
+    }
+
+    /// <summary>What is in the hand held to the statue: looked at where its box is met first (what is offered there told), then E held until it is in.</summary>
+    private IEnumerator HoldTo(ScoutStatue statue, Action<string, bool> seen)
+    {
+        Character local = Local;
+        Collider box = statue.GetComponentsInChildren<Collider>().FirstOrDefault(c => c.enabled && !c.isTrigger);
+        Vector3 aim = box != null ? box.bounds.center : statue.Center();
+        void Aim()
+        {
+            LookAtPoint(local, aim);
+            ClearZombies();
+        }
+        for (float until = Time.time + 1.2f; Time.time < until;)
+        {
+            Aim();
+            yield return null;
+        }
+        IInteractible met = Interaction.instance.bestInteractable;
+        seen(met != null ? $"{met.GetName()}: {met.GetInteractionText()}" : "nothing", ReferenceEquals(met, statue) && statue.IsConstantlyInteractable(local));
+        yield return null;
+        yield return Tap(Key.E, Mathf.Max(statue.GetInteractTime(local), 0.5f) + 1f, Aim);
+    }
+
     private IEnumerator GemStatueCheck()
     {
         Character local = Local;
@@ -41,15 +91,6 @@ internal sealed partial class Runner
             }
             local.player.EmptySlot(Optionable<byte>.Some((byte)250));
         }
-        // (Ascent 17's zombies wait on the peak: they are taken away as they come, they are not what is tested. Not in
-        // their first frame: the game names them in the next, and fails on one already gone.)
-        void NoZombies()
-        {
-            foreach (MushroomZombie zombie in FindObjectsByType<MushroomZombie>(FindObjectsSortMode.None).Where(z => z != null && z.photonView.IsMine && z.gameObject.name.StartsWith("Zombie")))
-            {
-                PhotonNetwork.Destroy(zombie.gameObject);
-            }
-        }
         Ascents._currentAscent = 17;
         HostOptions.Invalidate();
         Action calm = CalmForMeasuring();
@@ -70,20 +111,8 @@ internal sealed partial class Runner
                 Fail("the statue the gems go in, on the peak", summit == null ? "no summit" : "none");
                 yield break;
             }
-            // In front of it, on level ground, seeing the spot the gem lies on.
-            Vector3 gemAt = statue.gemSpot.position;
-            Vector3? stand = null;
-            for (int k = 0; k < 24 && stand == null; k++)
-            {
-                Vector3 out2 = Quaternion.Euler(0f, k * 15f, 0f) * statue.transform.forward * 1.7f;
-                if (Physics.Raycast(new Vector3(gemAt.x, gemAt.y + 1.5f, gemAt.z) + out2, Vector3.down, out RaycastHit floor, 6f, HelperFunctions.terrainMapMask) && floor.normal.y > 0.8f
-                    && !Physics.CheckSphere(floor.point + Vector3.up * 1.1f, 0.45f, HelperFunctions.terrainMapMask))
-                {
-                    stand = floor.point + Vector3.up * 1.1f;
-                }
-            }
-            yield return WarpOnto(stand ?? gemAt + statue.transform.forward * 1.7f + Vector3.up);
-            NoZombies();
+            yield return WarpOnto(InFrontOf(statue));
+            ClearZombies();
             yield return UntilUp(local);
 
             // The gems and Scout's Honor in a backpack that an explosion chars, everything in it with it.
@@ -140,28 +169,17 @@ internal sealed partial class Runner
                 string look = LookOf(gem);
                 bool black = gem != null && BurnedItems.CookedLevel(gem) == 5;
                 int before = In();
-                // Looked at where its box is met first, then E held until it is in (or 6 s).
-                Collider box = statue.GetComponentsInChildren<Collider>().FirstOrDefault(c => c.enabled && !c.isTrigger);
-                Vector3 aim = box != null ? box.bounds.center : statue.Center();
-                void Aim()
+                bool offered = false;
+                string prompt = "nothing";
+                yield return HoldTo(statue, (said, takes) =>
                 {
-                    LookAtPoint(local, aim);
-                    NoZombies();
-                }
-                for (float until = Time.time + 1.2f; Time.time < until;)
-                {
-                    Aim();
-                    yield return null;
-                }
-                IInteractible met = Interaction.instance.bestInteractable;
-                bool offered = ReferenceEquals(met, statue) && statue.IsConstantlyInteractable(local);
-                string prompt = met != null ? $"{met.GetName()}: {met.GetInteractionText()}" : "nothing";
-                if (slot == 1)
-                {
-                    Screenshot("gemstatue-charred-gem");
-                    yield return null;
-                }
-                yield return Tap(Key.E, Mathf.Max(statue.GetInteractTime(local), 0.5f) + 1f, Aim);
+                    prompt = said;
+                    offered = takes;
+                    if (slot == 1)
+                    {
+                        Screenshot("gemstatue-charred-gem");
+                    }
+                });
                 yield return Wait(4f, () => In() > before && local.data.currentItem == null);
                 Check($"the statue on the peak takes a charred {kinds[slot]} (17)", black && offered && In() == before + 1 && local.data.currentItem == null,
                     $"{look}; looking at it: '{prompt}'; in it and on it {before} -> {In()} ({string.Join(" ", statue.hasAmulets)}), in the hands then: {(local.data.currentItem != null ? local.data.currentItem.GetItemName() : "nothing")}");
@@ -185,7 +203,7 @@ internal sealed partial class Runner
             Item key = local.data.currentItem;
             string keyLook = LookOf(key);
             bool charred = key != null && BurnedItems.CookedLevel(key) == 5 && key.CompareTag("ScoutsHonor");
-            NoZombies();
+            ClearZombies();
             if (key != null)
             {
                 key.StartUsePrimary();

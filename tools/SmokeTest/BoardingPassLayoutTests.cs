@@ -45,6 +45,14 @@ internal sealed partial class Runner
         RectTransform card = pass.ascentDesc.transform.parent as RectTransform;
         // Once the pass has come in (it slides in as it opens).
         yield return new WaitForSecondsRealtime(1.5f);
+        if (MapPicker.Label != null && MapPicker.Total > 1)
+        {
+            // (The mod measures a few of the names only; here all of them.)
+            int longest = Enumerable.Range(0, MapPicker.Total).OrderByDescending(m => MapPicker.Label.GetPreferredValues(MapPicker.Name(m)).x).First();
+            float needed = MapPicker.Label.GetPreferredValues(MapPicker.Name(longest)).x, has = MapPicker.Label.GetComponent<UnityEngine.UI.LayoutElement>().preferredWidth;
+            Check("the map picker's outline has room for the longest of all the maps' names, and not much more", has >= needed && (Plugin.MapBiomes.Value || has <= needed + 6f),
+                $"{MapPicker.Total} maps, the longest '{Plain(MapPicker.Name(longest))}' {needed:0.0}, room for {has:0.0}");
+        }
         try
         {
             // The reward line, on each of the game's ascents.
@@ -187,6 +195,21 @@ internal sealed partial class Runner
                 $"{string.Join(", ", read)}; named otherwise: {(mismatched.Count > 0 ? string.Join(", ", mismatched) : "none")}; longest frame {longestFrame * 1000f:0} ms; fit their outline {fits}, clear of the ascent's text {offText}"
                 + (englishShown ? "" : $"; the game is in {LocalizedText.CURRENT_LANGUAGE}, the letters are its names'"));
             Info("the frames at the boarding pass", $"at rest: {atRest}; while maps are read: {Frames(whileReading)}, {clearsReading} memory clear-ups");
+            if (UltimateAscent.Plugin.FasterLoading.Value)
+            {
+                int number = MapPicker.Number(MapPicker.Picked);
+                MapBundleService.MapBundleData file = GameHandler.GetService<MapBundleService>().m_bundles.FirstOrDefault(each => each.InsideRange(number));
+                bool openBefore = file != null && file.m_loaded;
+                List<float> whileOpening = new List<float>();
+                float opensFrom = Time.realtimeSinceStartup;
+                while (file != null && !file.m_loaded && Time.realtimeSinceStartup - opensFrom < 8f)
+                {
+                    yield return null;
+                    whileOpening.Add(Time.unscaledDeltaTime * 1000f);
+                }
+                Check("the picked map's file is opened while the pass is still open", file != null && file.m_loaded,
+                    $"MAP {number}: {(openBefore ? "it was open already" : $"after {Time.realtimeSinceStartup - opensFrom:0.0} s more; {Frames(whileOpening)}")}");
+            }
             Screenshot("map-picker-biomes");
             yield return new WaitForSecondsRealtime(0.3f);
             LocalizedText.Language language = LocalizedText.CURRENT_LANGUAGE;

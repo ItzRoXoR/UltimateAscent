@@ -1,6 +1,6 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using HarmonyLib;
 using Photon.Pun;
@@ -23,7 +23,8 @@ namespace UltimateAscent.Features;
 /// when the day changes. The host's pick is the map (the host's game loads it); guests do not see the line. On
 /// True Final Ascent's FINAL ASCENT and Builder, which make the map themselves, the line is hidden. With the config's "Map Biomes" on, every map but today's shows its
 /// biomes after its number, by the first letters of their names: "MAP 90 (STMC)" for Shore, Tropics, Mesa, Caldera (read
-/// from the map itself, a moment after it is picked; see <see cref="MapFiles"/>).
+/// from the map itself, a moment after it is picked; see <see cref="MapFiles"/>). In the game's other languages, where such
+/// letters say little, the biomes' names stand over the picker instead (<see cref="ByName"/>).
 /// With the Builder maps pack and True Final Ascent installed, its maps come after the original ones, "Builder: MAP 1"
 /// on (not in a custom run; see <see cref="BuilderMaps"/>): a picked one plays as TFA's FINAL ASCENT on that map, at the
 /// ascent on the pass.
@@ -45,6 +46,22 @@ internal static class MapPicker
     private static TMP_Text label;
     private static LayoutElement labelWidth;
     private static bool? widthWithBiomes;
+    private static LocalizedText.Language widthIn;
+
+    /// <summary>The picked map's biomes by their names, small, over the picker, and how wide the longest of all maps' are.</summary>
+    private static TMP_Text names;
+    private static float namesWidth;
+    private const float NamesSize = 17f;
+    private const float NamesSmallest = 10f;
+
+    /// <summary>What their letters take over the picker, and the room their line needs (a font keeps some below its letters).</summary>
+    private const float NamesHeight = 18f;
+    private const float NamesLine = 30f;
+    private const float NamesBelow = 3f;
+
+    /// <summary>They begin (in a custom run) in line with the ascent's text, and end in line with the die.</summary>
+    private const float NamesLeft = 14f;
+    private const float NamesRight = 4f;
 
     private static bool Russian => LocalizedText.CURRENT_LANGUAGE == LocalizedText.Language.Russian;
 
@@ -126,9 +143,13 @@ internal static class MapPicker
             return builder.Number;
         }
         MapBaker baker = SingletonAsset<MapBaker>.Instance;
-        string scene = baker != null ? baker.GetLevel(map) : "";
-        Match number = Regex.Match(scene ?? "", @"(\d+)$");
-        return number.Success ? int.Parse(number.Value) : map;
+        string scene = (baker != null ? baker.GetLevel(map) : null) ?? "";
+        int from = scene.Length;
+        while (from > 0 && scene[from - 1] >= '0' && scene[from - 1] <= '9')
+        {
+            from--;
+        }
+        return from < scene.Length ? int.Parse(scene.Substring(from)) : map;
     }
 
     /// <summary>
@@ -139,7 +160,7 @@ internal static class MapPicker
 
     internal static string Name(int map)
     {
-        string biomes = Plugin.MapBiomes.Value && map != Today ? Biomes(map) : "";
+        string biomes = Plugin.MapBiomes.Value && !ByName && map != Today ? Biomes(map) : "";
         return biomes.Length > 0 ? Numbered(map) + " (" + biomes + ")" : Numbered(map);
     }
 
@@ -166,13 +187,21 @@ internal static class MapPicker
     };
 
     /// <summary>
+    /// In English a map's biomes are told by the first letters of their names (STMC). In other languages those say little,
+    /// and some biomes share theirs: in Russian К is the Roots and the Caldera. There the names themselves are shown.
+    /// </summary>
+    private static bool ByName => LocalizedText.CURRENT_LANGUAGE != LocalizedText.Language.English;
+
+    /// <summary>
     /// The map's four biomes by the first letters of the names the game shows for them, in its language (Shore,
     /// Tropics, Mesa, Caldera: STMC); "" while the map has not been read (see <see cref="ReadBiomes"/>) or cannot be.
     /// </summary>
-    internal static string Biomes(int map)
+    internal static string Biomes(int map) => BiomesOf(CodeOf(map));
+
+    private static string CodeOf(int map)
     {
         BuilderMaps.Map builder = Builder(map);
-        return BiomesOf(builder != null ? builder.Code : codes.TryGetValue(map, out string code) ? code : null);
+        return builder != null ? builder.Code : codes.TryGetValue(map, out string code) ? code : null;
     }
 
     /// <summary>The biome codes of the maps read so far (null: it could not be read).</summary>
@@ -241,23 +270,29 @@ internal static class MapPicker
     }
 
     /// <summary>The letters for a map's biome code ("STAV"), as <see cref="Biomes"/> shows them; "" for none.</summary>
-    internal static string BiomesOf(string code)
+    internal static string BiomesOf(string code) => new string(NamesOf(code).Select(name => char.ToUpperInvariant(name[0])).ToArray());
+
+    /// <summary>The names for it, as they stand over the picker: without the Shore, the first of every map.</summary>
+    internal static string BiomesNamed(string code) => string.Join(", ", NamesOf(code).Skip(1));
+
+    /// <summary>What the game calls the four parts of a map with this biome code, in its language; none for no such code.</summary>
+    private static string[] NamesOf(string code)
     {
         if (code == null || code.Length != BiomeNames.Length)
         {
-            return "";
+            return new string[0];
         }
-        char[] letters = new char[code.Length];
+        string[] shown = new string[code.Length];
         for (int part = 0; part < code.Length; part++)
         {
             if (!BiomeNames[part].TryGetValue(code[part], out string key))
             {
-                return "";
+                return new string[0];
             }
-            string shown = LocalizedText.GetText(key)?.Trim();
-            letters[part] = char.ToUpperInvariant(string.IsNullOrEmpty(shown) ? key[0] : shown[0]);
+            string text = LocalizedText.GetText(key)?.Trim();
+            shown[part] = string.IsNullOrEmpty(text) ? key : text;
         }
-        return new string(letters);
+        return shown;
     }
 
     internal static void Step(int by)
@@ -282,6 +317,10 @@ internal static class MapPicker
             if (!__runOriginal || ascent >= BoardingPassUi.FinalAscentIndex || !PhotonNetwork.IsMasterClient || Count == 0)
             {
                 return __runOriginal;
+            }
+            if ((ModSave.Get(PickKey) ?? "").StartsWith("b", System.StringComparison.Ordinal))
+            {
+                BuilderMaps.Finish();
             }
             int map = Picked;
             if (map == Today)
@@ -314,6 +353,9 @@ internal static class MapPicker
             if (line == null)
             {
                 line = Make(__instance);
+                // (The last visit's went with its airport.)
+                opening = null;
+                filesOpened = 0;
             }
             onTfaEntry = !RunSettings.IsCustomRun && __instance.ascentIndex >= BoardingPassUi.FinalAscentIndex;
             Refresh();
@@ -326,6 +368,13 @@ internal static class MapPicker
     /// <summary>Only the host picks (the host's game loads the map); a map at all only with the game's rotation there.</summary>
     private static bool Picks => Total > 1 && !onTfaEntry && ChallengeModes.Offered && (!PhotonNetwork.InRoom || PhotonNetwork.IsMasterClient);
 
+    /// <summary>The Builder maps have been read: they are among the maps from now on, on a pass that is open already too.</summary>
+    internal static void MapsCame()
+    {
+        widthWithBiomes = null;
+        Refresh();
+    }
+
     private static void Refresh()
     {
         if (line == null)
@@ -335,30 +384,135 @@ internal static class MapPicker
         line.SetActive(Picks);
         if (label != null)
         {
-            if (labelWidth != null && widthWithBiomes != Plugin.MapBiomes.Value)
+            if (labelWidth != null && (widthWithBiomes != Plugin.MapBiomes.Value || widthIn != LocalizedText.CURRENT_LANGUAGE))
             {
-                widthWithBiomes = Plugin.MapBiomes.Value;
-                labelWidth.preferredWidth = WidestName(label);
+                Measure();
             }
             label.text = Name(Picked);
+            names.text = Plugin.MapBiomes.Value && ByName && Picked != Today ? BiomesNamed(CodeOf(Picked)) : "";
         }
         if (Plugin.MapBiomes.Value && Picks)
         {
             ReadBiomes();
         }
+        OpenFile();
         // At the card's bottom right; in a custom run the Custom Options button is there, so at its bottom left.
         bool custom = RunSettings.IsCustomRun;
         RectTransform rect = (RectTransform)line.transform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(custom ? 0f : 1f, 0f);
         rect.anchoredPosition = new Vector2(custom ? 12f : -12f, 8f);
+        names.alignment = custom ? TextAlignmentOptions.BottomLeft : TextAlignmentOptions.BottomRight;
     }
 
-    /// <summary>As wide as the longest name, so the outline does not jump from map to map.</summary>
+    private static void Measure()
+    {
+        widthWithBiomes = Plugin.MapBiomes.Value;
+        widthIn = LocalizedText.CURRENT_LANGUAGE;
+        labelWidth.preferredWidth = WidestName(label);
+        namesWidth = Plugin.MapBiomes.Value && ByName ? EveryCode.Max(code => names.GetPreferredValues(BiomesNamed(code)).x) : 0f;
+    }
+
+    /// <summary>What the picker takes up of the ascent's card, in its units: its own place, and the one over it for the biomes' names (as wide as any map's).</summary>
+    internal static List<Rect> Takes(RectTransform card)
+    {
+        List<Rect> taken = new List<Rect>();
+        if (line == null || !line.activeSelf || line.transform.parent != card)
+        {
+            return taken;
+        }
+        RectTransform rect = (RectTransform)line.transform;
+        LayoutRebuilder.ForceRebuildLayoutImmediate(rect);
+        taken.Add(BoardingPassUi.Area(rect, card));
+        if (namesWidth > 0f)
+        {
+            Rect over = BoardingPassUi.Area(names.rectTransform, card);
+            float width = Mathf.Min(namesWidth, over.width);
+            taken.Add(new Rect(RunSettings.IsCustomRun ? over.xMin : over.xMax - width, taken[0].yMax, width, NamesHeight));
+        }
+        return taken;
+    }
+
+    /// <summary>The picked map's file is opened once the pick has stood for so long (s): the arrows go past many.</summary>
+    private const float Settled = 1f;
+
+    /// <summary>
+    /// So many at most on each visit to the airport, and none on a computer with less memory (MB) than this: an open file takes up
+    /// half a gigabyte, and the game never closes one again.
+    /// </summary>
+    private const int FilesAhead = 2, MemoryNeeded = 12000;
+
+    private static Coroutine opening;
+    private static int filesOpened;
+
+    /// <summary>
+    /// The maps lie in seven files, and to open one takes over a second. The game opens that with today's map ahead, and another
+    /// one only on the way to its island; so the picked one's is opened while the pass is still open.
+    /// </summary>
+    private static void OpenFile()
+    {
+        if (label == null)
+        {
+            return;
+        }
+        if (opening != null)
+        {
+            label.StopCoroutine(opening);
+            opening = null;
+        }
+        int map = Picked;
+        if (Plugin.FasterLoading.Value && Picks && map != Today && Builder(map) == null && label.isActiveAndEnabled)
+        {
+            opening = label.StartCoroutine(OpenFile(map));
+        }
+    }
+
+    private static IEnumerator OpenFile(int map)
+    {
+        yield return new WaitForSecondsRealtime(Settled);
+        opening = null;
+        int number = Number(map);
+        MapBundleService files = GameHandler.GetService<MapBundleService>();
+        if (files != null && filesOpened < FilesAhead && SystemInfo.systemMemorySize >= MemoryNeeded && files.m_bundles.Any(file => file.InsideRange(number) && !file.m_loaded && !file.m_loading))
+        {
+            filesOpened++;
+            files.LoadBundlesNearestIndex(number);
+        }
+    }
+
+    /// <summary>
+    /// As wide as the longest name, so the outline does not jump from map to map. (There are up to 500 of them, and to measure
+    /// them all held the pass up as it opened: of the maps of a kind it is one of those whose digits take the most room.)
+    /// </summary>
     private static float WidestName(TMP_Text name)
     {
         float Wide(string text) => name.GetPreferredValues(text).x;
-        float letters = Plugin.MapBiomes.Value ? EveryCode.Max(code => Wide("0 (" + BiomesOf(code) + ")")) - Wide("0") : 0f;
-        return Enumerable.Range(0, Mathf.Max(Total, 1)).Select(m => Wide(Numbered(m)) + (m != Today ? letters : 0f)).DefaultIfEmpty(120f).Max() + 4f;
+        float letters = Plugin.MapBiomes.Value && !ByName ? EveryCode.Max(code => Wide("0 (" + BiomesOf(code) + ")")) - Wide("0") : 0f;
+        float[] digits = Enumerable.Range(0, 10).Select(digit => Wide(new string((char)('0' + digit), 8)) / 8f).ToArray();
+        float Digits(int map)
+        {
+            float wide = 0f;
+            for (int left = Number(map); left > 0; left /= 10)
+            {
+                wide += digits[left % 10];
+            }
+            return wide;
+        }
+        IEnumerable<int> Longest(int first, int count) => Enumerable.Range(first, count).OrderByDescending(Digits).Take(3);
+        return new[] { Today }.Concat(Longest(0, Count)).Concat(Longest(Count, BuilderMaps.Count)).Max(m => Wide(Numbered(m)) + (m != Today ? letters : 0f)) + 4f;
+    }
+
+    /// <summary>What the pass would be held up for as it first opens: the die and the outline drawn, the maps put in order.</summary>
+    internal static IEnumerator Prepare()
+    {
+        DieFace();
+        yield return null;
+        PillOutline();
+        yield return null;
+        if (Picks)
+        {
+            NextToRead();
+            Name(Picked);
+        }
     }
 
     private static readonly string[] EveryCode = { "STAV", "STAS", "STMV", "STMS", "SRAV", "SRAS", "SRMV", "SRMS" };
@@ -425,8 +579,26 @@ internal static class MapPicker
         name.raycastTarget = false;
         label = name;
         labelWidth = words.AddComponent<LayoutElement>();
-        labelWidth.preferredWidth = WidestName(name);
-        widthWithBiomes = Plugin.MapBiomes.Value;
+
+        GameObject over = new GameObject("Biomes", typeof(RectTransform));
+        over.transform.SetParent(holder.transform, false);
+        over.AddComponent<LayoutElement>().ignoreLayout = true;
+        RectTransform overRect = (RectTransform)over.transform;
+        overRect.anchorMin = new Vector2(0f, 1f);
+        overRect.anchorMax = Vector2.one;
+        overRect.offsetMin = new Vector2(NamesLeft, -NamesBelow);
+        overRect.offsetMax = new Vector2(-NamesRight, NamesLine - NamesBelow);
+        names = over.AddComponent<TextMeshProUGUI>();
+        names.font = name.font;
+        names.fontSharedMaterial = name.fontSharedMaterial;
+        names.color = name.color;
+        names.alpha = 0.8f;
+        names.enableWordWrapping = false;
+        names.enableAutoSizing = true;
+        names.fontSizeMax = NamesSize;
+        names.fontSizeMin = NamesSmallest;
+        names.raycastTarget = false;
+        Measure();
 
         Chevron(pass, holder.transform, "Next", ">", blue, 1);
         Dice(pass, holder.transform, blue);

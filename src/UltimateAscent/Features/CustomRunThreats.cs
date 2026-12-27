@@ -6,9 +6,9 @@ using UnityEngine.UI;
 namespace UltimateAscent.Features;
 
 /// <summary>
-/// The mod's own switches among the Custom Run screen's threats: the new mobs' (<see cref="NewMobs"/>) and the volcano's
+/// The mod's own switches among the Custom Run screen's threats: the new mobs' (<see cref="NewMobs"/>), the volcano's
 /// eruptions' (the game's own in the Caldera and this mod's in the Kiln and on the Caldera's last stretch: see
-/// <see cref="A17_Hazards"/>). Run settings of the game's own kind (saved, synced and reset as its own, on by default),
+/// <see cref="A17_Hazards"/>) and the Gloom's small spirits' (<see cref="GloomSpirits"/>). Run settings of the game's own kind (saved, synced and reset as its own, on by default),
 /// under numbers its setting type does not use; each after a threat of its group there. In regular runs they count for
 /// nothing (<see cref="Core.Rules.Hazard"/>); in custom runs they hold whatever ascent the screen picks.
 /// </summary>
@@ -16,7 +16,7 @@ internal static class CustomRunThreats
 {
     /// <summary>
     /// The switches, each after the last threat of its biome's group (the beach's urchins, the Tropics' rain, the Alps'
-    /// blizzards, the volcano's rising lava).
+    /// blizzards, the volcano's rising lava), the small spirits after the Gloom's big ghost.
     /// </summary>
     internal static readonly (RunSettings.SETTINGTYPE setting, string key, string english, string russian, RunSettings.SETTINGTYPE after)[] Threats =
     {
@@ -24,10 +24,14 @@ internal static class CustomRunThreats
         ((RunSettings.SETTINGTYPE)91010, "UA_THREAT_SNAKES", "Snakes", "Змеи", RunSettings.SETTINGTYPE.Hazard_Rain),
         ((RunSettings.SETTINGTYPE)91020, "UA_THREAT_GOATS", "Mountain Goats", "Горные козлы", RunSettings.SETTINGTYPE.Hazard_Storm),
         ((RunSettings.SETTINGTYPE)91030, "UA_THREAT_ERUPTIONS", "Eruptions", "Извержения", RunSettings.SETTINGTYPE.Hazard_TheLavaRises),
+        ((RunSettings.SETTINGTYPE)91040, "UA_THREAT_SPIRITS", "Small Spirits", "Маленькие призраки", RunSettings.SETTINGTYPE.Hazard_BigGhost),
     };
 
     /// <summary>The volcano's eruptions, every one of them.</summary>
     internal static RunSettings.SETTINGTYPE Eruptions => Threats[3].setting;
+
+    /// <summary>The Gloom's small spirits that come for the scouts (the game's own, drifting in the fog, are only decoration and stay).</summary>
+    internal static RunSettings.SETTINGTYPE Spirits => Threats[4].setting;
 
     /// <summary>Their run settings, set up with the game's own (before it orders, loads and syncs them).</summary>
     [HarmonyPatch(typeof(RunSettings), nameof(RunSettings.InitializeDefaultValues))]

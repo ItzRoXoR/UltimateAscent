@@ -42,7 +42,7 @@ internal sealed partial class Runner
     private bool miniRunClimb;
 
     private static bool MiniRunAsked(IEnumerable<string> words) => words != null && words.Any(w => w.Equals("minirun", StringComparison.OrdinalIgnoreCase) || w.Equals(MesaWake, StringComparison.OrdinalIgnoreCase)
-        || w.Equals(MiniGems, StringComparison.OrdinalIgnoreCase));
+        || w.Equals(MiniGems, StringComparison.OrdinalIgnoreCase) || w.Equals(MiniFive, StringComparison.OrdinalIgnoreCase) || w.Equals(SpiritSwitch, StringComparison.OrdinalIgnoreCase));
 
     private static bool IsBingBong(Item item) => item != null && (item.itemTags & Item.ItemTags.BingBong) != 0;
 
@@ -57,6 +57,8 @@ internal sealed partial class Runner
         int savedPick = RunSettings.GetValue(CustomRunAscent.Setting, forceGetCustomValue: true);
         int savedMiniRun = RunSettings.GetValue(RunSettings.SETTINGTYPE.MiniRun, forceGetCustomValue: true);
         int savedBiome = RunSettings.GetValue(RunSettings.SETTINGTYPE.MiniRunBiome, forceGetCustomValue: true);
+        int savedClaw = RunSettings.GetValue(RunSettings.SETTINGTYPE.GrappleMode, forceGetCustomValue: true);
+        int savedSpirits = RunSettings.GetValue(UltimateAscent.Features.CustomRunThreats.Spirits, forceGetCustomValue: true);
         Action earlier = customAscentRestore;
         customAscentRestore = () =>
         {
@@ -64,6 +66,9 @@ internal sealed partial class Runner
             RunSettings.SetValue(CustomRunAscent.Setting, savedPick);
             RunSettings.SetValue(RunSettings.SETTINGTYPE.MiniRun, savedMiniRun);
             RunSettings.SetValue(RunSettings.SETTINGTYPE.MiniRunBiome, savedBiome);
+            RunSettings.SetValue(RunSettings.SETTINGTYPE.GrappleMode, savedClaw);
+            RunSettings.SetValue(UltimateAscent.Features.CustomRunThreats.Spirits, savedSpirits);
+            SixSlotBackpack.AsMultiplayer = false;
         };
         Step($"a custom Mini Run from part {MiniRunPart + 1} on ascent {target} (in memory)", () =>
         {
@@ -78,9 +83,15 @@ internal sealed partial class Runner
             RunSettings.SetValue(CustomRunAscent.Setting, CustomRunAscent.ValueOf(target));
             RunSettings.SetValue(RunSettings.SETTINGTYPE.MiniRun, 1);
             RunSettings.SetValue(RunSettings.SETTINGTYPE.MiniRunBiome, MiniRunPart);
+            RunSettings.SetValue(RunSettings.SETTINGTYPE.GrappleMode, AskedFor("grapple") ? 1 : 0);
+            RunSettings.SetValue(UltimateAscent.Features.CustomRunThreats.Spirits, AskedFor(SpiritSwitch) ? 0 : 1);
             pass.UpdateAscent();
         });
         yield return new WaitForSecondsRealtime(1f);
+        if (MiniFiveAsked)
+        {
+            yield return MiniRunFifthScreen(pass);
+        }
         miniRunClimb = RunSettings.IsCustomRun;
         Info("the custom run for the climb", $"custom {RunSettings.IsCustomRun} (was {wasCustom}), ascent {CustomRunAscent.Chosen}, mini run {RunSettings.GetValue(RunSettings.SETTINGTYPE.MiniRun, forceGetCustomValue: true)}, "
             + $"biome {RunSettings.GetValue(RunSettings.SETTINGTYPE.MiniRunBiome, forceGetCustomValue: true)}; before: ascent {savedPick}, mini run {savedMiniRun}, biome {savedBiome}");

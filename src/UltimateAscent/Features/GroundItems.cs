@@ -61,28 +61,18 @@ internal static class GroundItems
     }
 
     /// <summary>
-    /// The host lays out this part of the map's stones and sticks (none if they are switched off): at once behind the
-    /// loading screen (those are handed back), later a little every frame (see <see cref="Piecemeal"/>).
+    /// The host lays out this part of the map's stones and sticks (none if they are switched off), a little every frame
+    /// (see <see cref="Piecemeal"/>): done long before the scouts wake.
     /// </summary>
-    internal static List<PhotonView> Spawn(Transform segment)
+    internal static void Spawn(Transform segment)
     {
-        List<PhotonView> spawned = new List<PhotonView>();
-        if (segment == null || !PhotonNetwork.IsMasterClient || !NewItems.WildOn)
+        if (segment != null && PhotonNetwork.IsMasterClient && NewItems.WildOn)
         {
-            return spawned;
+            Piecemeal.Begin("the stones and sticks", LayOut(segment), () => segment != null && segment.gameObject.activeInHierarchy);
         }
-        if (Piecemeal.Unseen)
-        {
-            Piecemeal.AtOnce(LayOut(segment, spawned.Add));
-        }
-        else
-        {
-            Piecemeal.Begin("the stones and sticks", LayOut(segment, view => Map.LeaveWithThisPart(view)), () => segment != null && segment.gameObject.activeInHierarchy);
-        }
-        return spawned;
     }
 
-    private static IEnumerator LayOut(Transform segment, System.Action<PhotonView> laid)
+    private static IEnumerator LayOut(Transform segment)
     {
         Physics.SyncTransforms();
         // The ground under the game's mushroom patches and berry bushes of this part of the map.
@@ -137,7 +127,7 @@ internal static class GroundItems
                 }
                 taken.Add(ground.point);
                 placed.Add(item);
-                laid(item.photonView);
+                Map.LeaveWithThisPart(item.photonView);
                 count++;
             }
             if (count < PerBiome)
@@ -243,6 +233,7 @@ internal sealed class GroundItemSpawner : MonoBehaviour, ISpawner
             return new List<PhotonView>();
         }
         done = PhotonNetwork.IsMasterClient;
-        return GroundItems.Spawn(transform.parent);
+        GroundItems.Spawn(transform.parent);
+        return new List<PhotonView>();
     }
 }

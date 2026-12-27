@@ -14,6 +14,8 @@ namespace UltimateAscent.Features;
 /// name beside it in the title's white lettering, and the Custom Run screen's click and hover sounds. The host (or a
 /// player alone) ticks them; the other players' passes show the host's boxes, dimmed, and cannot change them. Each row
 /// takes the click over its box and name only, clear of True Final Ascent's light/dark switch at the header's right end.
+/// In most of the game's languages the title is longer than "BOARDING PASS": there they come right after it, and it is made
+/// a little smaller where the header has no room for both.
 /// On ascent 23 and above the Hot Mode box shows ticked and cannot be changed (its name dims): that ascent's own sun
 /// already does it.
 /// </summary>
@@ -23,8 +25,19 @@ internal static class ChallengeModesUi
     private static readonly Vector2 HeaderMin = new Vector2(0.40f, 0.80f);
     private static readonly Vector2 HeaderMax = new Vector2(0.665f, 0.965f);
 
+    /// <summary>Where their room ends with True Final Ascent, whose light/dark switch is before the dashed line.</summary>
+    private const float HeaderEndWithTfa = 0.587f;
+
     private const float LabelSize = 25f;
     private const float BoxSize = 28f;
+    private const float BoxGap = 12f;
+
+    /// <summary>The room kept between the title and the boxes, and the smallest the title and the boxes' names are made for it.</summary>
+    private const float TitleGap = 20f;
+    private const float Smallest = 0.7f;
+
+    private static TMP_Text header;
+    private static float headerSize;
 
     private static GameObject boxes;
     private static Toggle blind;
@@ -55,7 +68,51 @@ internal static class ChallengeModesUi
             {
                 boxes = Make(__instance);
             }
+            if (boxes != null)
+            {
+                SetOut();
+            }
             Show(__instance);
+        }
+    }
+
+    /// <summary>The boxes' names in the game's language, and the boxes clear of the header's title (both may have changed since the pass was last open).</summary>
+    private static void SetOut()
+    {
+        blindLabel.text = Russian ? "СЛЕПОЙ РЕЖИМ" : "BLIND MODE";
+        hotLabel.text = Russian ? "ЖАРКИЙ РЕЖИМ" : "HOT MODE";
+        blindLabel.fontSize = hotLabel.fontSize = LabelSize;
+        RectTransform place = (RectTransform)boxes.transform, card = (RectTransform)place.parent;
+        float At(float part) => Mathf.Lerp(card.rect.xMin, card.rect.xMax, part);
+        float right = At(Compat.Tfa.Present ? HeaderEndWithTfa : HeaderMax.x);
+        float names = Mathf.Max(blindLabel.preferredWidth, hotLabel.preferredWidth), needed = BoxSize + BoxGap + names;
+        SizeHeader(1f);
+        Rect title = BoardingPassUi.TextArea(header, card);
+        float titleEnd = right - needed - TitleGap;
+        if (title.width > 0f && title.xMax > titleEnd)
+        {
+            SizeHeader(Mathf.Max(Smallest, (titleEnd - title.xMin) / title.width));
+            title = BoardingPassUi.TextArea(header, card);
+        }
+        float left = Mathf.Max(At(HeaderMin.x), title.xMax + TitleGap);
+        if (left + needed > right)
+        {
+            blindLabel.fontSize = hotLabel.fontSize = LabelSize * Mathf.Max(Smallest, (right - left - BoxSize - BoxGap) / names);
+        }
+        place.offsetMin = new Vector2(left - At(HeaderMin.x), 0f);
+        place.offsetMax = new Vector2(right - At(HeaderMax.x), 0f);
+    }
+
+    /// <summary>The title in so much of its own size (the game fits it into its place by itself, up to that size).</summary>
+    private static void SizeHeader(float part)
+    {
+        if (header.enableAutoSizing)
+        {
+            header.fontSizeMax = headerSize * part;
+        }
+        else
+        {
+            header.fontSize = headerSize * part;
         }
     }
 
@@ -108,6 +165,8 @@ internal static class ChallengeModesUi
         }
         clickSound = template.sfxClick;
         hoverSound = template.sfxHover;
+        header = title;
+        headerSize = title.enableAutoSizing ? title.fontSizeMax : title.fontSize;
         GameObject holder = new GameObject("UltimateAscentChallenges", typeof(RectTransform));
         RectTransform rect = (RectTransform)holder.transform;
         rect.SetParent(passCard, false);
@@ -123,8 +182,8 @@ internal static class ChallengeModesUi
         // light/dark switch, which a row reaching across would cover and take the click from.
         rows.childForceExpandWidth = false;
         rows.childForceExpandHeight = true;
-        blind = Box(holder.transform, buttonLook, tickLook, title, pass.ascentTitle.color, Russian ? "СЛЕПОЙ РЕЖИМ" : "BLIND MODE", on => ChallengeModes.Blind = on, out blindLabel, out blindBox);
-        hot = Box(holder.transform, buttonLook, tickLook, title, pass.ascentTitle.color, Russian ? "ЖАРКИЙ РЕЖИМ" : "HOT MODE", on => ChallengeModes.Hot = on, out hotLabel, out hotBox);
+        blind = Box(holder.transform, buttonLook, tickLook, title, pass.ascentTitle.color, "Blind Mode", on => ChallengeModes.Blind = on, out blindLabel, out blindBox);
+        hot = Box(holder.transform, buttonLook, tickLook, title, pass.ascentTitle.color, "Hot Mode", on => ChallengeModes.Hot = on, out hotLabel, out hotBox);
         return holder;
     }
 
@@ -139,29 +198,33 @@ internal static class ChallengeModesUi
         return part as RectTransform;
     }
 
-    /// <summary>The header's title ("BOARDING PASS"): the white lettering highest up on the pass.</summary>
+    /// <summary>
+    /// The header's title: the game's own "BOARDING PASS", whatever the language (else the white lettering highest up on the
+    /// pass; the empty text of True Final Ascent's light/dark switch is even higher).
+    /// </summary>
     private static TMP_Text HeaderTitle(BoardingPass pass, RectTransform passCard)
     {
         if (passCard == null)
         {
             return null;
         }
-        return passCard.GetComponentsInChildren<TMP_Text>(true)
-            .Where(t => t.color.r > 0.9f && t.color.g > 0.9f && t.color.b > 0.9f && t != pass.ascentTitle)
-            .OrderByDescending(t => t.rectTransform.position.y)
-            .FirstOrDefault();
+        return passCard.GetComponentsInChildren<LocalizedText>(true).FirstOrDefault(t => t.index == "BOARDINGPASS")?.GetComponent<TMP_Text>()
+            ?? passCard.GetComponentsInChildren<TMP_Text>(true)
+                .Where(t => t.color.r > 0.9f && t.color.g > 0.9f && t.color.b > 0.9f && t != pass.ascentTitle && !string.IsNullOrEmpty(t.text))
+                .OrderByDescending(t => t.rectTransform.position.y)
+                .FirstOrDefault();
     }
 
-    private static Toggle Box(Transform parent, Image buttonLook, Image tickLook, TMP_Text title, Color blue, string text, System.Action<bool> changed, out TMP_Text label, out Image box)
+    private static Toggle Box(Transform parent, Image buttonLook, Image tickLook, TMP_Text title, Color blue, string mode, System.Action<bool> changed, out TMP_Text label, out Image box)
     {
-        GameObject row = new GameObject("UltimateAscent " + text, typeof(RectTransform));
+        GameObject row = new GameObject("UltimateAscent " + mode, typeof(RectTransform));
         row.transform.SetParent(parent, false);
         // The whole row (its box and its name) takes the click, not only the box.
         Image hit = row.AddComponent<Image>();
         hit.color = Color.clear;
         HorizontalLayoutGroup line = row.AddComponent<HorizontalLayoutGroup>();
         line.childAlignment = TextAnchor.MiddleLeft;
-        line.spacing = 12f;
+        line.spacing = BoxGap;
         line.childControlWidth = true;
         line.childControlHeight = true;
         line.childForceExpandWidth = false;
@@ -198,7 +261,6 @@ internal static class ChallengeModesUi
         name.fontSharedMaterial = title.fontSharedMaterial;
         name.color = Color.white;
         name.fontSize = LabelSize;
-        name.text = text;
         name.enableWordWrapping = false;
         name.alignment = TextAlignmentOptions.MidlineLeft;
         name.raycastTarget = false;

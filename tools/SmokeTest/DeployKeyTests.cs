@@ -38,7 +38,89 @@ internal sealed partial class Runner
         public override string ToString() => $"gliding {Glided:0.00} of {Seconds:0.00} s, {Down:0.0} m down, pulled down {Pull:0.0} m/s2, {Stamina * 100f:0.0} stamina used, wind heard {Wind}, sprint blocked {SprintBlocked}, parachute open {Parachute}";
     }
 
-    private static IEnumerator TapC() => Tap(DeployKey.Button);
+    private static IEnumerator TapC() => Tap(KeyOf(OwnKeys.Glider));
+
+    private static IEnumerator TapParachute() => Tap(KeyOf(OwnKeys.Parachute));
+
+    /// <summary>The picture of a key a prompt of the mod's shows, and whether it is the one its action has now.</summary>
+    private static (string shown, bool right) PromptsKey(KeyPrompt prompt, OwnKeys.OwnKey own)
+    {
+        string shown = prompt.Shown ? prompt.made.GetComponentInChildren<InputIcon>(true).GetComponent<TMPro.TMP_Text>().text : "none";
+        return (shown, shown == PictureOf(own.Path));
+    }
+
+    /// <summary>The Glider's key changed on the game's Controls page in mid-climb: the prompt shows it at once, the new one opens it and the old one no longer.</summary>
+    private IEnumerator GliderKeyChangedCheck(Vector3 home)
+    {
+        string usual = OwnKeys.Glider.kept.Value;
+        Key before = KeyOf(OwnKeys.Glider);
+        (string first, bool firstRight) = PromptsKey(DeployKey.prompt, OwnKeys.Glider);
+        List<PauseMenuControlsPage> opened = new List<PauseMenuControlsPage>();
+        RebindsNotWritten.On = true;
+        try
+        {
+            yield return OpenControls(opened);
+            PauseMenuRebindButton row = opened[0] != null ? RowOf(opened[0], OwnKeys.Glider.Name) : null;
+            if (row == null)
+            {
+                Fail("the Glider's row on the Controls page during a climb");
+                yield break;
+            }
+            yield return ChangeKey(row, Key.N);
+        }
+        finally
+        {
+            GUIManager.instance.pauseMenu.SetActive(false);
+            RebindsNotWritten.On = false;
+        }
+        yield return new WaitForSeconds(0.3f);
+        (string now, bool nowRight) = PromptsKey(DeployKey.prompt, OwnKeys.Glider);
+        Screenshot("glider-prompt-other-key");
+        yield return new WaitForSeconds(0.3f);
+        yield return Tap(before);
+        bool byOld = DeployKey.opened != null;
+        yield return Tap(Key.N);
+        bool byNew = DeployKey.opened != null;
+        yield return Tap(Key.N);
+        bool folded = DeployKey.opened == null;
+        // A mouse's side button, of which the game has no picture.
+        OwnKeys.Glider.kept.Value = "<Mouse>/forwardButton";
+        yield return new WaitForSeconds(0.3f);
+        (string side, _) = PromptsKey(DeployKey.prompt, OwnKeys.Glider);
+        TMPro.TMP_Text sideText = DeployKey.prompt.made.GetComponentInChildren<InputIcon>(true).GetComponent<TMPro.TMP_Text>();
+        string letters = sideText.GetParsedText();
+        string lettering = sideText.textInfo.characterCount > 0 ? sideText.textInfo.characterInfo[0].fontAsset.name : "none";
+        bool prompts = lettering == GUIManager.instance.interactPromptText.font.name;
+        Screenshot("glider-prompt-side-button");
+        yield return new WaitForSeconds(0.3f);
+        Vector2 pointer = Mouse.current.position.ReadValue();
+        List<bool> bySide = new List<bool>();
+        for (int press = 0; press < 2; press++)
+        {
+            InputSystem.QueueStateEvent(Mouse.current, new MouseState { position = pointer }.WithButton(MouseButton.Forward));
+            yield return null;
+            yield return null;
+            InputSystem.QueueStateEvent(Mouse.current, new MouseState { position = pointer });
+            yield return new WaitForFixedUpdate();
+            yield return null;
+            bySide.Add(DeployKey.opened != null);
+        }
+        Check("the Glider on a mouse's side button: the prompt says which one, and it opens and folds the Glider", letters.Trim() == "M5" && prompts && bySide[0] && !bySide[1],
+            $"the prompt '{letters}' in {lettering} (the prompts' own {prompts}), from '{side}'; pressed: open {bySide[0]}; again: open {bySide[1]}");
+        OwnKeys.Glider.kept.Value = "None";
+        yield return null;
+        yield return null;
+        bool hidden = !DeployKey.prompt.Shown;
+        OwnKeys.Glider.kept.Value = usual;
+        yield return null;
+        yield return null;
+        Check("the Glider's key changed on the Controls page during the climb: its prompt shows the new one at once, which opens and folds it, and the old one does nothing; without a key there is no prompt",
+            firstRight && nowRight && now != first && !byOld && byNew && folded && hidden && KeyOf(OwnKeys.Glider) == before && PromptsKey(DeployKey.prompt, OwnKeys.Glider).right,
+            $"{before}: prompt {first} right {firstRight}; N: prompt {now} right {nowRight}; pressed: {before} opens it {byOld}, N opens it {byNew} and folds it {folded}; cleared: no prompt {hidden}");
+    }
+
+    /// <summary>The key one of the mod's own actions has right now (C and X unless a check has changed them).</summary>
+    private static Key KeyOf(OwnKeys.OwnKey own) => ((UnityEngine.InputSystem.Controls.KeyControl)InputSystem.FindControl(own.Path)).keyCode;
 
     /// <summary>A key pressed on the keyboard, held for so long and let go, as a player does (the Input System's own events, read where the game reads its keys).</summary>
     private static IEnumerator Tap(Key key, float hold = 0f, Action each = null)
@@ -255,6 +337,7 @@ internal sealed partial class Runner
         yield return BackHome(home);
 
         yield return SpawnIntoHand(gliderItem);
+        yield return GliderKeyChangedCheck(home);
         yield return DropFrom(home, 80f);
         Flight folded = new Flight();
         yield return Fly(folded, 1f);
@@ -470,7 +553,7 @@ internal sealed partial class Runner
         yield return new WaitForSeconds(0.3f);
         Full();
         yield return DropFrom(home, 60f);
-        yield return TapC();
+        yield return TapParachute();
         Flight early = new Flight();
         yield return Fly(early, 0.6f);
         Check("by default C does not open the parachute", !early.Parachute && Left() == AutoParachute.Charges, early.ToString());
@@ -481,19 +564,19 @@ internal sealed partial class Runner
         UltimateAscent.Plugin.ParachuteByKey.Value = true;
         yield return new WaitForSeconds(0.2f);
         Full();
-        yield return TapC();
+        yield return TapParachute();
         bool openStanding = balloons._isParachuteOpen;
         int leftStanding = Left();
         yield return DropFrom(home, 110f);
         Flight long3 = new Flight();
         yield return Fly(long3, 3f);
         int leftFalling = Left();
-        yield return TapC();
+        yield return TapParachute();
         bool opened = balloons._isParachuteOpen;
         int leftOpened = Left();
         Flight carried = new Flight();
         yield return Fly(carried, 0.8f);
-        yield return TapC();
+        yield return TapParachute();
         bool stillOpen = balloons._isParachuteOpen;
         int leftAgain = Left();
         Check("with its setting on the parachute never opens by itself", !openStanding && leftStanding == AutoParachute.Charges && !long3.Parachute && long3.Down > AutoParachute.OpenAfterFall && long3.Seconds > 2f && leftFalling == AutoParachute.Charges,
@@ -518,18 +601,57 @@ internal sealed partial class Runner
             $"first press: {both}; second: {fallen}; {Left()} charges left");
         yield return BackHome(home);
 
+        if (OwnKeys.Parachute.Path != OwnKeys.Glider.Path)
+        {
+            yield return ApartKeysCheck(home, gliderItem, Full, Left);
+        }
+
         // The Glider gliding by itself (its setting off) has no use for C: then it is the parachute's.
         UltimateAscent.Plugin.GliderByKey.Value = false;
         Full();
         yield return DropFrom(home, 60f);
         Flight byItself = new Flight();
         yield return Fly(byItself, 0.8f);
-        yield return TapC();
+        yield return TapParachute();
         Check("the Glider's setting off and the parachute's on: the Glider glides by itself, C opens the parachute", byItself.AllGliding && !byItself.Parachute && balloons._isParachuteOpen && Left() == AutoParachute.Charges - cost,
             $"{byItself}; after C: parachute open {balloons._isParachuteOpen}, {Left()} charges left");
         UltimateAscent.Plugin.GliderByKey.Value = true;
         UltimateAscent.Plugin.ParachuteByKey.Value = false;
         yield return BackHome(home);
+    }
+
+    /// <summary>The parachute with a key of its own: it opens with the Glider folded in the hands, and gliding too, and then folds it.</summary>
+    private IEnumerator ApartKeysCheck(Vector3 home, Item gliderItem, Action full, Func<int> left)
+    {
+        Character local = Local;
+        CharacterBalloons balloons = local.refs.balloons;
+        if (DeployKey.Held(local) == null)
+        {
+            yield return SpawnIntoHand(gliderItem);
+        }
+        full();
+        yield return DropFrom(home, 110f);
+        yield return Fly(new Flight(), 0.4f);
+        yield return TapC();
+        Flight glides = new Flight();
+        yield return Fly(glides, 0.8f, tireless: true);
+        int leftGliding = left();
+        yield return TapParachute();
+        bool opens = balloons._isParachuteOpen, folds = DeployKey.opened == null;
+        Flight under = new Flight();
+        yield return Fly(under, 0.6f);
+        yield return BackHome(home);
+        yield return new WaitForSeconds(0.5f);
+        full();
+        yield return DropFrom(home, 110f);
+        yield return Fly(new Flight(), 0.4f);
+        yield return TapParachute();
+        bool withFolded = DeployKey.Held(local) != null && DeployKey.opened == null && balloons._isParachuteOpen;
+        Check("each with a key of its own: the Glider's opens the Glider only; the parachute's opens the parachute, with the Glider folded in the hands or gliding, and folds it",
+            glides.AllGliding && !glides.Parachute && leftGliding == AutoParachute.Charges && opens && folds && under.Glided == 0f && withFolded,
+            $"the Glider's {KeyOf(OwnKeys.Glider)}: {glides}, {leftGliding} charges left; the parachute's {KeyOf(OwnKeys.Parachute)}: open {opens}, the Glider folded {folds}, then {under}; with it folded: open {withFolded}");
+        yield return BackHome(home);
+        yield return new WaitForSeconds(0.5f);
     }
 
     /// <summary>On a gamepad, which has no C, the Glider opens by itself with the setting on too; back at the keyboard it waits for C again.</summary>

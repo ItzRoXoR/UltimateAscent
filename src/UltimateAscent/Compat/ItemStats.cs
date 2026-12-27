@@ -101,7 +101,7 @@ internal static class ItemStats
             {
                 return false;
             }
-            target ??= AccessTools.Method(AccessTools.TypeByName("ItemStats.ItemStats"), "SetItemPatch");
+            target ??= AccessTools.Method(OtherMods.Find("ItemStats.ItemStats"), "SetItemPatch");
             if (target == null)
             {
                 Plugin.Log.LogWarning("Item Stats: its slot rebuild was not found; it keeps rebuilding every frame.");

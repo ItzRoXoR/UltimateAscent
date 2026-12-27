@@ -57,6 +57,8 @@
     suitcase too heavy for a Mini scout alone does not hurt them. Sea urchins and thorny vines poison no Mini scout, as
     TFA has it, and the Rescue Claw's shorter reach (ascent 15) shrinks and grows with the scout. A scout rolled up into
     TFA's Cactus Ball shows no Auto-Parachute on their back. In TFA's extreme Food Frenzy the Toxic Drink poisons nobody.
+  * **The boarding pass:** changing the ascent does not stutter with TFA any more. At every click it looks for the list of
+    the ascents among all the types of the game and the mods, 45 ms a time; with this mod it finds it at once.
   * **Flash Freeze:** this mod's crabs, snakes and goats freeze too, silent and harmless, and go on where they were when
     it thaws (a frozen crab shatters when touched, as TFA's scorpions do). Meanwhile the Caldera's tide stands still, eruptions
     under way go out and no new ones come, hot rock burns nobody, waterfalls do not push, the Kiln has no hot ash (what was
@@ -96,14 +98,18 @@
     Tropics' waterfalls, the hot springs' steam) stay in sight too.
   * **Arrow traps** are awake for a scout within their reach, 80 m. PeakOptimizer has them sleep from 50 m, and since
     each player's own game decides whether an arrow hits them, whoever had it could not be hit from further away.
+  * **Rocks within 35 m** keep their finest model, as they do without it (see [Fixes to the game](game-fixes.md)).
+    PeakOptimizer has simpler models start much closer to you, so nearly every rock a climber held on to had one, with
+    edges other than the ones they could stand on.
 
   The rest is as its author made it: far-off things are drawn with simpler models (palms from about 40 m; trees on a
   distant mountain disappear; its *TerrainLodBias* setting), the Caldera's lava has no bubbles, small effects beyond about
   50 m are off. Measured, it brings 2–6% more frames a second, nearly all of them from the simpler models.
 * **More Ascents** and **13 Downright Dastardly Ascents** (incl. Continued) — *incompatible* (they would
   fight over the same ascent slots); BepInEx refuses to load Ultimate Ascent next to them.
-* **Russian:** the new items (and the swing and fold prompts) have Russian names; the game's cut items it brings back
-  use the game's own Russian names. Other languages show the English names.
+* **Languages:** in Russian, ascents 9–25 have Russian names and descriptions, and the new items (and the swing and fold
+  prompts) Russian names; the game's cut items it brings back use the game's own. In every other language the ascents are
+  named with the game's own word for them, and the rest is in English.
 * **Six-slot Backpack (single-player):** in solo play the Backpack holds **six items** instead of four, at
   every ascent. It has four orange pouches on its sides (two stacked on each) and no side handles, and
   its own icon; slots 1 and 2 hang in the bag, 3 to 6 in the pouches, and its wheel has a slice for each, laid out

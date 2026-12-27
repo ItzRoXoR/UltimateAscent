@@ -19,7 +19,8 @@ Open the boarding pass at the airport and use the arrows, like vanilla.
   a map at random. Your pick stays for the rest of the day, between climbs and restarts, and goes back to today's
   map when the day changes. The host's pick is the map everyone climbs; guests do not see the arrows. TFA's FINAL
   ASCENT and Builder have mountains of their own: there is no map to pick on them. With **Map Biomes** on ([configuration](configuration.md)), every map but today's shows its biomes by their
-  first letters: **MAP 90 (STMC)** is Shore, Tropics, Mesa and Caldera (R: Roots, A: Alpine, G: the Gloom). The
+  first letters: **MAP 90 (STMC)** is Shore, Tropics, Mesa and Caldera (R: Roots, A: Alpine, G: the Gloom). In the game's
+  other languages the names stand above the picker instead, without the Shore, where every map begins. The
   reward line sits under the ascent's text, clear of the map ("And all previous modifiers." a little closer to the
   text than in the game, to make room for it).
 * **Builder maps** (an optional download, with True Final Ascent): 300 maps built with TFA's Builder, each with the
@@ -42,8 +43,14 @@ Open the boarding pass at the airport and use the arrows, like vanilla.
   ascent adds its own (ascent 17's bee ambushes, the peak's zombies and bees, the Gloom's crows, the Citadel's
   mimics, ascent 25's tornadoes). The screen's **Eruptions** switch (after The Lava Rises, in any custom run): off,
   nothing ever erupts, neither the game's eruptions in the Caldera nor ascent 17's on its last stretch and in the
-  Kiln, nor ascent 25's anywhere else; the Kiln's hot ash (18) comes only once its lava rises, so it stays away with The Lava Rises off. It stays a
+  Kiln, nor ascent 25's anywhere else; the Kiln's hot ash (18) comes only once its lava rises, so it stays away with The Lava Rises off.
+  Its **Small Spirits** switch (after Big Ghost): off, the Gloom's little ghosts leave you alone (from ascent 17 they come for
+  you); they only drift through the fog then, as in the game. It stays a
   custom run: it unlocks and counts nothing. The boarding pass names the picked ascent, and so does the top right of
   the screen during the climb, under "Custom".
+* **Mini Run from the last campfire:** a custom run's Mini Run has a fifth starting place, **BIOME 5**: the last
+  campfire, below the Kiln or the Citadel, whichever the map has. It ends where a climb does: on the Peak, from ascent 8
+  on in the Nadir. The host starts with the [gems](threats-ascent-24.md#scout-statue-gems) of all four parts below, in a
+  Backpack, and from ascent 20 with a Bing Bong in the hand.
 * With **True Final Ascent**, its entries (FINAL ASCENT and, from TFA 3.2 on, the Builder) stay right after your highest
   ascent. TFA's own difficulty dropdown offers ascents 9–25 too, in both.

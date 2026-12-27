@@ -8,6 +8,7 @@ using HarmonyLib;
 using TMPro;
 using UltimateAscent.Compat;
 using UltimateAscent.Core;
+using UltimateAscent.Features;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -89,14 +90,17 @@ internal sealed partial class Runner
             file.SaveOnConfigSet = true;
             foreach (KeyValuePair<ConfigDefinition, ConfigEntryBase> pair in ((IEnumerable<KeyValuePair<ConfigDefinition, ConfigEntryBase>>)file).ToList())
             {
-                pair.Value.BoxedValue = pair.Value.BoxedValue is bool on ? !on : (object)((int)pair.Value.BoxedValue == 3 ? 4 : 3);
+                pair.Value.BoxedValue = pair.Value.BoxedValue switch { bool on => !on, int number => number == 3 ? 4 : 3, _ => "<Keyboard>/k" };
             }
             UltimateAscent.Plugin.EffectIcons.Value = !UltimateAscent.Plugin.EffectIcons.Value;
             UltimateAscent.Plugin.DefaultAscent.SetSerializedValue("5");
-            // (The brightness is the one that stays open.)
-            bool open = UltimateAscent.Plugin.BrightnessBoost.Value == 3;
-            UltimateAscent.Plugin.BrightnessBoost.Value = (int)before[UltimateAscent.Plugin.BrightnessBoost.Definition.ToString()];
-            events -= 2;
+            // (The brightness and the mod's keys are what stays open.)
+            bool open = UltimateAscent.Plugin.BrightnessBoost.Value == 3 && OwnKeys.All.All(key => key.kept.Value == "<Keyboard>/k" && key.Path == "<Keyboard>/k");
+            foreach (ConfigEntryBase free in OwnKeys.All.Select(key => (ConfigEntryBase)key.kept).Append(UltimateAscent.Plugin.BrightnessBoost))
+            {
+                free.BoxedValue = before[free.Definition.ToString()];
+                events -= 2;
+            }
             string byMenu = Changed(before);
             string written = File.ReadAllText(path);
             bool untouched = written == onDisk;
@@ -106,8 +110,8 @@ internal sealed partial class Runner
             file.Reload();
             string byFile = Changed(before);
             File.WriteAllText(path, onDisk);
-            Check("during a climb none of the mod's settings can be changed but the brightness", ConfigLock.Locked && before.Count > 25 && byMenu == "" && byFile == "" && events == 0 && untouched && open,
-                $"{before.Count} settings, the brightness changed {open}; changed as a menu does: {(byMenu == "" ? "none" : byMenu)}; by the file edited and read again: {(byFile == "" ? "none" : byFile)}; {events} change(s) told; the player's file untouched {untouched}{(differs == "" ? "" : ": " + differs)}");
+            Check("during a climb none of the mod's settings can be changed but the brightness and the keys", ConfigLock.Locked && before.Count > 25 && byMenu == "" && byFile == "" && events == 0 && untouched && open,
+                $"{before.Count} settings, the brightness and the keys changed {open}; changed as a menu does: {(byMenu == "" ? "none" : byMenu)}; by the file edited and read again: {(byFile == "" ? "none" : byFile)}; {events} change(s) told; the player's file untouched {untouched}{(differs == "" ? "" : ": " + differs)}");
 
             // The mod's own record of the highest unlocked ascent, and other mods' settings.
             file.SaveOnConfigSet = false;
@@ -219,7 +223,8 @@ internal sealed partial class Runner
                     seen.Add(entry.Definition.ToString());
                     Selectable[] controls = row.m_settingsContentParent.GetComponentsInChildren<Selectable>(true);
                     bool usable = controls.Any(c => c.interactable);
-                    bool said = row.onlyOnMainMenu != null && row.onlyOnMainMenu.activeInHierarchy;
+                    // (A key's row says there which others have the same.)
+                    bool said = row.onlyOnMainMenu != null && row.onlyOnMainMenu.activeInHierarchy && !(OwnKeys.Keeps(entry) && row.onlyOnMainMenu.GetComponentInChildren<TMP_Text>(true).text != ConfigLock.Notice);
                     if (said)
                     {
                         TMP_Text note = row.onlyOnMainMenu.GetComponentInChildren<TMP_Text>(true);

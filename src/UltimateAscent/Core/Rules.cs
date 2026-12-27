@@ -37,7 +37,13 @@ internal static class Rules
     /// <summary>The rule of this ascent applies: the climb is on it or a higher one, and its switch (the host's) is on.</summary>
     internal static bool Enabled(int level)
     {
-        return Plugin.Ready && InRun && ByAscent && Ascents._currentAscent >= level && HostOptions.AscentOn(level);
+        return InRun && Coming(level);
+    }
+
+    /// <summary>The same for the climb whose map is still being loaded: its ascent and settings are known by then.</summary>
+    internal static bool Coming(int level)
+    {
+        return Plugin.Ready && ByAscent && Ascents._currentAscent >= level && HostOptions.AscentOn(level);
     }
 
     /// <summary>

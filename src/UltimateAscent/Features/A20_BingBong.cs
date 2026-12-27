@@ -165,12 +165,13 @@ internal static class A20_BingBong
         Plugin.Log.LogInfo("Ascent 20: a Mini Run past the beach; Bing Bong is in the host's hands.");
     }
 
-    /// <summary>The part a Mini Run starts in, as the game jumps there.</summary>
+    /// <summary>The part a Mini Run starts in, as the game jumps there (to the fifth place: <see cref="MiniRunFifthPlace"/>).</summary>
     internal static Segment MiniRunStart() => RunSettings.GetValue(RunSettings.SETTINGTYPE.MiniRunBiome) switch
     {
         1 => Segment.Tropics,
         2 => Segment.Alpine,
         3 => Segment.Caldera,
+        MiniRunFifthPlace.Value => Segment.TheKiln,
         _ => Segment.Beach,
     };
 

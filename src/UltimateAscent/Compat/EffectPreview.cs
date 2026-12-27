@@ -78,7 +78,7 @@ internal static class EffectPreview
     {
         try
         {
-            Type preview = AccessTools.TypeByName(Ns + "Preview.ItemPreview") ?? throw new MissingMemberException("ItemPreview");
+            Type preview = OtherMods.Find(Ns + "Preview.ItemPreview") ?? throw new MissingMemberException("ItemPreview");
             addStatus = AccessTools.Method(preview, "AddStatus", new[] { typeof(CharacterAfflictions.STATUSTYPE), typeof(float) }) ?? throw new MissingMemberException("ItemPreview.AddStatus");
             clearsCurable = AccessTools.Field(preview, "ClearsCurableStatusOnUse") ?? throw new MissingMemberException("ItemPreview.ClearsCurableStatusOnUse");
             petrifyReduction = AccessTools.Field(preview, "PetrifyReductionOnUse") ?? throw new MissingMemberException("ItemPreview.PetrifyReductionOnUse");
@@ -94,7 +94,7 @@ internal static class EffectPreview
 
     private static MethodBase Method(string type, string name, params Type[] parameters)
     {
-        Type found = AccessTools.TypeByName(Ns + type);
+        Type found = OtherMods.Find(Ns + type);
         return found == null ? null : parameters.Length == 0 ? AccessTools.Method(found, name) : AccessTools.Method(found, name, parameters);
     }
 

@@ -98,6 +98,7 @@ internal sealed partial class Runner
         harmony.CreateClassProcessor(typeof(CrabGlows)).Patch();
         harmony.CreateClassProcessor(typeof(CrabFlashes)).Patch();
         harmony.CreateClassProcessor(typeof(FakeMaxAscent)).Patch();
+        harmony.CreateClassProcessor(typeof(RebindsNotWritten)).Patch();
     }
 
     /// <summary>The random share of a push the game's Character.AddForce gets for one character (after the mod's own changes).</summary>

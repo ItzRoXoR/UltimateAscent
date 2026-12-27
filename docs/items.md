@@ -20,7 +20,7 @@ it like any other item but gives it none of the food changes (no extra stamina, 
 **burned** chalk (cooked three times) can no longer be used. In a **custom run** it has its own
 switch on the Custom Run screen; in regular runs the config's *New Items* switch keeps it out.
 
-**Glider.** It opens when you press **C**, not by itself. Held but not opened it does nothing: you fall as fast as
+**Glider.** It opens when you press **C** (or [the key you choose](configuration.md#keys)), not by itself. Held but not opened it does nothing: you fall as fast as
 with anything else in your hands, and it uses no stamina. Opened, it is the game's Glider. C again folds it, and so do
 landing and putting it away, so every flight takes its own press; you can press C in the air or before you step off.
 Opened a second time in the same flight, it takes 5 stamina at once (more from the game's ascent 6, like all stamina), as
@@ -33,7 +33,8 @@ gamepad, which has no C, it opens by itself as in the game; so it does for every
 it opens by itself (the game's own parachute) and saves you from the fall: 1.4 s after you step off, 1.6 s after
 a jump, 2.1 s after a bounce, or as soon as you have fallen 20 m, whichever comes first (not while you climb, hold
 on or glide). With your *Open Auto-Parachute by Key* setting on (it is off by default) it opens only when you press
-**C** in the air; with the Glider in your hands C is the Glider's. It
+**C** in the air; with the Glider in your hands C is the Glider's, unless you give the two
+[different keys](configuration.md#keys). It
 holds **eight charges**, shown on its slot; from ascent 15 a save takes two, so it saves 8 times below ascent 15
 and 4 times from it. With
 the last charge it is gone; dropped, it keeps its charges. In a **custom run** it has its own switch

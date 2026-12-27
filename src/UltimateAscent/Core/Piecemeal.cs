@@ -35,9 +35,6 @@ internal static class Piecemeal
     /// <summary>For the tests: a search is under way, or waits for its turn (or for its part of the map).</summary>
     internal static bool Busy => searches.Count > 0 || Features.SmoothArrival.Busy;
 
-    /// <summary>The loading screen is up: a search holds nobody up now, and done at once what it lays out is there as the scouts wake.</summary>
-    internal static bool Unseen => LoadingScreenHandler.loading;
-
     /// <summary>Starts with the next frame, and is dropped once it is no longer wanted (its part of the map is gone) or this player is no longer the host.</summary>
     internal static void Begin(string what, IEnumerator search, Func<bool> wanted)
     {
@@ -97,7 +94,7 @@ internal static class Piecemeal
         return true;
     }
 
-    /// <summary>All of a search at once.</summary>
+    /// <summary>For the tests: all of a search at once.</summary>
     internal static void AtOnce(IEnumerator search)
     {
         Stack<IEnumerator> parts = new Stack<IEnumerator>();

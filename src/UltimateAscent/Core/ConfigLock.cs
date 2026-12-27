@@ -10,7 +10,8 @@ namespace UltimateAscent.Core;
 /// The mod's settings can be changed in the main menu and at the airport only. During a climb they stay as they were when
 /// it began, whatever tries to change them (ModConfig's menu, a preset, the file read again): every way goes through the
 /// setting's own setter, which leaves them alone then. Nothing is written to the player's file either.
-/// One stays open: how bright the picture is changes nothing about the climb, and only there does one see it.
+/// How bright the picture is stays open (it changes nothing about the climb, and only there does one see it), and so do the
+/// mod's keys, like the game's own.
 /// </summary>
 internal static class ConfigLock
 {
@@ -28,8 +29,8 @@ internal static class ConfigLock
     /// <summary>One of this mod's own settings.</summary>
     internal static bool Ours(ConfigEntryBase entry) => entry != null && Plugin.Instance != null && entry.ConfigFile == Plugin.Instance.Config;
 
-    /// <summary>One of them that can be changed at any time (<see cref="Features.Brightness"/>).</summary>
-    internal static bool Open(ConfigEntryBase entry) => entry == Plugin.BrightnessBoost;
+    /// <summary>One of them that can be changed at any time (<see cref="Features.Brightness"/>, <see cref="Features.OwnKeys"/>).</summary>
+    internal static bool Open(ConfigEntryBase entry) => entry == Plugin.BrightnessBoost || Features.OwnKeys.Keeps(entry);
 
     /// <summary>The mod's own record in its config (the highest unlocked ascent) is kept during a climb too.</summary>
     internal static void Write<T>(ConfigEntry<T> entry, T value)
@@ -48,7 +49,7 @@ internal static class ConfigLock
     [HarmonyPatch]
     private static class NoChangesDuringAClimb
     {
-        /// <summary>The setter for each kind of value the mod's settings have (yes/no and whole numbers).</summary>
+        /// <summary>The setter for each kind of value the mod's settings have (yes/no and whole numbers; only the keys are texts).</summary>
         private static IEnumerable<MethodBase> TargetMethods()
         {
             return ((IEnumerable<KeyValuePair<ConfigDefinition, ConfigEntryBase>>)Plugin.Instance.Config)

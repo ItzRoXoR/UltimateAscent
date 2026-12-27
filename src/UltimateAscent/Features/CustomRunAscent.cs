@@ -286,6 +286,10 @@ internal sealed class AscentOption : CustomOptionBase
 {
     private const float FadedAlpha = 0.55f;
 
+    /// <summary>Left free at each end of the button, and the most a name's letters are narrowed (%) before they get smaller.</summary>
+    private const float ButtonMargin = 6f;
+    private const float Narrowed = 10f;
+
     private Button button;
     private LocalizedText buttonText;
     private Image buttonImage;
@@ -331,7 +335,10 @@ internal sealed class AscentOption : CustomOptionBase
         }
         if (buttonText != null && buttonText.tmp != null)
         {
-            // The ascents' names are longer than the game's settings: they shrink to fit the button.
+            // The ascents' names are longer than the game's settings («ВОСХОЖДЕНИЕ 18»): they may fill the button (the game
+            // keeps its texts to the middle and squeezes their letters to fit) and shrink where that is not enough.
+            buttonText.tmp.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, ((RectTransform)button.transform).rect.width - 2f * ButtonMargin);
+            buttonText.tmp.characterWidthAdjustment = Narrowed;
             buttonText.tmp.enableAutoSizing = true;
             buttonText.tmp.fontSizeMax = buttonText.tmp.fontSize;
             buttonText.tmp.fontSizeMin = buttonText.tmp.fontSize * 0.6f;

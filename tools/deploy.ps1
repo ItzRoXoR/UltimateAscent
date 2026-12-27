@@ -1,6 +1,8 @@
 <#
 .SYNOPSIS
-  Copies the built UltimateAscent.dll into an r2modman profile (BepInEx\plugins\UltimateAscent).
+  Copies the built UltimateAscent.dll into an r2modman profile: over the copy the manager has installed there, or else to
+  BepInEx\plugins\UltimateAscent. (Never a second one beside the manager's: BepInEx loads only one of two, and with the
+  same version number that was the old test build.)
   Warns about More Ascents / 13DDA in that profile: they cannot run next to Ultimate Ascent.
 .EXAMPLE
   .\tools\deploy.ps1 -Profile FinalAscent
@@ -20,7 +22,11 @@ $conflicts = Get-ChildItem $plugins -Directory | Where-Object { $_.Name -match '
 foreach ($conflict in $conflicts) {
     Write-Warning "$($conflict.Name) is installed in this profile; BepInEx will not load Ultimate Ascent next to it. Disable it in r2modman."
 }
-$target = Join-Path $plugins 'UltimateAscent'
+$installed = Get-ChildItem $plugins -Directory | Where-Object { $_.Name -like '*-UltimateAscent' } |
+    ForEach-Object { Get-ChildItem $_.FullName -Recurse -Filter 'UltimateAscent.dll' } | Select-Object -First 1
+$beside = Join-Path $plugins 'UltimateAscent'
+if ($installed -and (Test-Path $beside)) { throw "Two copies in this profile: $($installed.FullName) and $beside. Remove one first." }
+$target = if ($installed) { $installed.DirectoryName } else { $beside }
 New-Item -ItemType Directory -Force $target | Out-Null
 Copy-Item $dll $target -Force
 Write-Host "Deployed to $target"

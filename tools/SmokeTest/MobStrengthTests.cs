@@ -246,7 +246,8 @@ internal sealed partial class Runner
             yield return null;
             Transform beach = MapHandler.Exists && Singleton<MapHandler>.Instance.segments.Length > 0 ? Singleton<MapHandler>.Instance.segments[0].segmentParent.transform : null;
             bool crabsOff = Crabs.On, snakesOff = Snakes.On, goatsOff = Goats.On;
-            bool shut = !NewMobs.On && !crabsOff && !snakesOff && !goatsOff && Crabs.Spawn(beach).Count == 0 && !Piecemeal.Busy;
+            Crabs.Spawn(beach);
+            bool shut = !NewMobs.On && !crabsOff && !snakesOff && !goatsOff && !Piecemeal.Busy;
             newMobs.Value = newMobsWere;
             HostOptions.Invalidate();
             yield return null;
@@ -442,8 +443,12 @@ internal sealed partial class Runner
                 }
             }
         }
+        WriteBoxes(window.transform, "customrun");
         yield return new WaitForSecondsRealtime(0.3f);
         Screenshot("custom-run-threats");
+        yield return new WaitForSecondsRealtime(0.4f);
+        List<string> crowded = InTheWay(window.transform);
+        Check("nothing on the Custom Run screen lies on anything else", crowded.Count == 0, crowded.Count == 0 ? "none" : string.Join("; ", crowded.Take(12)));
         List<string> results = new List<string>();
         bool right = scorpions != null && window.isOpen;
         foreach ((RunSettings.SETTINGTYPE setting, _, string english, string russian, RunSettings.SETTINGTYPE after) in UltimateAscent.Features.CustomRunThreats.Threats)

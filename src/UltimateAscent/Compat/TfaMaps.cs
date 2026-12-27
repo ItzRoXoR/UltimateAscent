@@ -41,11 +41,11 @@ internal static class TfaMaps
     {
         try
         {
-            Type cache = AccessTools.TypeByName(Ns + "FinalAscentMapCache");
+            Type cache = OtherMods.Find(Ns + "FinalAscentMapCache");
             Type entry = cache != null ? AccessTools.Inner(cache, "Entry") : null;
-            Type setup = AccessTools.TypeByName(Ns + "FinalAscentSetup");
-            Type difficulty = AccessTools.TypeByName(Ns + "FinalAscentDifficulty");
-            Type window = AccessTools.TypeByName(Ns + "FinalAscentSetupWindow");
+            Type setup = OtherMods.Find(Ns + "FinalAscentSetup");
+            Type difficulty = OtherMods.Find(Ns + "FinalAscentDifficulty");
+            Type window = OtherMods.Find(Ns + "FinalAscentSetupWindow");
             entryOf = AccessTools.Method(cache, "EntryOf", new[] { typeof(string) });
             pin = AccessTools.Method(cache, "Pin");
             entrySeed = AccessTools.Field(entry, "Seed");
@@ -59,8 +59,8 @@ internal static class TfaMaps
                 return false;
             }
             // Optional: TFA's own memory check before a start (its Maps page makes it); without it the start goes ahead.
-            Type chain = AccessTools.TypeByName(Ns + "FinalAscentChain");
-            Type toast = AccessTools.TypeByName(Ns + "FinalAscentRunToast");
+            Type chain = OtherMods.Find(Ns + "FinalAscentChain");
+            Type toast = OtherMods.Find(Ns + "FinalAscentRunToast");
             fromLine = chain != null ? AccessTools.Method(chain, "FromLine", new[] { typeof(string) }) : null;
             costOf = chain != null ? AccessTools.Method(chain, "CostOf") : null;
             ramProblem = chain != null ? AccessTools.Method(chain, "RamProblem") : null;

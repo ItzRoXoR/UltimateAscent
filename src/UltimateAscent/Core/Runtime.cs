@@ -12,7 +12,9 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
 {
     private static readonly Action[] Ticks =
     {
+        LatePatches.Tick,
         HostOptions.Publish,
+        LongSounds.Tick,
         WarmUp.Tick,
         QuietCleanup.Tick,
         SmallSavings.Tick,
@@ -21,6 +23,7 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
         FarGeysers.Tick,
         AtRest.Tick,
         ManyAtOnce.Tick,
+        Features.Fixes.SteadyRocks.Tick,
         OwnTrees.Tick,
         SilentLoops.Tick,
         SmoothArrival.Tick,
@@ -81,6 +84,9 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
 
     private readonly bool[] failed = new bool[Ticks.Length];
 
+    /// <summary>The first frame: the game's input system runs, and the mod's own keys can join it.</summary>
+    private void Start() => OwnKeys.Listen();
+
     private void Update()
     {
         if (!Plugin.Ready)
@@ -115,6 +121,7 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
         FarGeysers.GiveBack();
         AtRest.GiveBack();
         ManyAtOnce.GiveBack();
+        Features.Fixes.SteadyRocks.GiveBack();
         OwnTrees.GiveBack();
         SilentLoops.GiveBack();
     }

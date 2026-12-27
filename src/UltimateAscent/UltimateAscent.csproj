@@ -4,7 +4,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>UltimateAscent</AssemblyName>
     <RootNamespace>UltimateAscent</RootNamespace>
-    <Version>1.7.1</Version>
+    <Version>1.7.2</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -37,6 +37,7 @@
     <EmbeddedResource Include="Resources\NativeAlpineSnow.bundle" LogicalName="UltimateAscent.NativeAlpineSnow.bundle" />
     <!-- Unity's own description of a bundle's table of contents, for the bundles made in memory (see Core/GamePrefabs.cs). -->
     <EmbeddedResource Include="Resources\AssetBundle_type.bin" LogicalName="UltimateAscent.AssetBundle_type.bin" />
+    <EmbeddedResource Include="Resources\AudioClip_type.bin" LogicalName="UltimateAscent.AudioClip_type.bin" />
     <!-- A chalk-bag model for the Climbing Chalk, whose prefab only has Unity's placeholder cube. -->
     <EmbeddedResource Include="Resources\ClimbingChalk.obj" LogicalName="UltimateAscent.ClimbingChalk.obj" />
     <EmbeddedResource Include="Resources\ClimbingChalk_palette.png" LogicalName="UltimateAscent.ClimbingChalk_palette.png" />
@@ -72,8 +73,6 @@
     <EmbeddedResource Include="Resources\Goat_bleat_1.wav" LogicalName="UltimateAscent.Goat_bleat_1.wav" />
     <EmbeddedResource Include="Resources\Crab_icon.png" LogicalName="UltimateAscent.Crab_icon.png" />
     <EmbeddedResource Include="Resources\CrabLeg_icon.png" LogicalName="UltimateAscent.CrabLeg_icon.png" />
-    <EmbeddedResource Include="Resources\Crab_pinch_1.wav" LogicalName="UltimateAscent.Crab_pinch_1.wav" />
-    <EmbeddedResource Include="Resources\Crab_pinch_2.wav" LogicalName="UltimateAscent.Crab_pinch_2.wav" />
     <EmbeddedResource Include="Resources\Crab_click_1.wav" LogicalName="UltimateAscent.Crab_click_1.wav" />
     <EmbeddedResource Include="Resources\Crab_click_2.wav" LogicalName="UltimateAscent.Crab_click_2.wav" />
     <EmbeddedResource Include="Resources\Crab_click_3.wav" LogicalName="UltimateAscent.Crab_click_3.wav" />
@@ -115,6 +114,10 @@
       <HintPath>$(ManagedDir)\Zorro.PhotonUtility.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Zorro.UI.Runtime">
+      <HintPath>$(ManagedDir)\Zorro.UI.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Zorro.Settings.Runtime">
       <HintPath>$(ManagedDir)\Zorro.Settings.Runtime.dll</HintPath>
       <Private>false</Private>
@@ -129,6 +132,14 @@
     </Reference>
     <Reference Include="pworld">
       <HintPath>$(ManagedDir)\pworld.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="User" Publicize="true">
+      <HintPath>$(ManagedDir)\User.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="PlatformProviders" Publicize="true">
+      <HintPath>$(ManagedDir)\PlatformProviders.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="PhotonUnityNetworking">
@@ -221,6 +232,10 @@
     </Reference>
     <Reference Include="0Harmony">
       <HintPath>$(BepInExCoreDir)\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="MonoMod.RuntimeDetour">
+      <HintPath>$(BepInExCoreDir)\MonoMod.RuntimeDetour.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>

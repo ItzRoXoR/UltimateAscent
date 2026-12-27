@@ -31,8 +31,8 @@ namespace UltimateAscent.Features;
 /// </list>
 /// A crab is the game's scorpion item underneath (its pick-up, cooking, network and physics, the Bing Bong plush for
 /// players with bug phobia) with the crab's own body, built in code in PEAK's style, its own choice of whom it goes for
-/// and its own sounds: its pinch from the game's own scorpion clicks, its claw clicks (three, never the same twice
-/// running) and its scuttle from the user's claw recordings, made to sound like the game's.
+/// and its own sounds, all from the user's claw recording, made to sound like the game's: its scuttle, and a click of its
+/// claw (three, never the same twice running), heard only when it tries to pinch somebody.
 /// </summary>
 internal static class Crabs
 {
@@ -115,8 +115,7 @@ internal static class Crabs
     private const float CrabsApart = 5f;
 
     // Sounds (the mod's resources).
-    private static readonly string[] PinchResources = { "UltimateAscent.Crab_pinch_1.wav", "UltimateAscent.Crab_pinch_2.wav" };
-    private static readonly string[] ClickResources = { "UltimateAscent.Crab_click_1.wav", "UltimateAscent.Crab_click_2.wav", "UltimateAscent.Crab_click_3.wav" };
+    private static readonly string[] PinchResources = { "UltimateAscent.Crab_click_1.wav", "UltimateAscent.Crab_click_2.wav", "UltimateAscent.Crab_click_3.wav" };
     private const string ScuttleResource = "UltimateAscent.Crab_scuttle.wav";
     private const string IconResource = "UltimateAscent.Crab_icon.png";
     private const string LegIconResource = "UltimateAscent.CrabLeg_icon.png";
@@ -126,10 +125,8 @@ internal static class Crabs
     /// game's own sound for the injury and the hit drowned the snap.
     /// </summary>
     internal const float DamageAfterSnap = 0.15f;
-    internal const float ClickVolume = 1f;
     internal const float ScuttleVolume = 0.2f;
     internal const float PinchReach = 22f;
-    internal const float ClickReach = 16f;
     internal const float ScuttleReach = 12f;
 
     internal static bool On => NewMobs.Allowed(NewMobs.CrabsThreat);
@@ -156,7 +153,6 @@ internal static class Crabs
     internal static List<float> ClimbPlaced = new List<float>();
 
     private static AudioClip[] pinches;
-    private static AudioClip[] clicks;
     private static AudioClip scuttle;
     private static bool soundsLoaded;
 
@@ -275,8 +271,7 @@ internal static class Crabs
         soundsLoaded = true;
         try
         {
-            pinches = PinchResources.Select((r, i) => ClimbingChalkItem.ReadWav(ClimbingChalkModel.Resource(r), "Crab_pinch_" + (i + 1))).ToArray();
-            clicks = ClickResources.Select((r, i) => ClimbingChalkItem.ReadWav(ClimbingChalkModel.Resource(r), "Crab_click_" + (i + 1))).ToArray();
+            pinches = PinchResources.Select((r, i) => ClimbingChalkItem.ReadWav(ClimbingChalkModel.Resource(r), "Crab_click_" + (i + 1))).ToArray();
             scuttle = ClimbingChalkItem.ReadWav(ClimbingChalkModel.Resource(ScuttleResource), "Crab_scuttle");
         }
         catch (System.Exception ex)
@@ -285,27 +280,22 @@ internal static class Crabs
         }
     }
 
-    internal static AudioClip PinchClip()
+    /// <summary>A click of the claw picked at random, never the crab's last one (<paramref name="last"/>, -1 for none; set to this one).</summary>
+    internal static AudioClip PinchClip(ref int last)
     {
         LoadSounds();
-        return pinches != null && pinches.Length > 0 ? pinches[Random.Range(0, pinches.Length)] : null;
-    }
-
-    /// <summary>A claw click picked at random, never the crab's last one (<paramref name="lastClick"/>, -1 for none; set to this one).</summary>
-    internal static AudioClip ClickClip(ref int lastClick)
-    {
-        LoadSounds();
-        if (clicks == null || clicks.Length == 0)
+        if (pinches == null || pinches.Length == 0)
         {
             return null;
         }
-        int next = Random.Range(0, lastClick >= 0 && clicks.Length > 1 ? clicks.Length - 1 : clicks.Length);
-        if (lastClick >= 0 && clicks.Length > 1 && next >= lastClick)
+        bool another = last >= 0 && pinches.Length > 1;
+        int next = Random.Range(0, another ? pinches.Length - 1 : pinches.Length);
+        if (another && next >= last)
         {
             next++;
         }
-        lastClick = next;
-        return clicks[next];
+        last = next;
+        return pinches[next];
     }
 
     internal static AudioClip ScuttleClip
@@ -409,29 +399,18 @@ internal static class Crabs
     }
 
     /// <summary>
-    /// The host's spawn of the beach's crabs (when they live in this climb), spread along the beach and its climb: at once
-    /// behind the loading screen (those are handed back), for a later beach of True Final Ascent's Builder a little every
-    /// frame (see <see cref="Piecemeal"/>).
+    /// The host's spawn of the beach's crabs (when they live in this climb), spread along the beach and its climb, a little
+    /// every frame (see <see cref="Piecemeal"/>): done long before the scouts wake.
     /// </summary>
-    internal static List<PhotonView> Spawn(Transform segment)
+    internal static void Spawn(Transform segment)
     {
-        List<PhotonView> spawned = new List<PhotonView>();
-        if (segment == null || !PhotonNetwork.IsMasterClient || !On || Template == null)
+        if (segment != null && PhotonNetwork.IsMasterClient && On && Template != null)
         {
-            return spawned;
+            Piecemeal.Begin("the crabs", Spawning(segment), () => segment != null && segment.gameObject.activeInHierarchy);
         }
-        if (Piecemeal.Unseen)
-        {
-            Piecemeal.AtOnce(Spawning(segment, spawned.Add));
-        }
-        else
-        {
-            Piecemeal.Begin("the crabs", Spawning(segment, view => Map.LeaveWithThisPart(view)), () => segment != null && segment.gameObject.activeInHierarchy);
-        }
-        return spawned;
     }
 
-    private static IEnumerator Spawning(Transform segment, System.Action<PhotonView> spawned)
+    private static IEnumerator Spawning(Transform segment)
     {
         Physics.SyncTransforms();
         List<Vector3> places = new List<Vector3>();
@@ -447,7 +426,7 @@ internal static class Crabs
             PhotonView madeView = made != null ? made.GetComponent<PhotonView>() : null;
             if (madeView != null)
             {
-                spawned(madeView);
+                Map.LeaveWithThisPart(madeView);
                 count++;
             }
         }
@@ -631,7 +610,8 @@ internal sealed class CrabSpawner : MonoBehaviour, ISpawner
             return new List<PhotonView>();
         }
         done = PhotonNetwork.IsMasterClient;
-        return Crabs.Spawn(transform.parent);
+        Crabs.Spawn(transform.parent);
+        return new List<PhotonView>();
     }
 }
 
@@ -948,23 +928,18 @@ internal sealed class CrabLook : MonoBehaviour
     private Vector3 lastPosition;
     private bool wasAttacking;
     private float snapAt = -10f;
-    private float nextClick;
     private float openIdle;
     private float nextIdleClaw;
     private int cookedShown;
     /// <summary>The shell's renderer: whether the crab was drawn last frame.</summary>
     private Renderer shellLook;
     private AudioSource scuttleSource;
-    private AudioSource voice;
 
     /// <summary>Asleep (nobody within 50 m) and silent: nothing changes about it until somebody comes or it is taken or cooked.</summary>
     private bool quiet;
 
-    /// <summary>For the tests: how loud its scuttle is now (of its full loudness), and its clicks heard.</summary>
+    /// <summary>For the tests: how loud its scuttle is now (of its full loudness).</summary>
     internal float ScuttleLoudness => scuttleSource != null && scuttleSource.isPlaying ? scuttleSource.volume / Crabs.ScuttleVolume : 0f;
-    internal int ClicksHeard { get; private set; }
-    internal AudioClip LastClick { get; private set; }
-    private int lastClick = -1;
     internal bool Facing => Mathf.Abs(Mathf.DeltaAngle(yaw, 0f)) < 20f;
     internal bool Sideways => Mathf.Abs(Mathf.DeltaAngle(yaw, 0f)) > 70f;
     internal bool ShowsLeg => leg != null && leg.activeSelf && crabBody != null && !crabBody.activeSelf;
@@ -1032,19 +1007,10 @@ internal sealed class CrabLook : MonoBehaviour
         shellLook = crabBody != null ? crabBody.GetComponent<Renderer>() : null;
         yaw = 0f;
         nextIdleClaw = Time.time + Random.Range(1f, 5f);
-        nextClick = Time.time + Random.Range(2f, 8f);
-        scuttleSource = Source(Crabs.ScuttleClip, Crabs.ScuttleReach, true);
-        voice = Source(null, Crabs.ClickReach, false);
-    }
-
-    /// <summary>A sound on the crab, through the game's sound-effects mixer, falling away about as the game's sounds do; a loop starts silent.</summary>
-    private AudioSource Source(AudioClip clip, float reach, bool loop)
-    {
-        AudioSource source = Configure(gameObject.AddComponent<AudioSource>(), reach);
-        source.clip = clip;
-        source.loop = loop;
-        source.volume = loop ? 0f : 1f;
-        return source;
+        scuttleSource = Configure(gameObject.AddComponent<AudioSource>(), Crabs.ScuttleReach);
+        scuttleSource.clip = Crabs.ScuttleClip;
+        scuttleSource.loop = true;
+        scuttleSource.volume = 0f;
     }
 
     /// <summary>A sound in the world, through the game's sound-effects mixer, falling away about as the game's sounds do (the Gloom's spirits use it too).</summary>
@@ -1085,9 +1051,11 @@ internal sealed class CrabLook : MonoBehaviour
     /// <summary>For the tests: the last snap's sound.</summary>
     internal static AudioSource LastSnap { get; private set; }
 
+    private int lastClick = -1;
+
     /// <summary>
-    /// The snap, from a sound of its own where the claw is: it plays on when the crab is gone (a crab held falls out of the
-    /// hands as it pinches, a new one appearing on the ground).
+    /// The snap, one click of the claw, from a sound of its own where the claw is: it plays on when the crab is gone (a crab
+    /// held falls out of the hands as it pinches, a new one appearing on the ground).
     /// </summary>
     private void Snap()
     {
@@ -1096,7 +1064,7 @@ internal sealed class CrabLook : MonoBehaviour
             return;
         }
         snapAt = Time.time;
-        AudioClip clip = Crabs.PinchClip();
+        AudioClip clip = Crabs.PinchClip(ref lastClick);
         if (clip == null)
         {
             return;
@@ -1104,23 +1072,13 @@ internal sealed class CrabLook : MonoBehaviour
         GameObject sound = new GameObject("UltimateAscent Crab Snap");
         sound.transform.position = clawTip != null ? clawTip.position : transform.position;
         AudioSource source = Configure(sound.AddComponent<AudioSource>(), Crabs.PinchReach);
-        source.pitch = Random.Range(0.95f, 1.08f);
-        source.PlayOneShot(clip, Crabs.PinchVolume);
+        source.pitch = Random.Range(0.9f, 1.15f);
+        source.clip = clip;
+        source.volume = Crabs.PinchVolume;
+        source.Play();
         Object.Destroy(sound, clip.length / source.pitch + 0.2f);
         LastSnap = source;
         Crabs.PinchSounds++;
-    }
-
-    private void Click(float volume)
-    {
-        AudioClip clip = Crabs.ClickClip(ref lastClick);
-        if (voice != null && clip != null)
-        {
-            voice.pitch = Random.Range(0.9f, 1.15f);
-            voice.PlayOneShot(clip, volume);
-            ClicksHeard++;
-            LastClick = clip;
-        }
     }
 
     private void LateUpdate()
@@ -1272,8 +1230,7 @@ internal sealed class CrabLook : MonoBehaviour
             }
         }
 
-        // Sounds: the scuttle while it moves; a claw click now and then while somebody is about, none while it goes for a
-        // scout or is held (its pinch is then the one snap heard).
+        // The scuttle while it moves. (Its claws make no sound here: only a pinch it tries is heard, see Snap.)
         if (scuttleSource != null && scuttleSource.clip != null)
         {
             float loud = asleep || held ? 0f : Crabs.ScuttleVolume * Mathf.Clamp01(speed / 1.2f), was = scuttleSource.volume, volume = Mathf.MoveTowards(was, loud, dt * 4f);
@@ -1297,32 +1254,7 @@ internal sealed class CrabLook : MonoBehaviour
         if (asleep)
         {
             quiet = !held && !attacking && speed < 0.01f && (scuttleSource == null || !scuttleSource.isPlaying);
-            return;
         }
-        if (held || target != null)
-        {
-            nextClick = now + Random.Range(2f, 5f);
-        }
-        else if (now >= nextClick)
-        {
-            if (SomeoneWithin(12f))
-            {
-                Click(Crabs.ClickVolume);
-            }
-            nextClick = now + Random.Range(5f, 12f);
-        }
-    }
-
-    private bool SomeoneWithin(float range)
-    {
-        foreach (Character scout in Character.AllCharacters)
-        {
-            if (scout != null && Vector3.Distance(scout.Center, transform.position) <= range)
-            {
-                return true;
-            }
-        }
-        return false;
     }
 
     /// <summary>Cooked: a crab leg (cooked, or burnt by this ascent's campfires), its icon a leg's too; quiet.</summary>

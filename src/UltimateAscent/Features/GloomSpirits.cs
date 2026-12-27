@@ -125,7 +125,8 @@ internal static class GloomSpirits
     /// <summary>So long after leaving the ground a landing is no fall yet for the game (seconds).</summary>
     private const float NoFall = 0.45f;
 
-    private static bool On => Rules.Enabled(Lvl.Hazards) && Rules.Hazard(RunSettings.SETTINGTYPE.Hazard_SleepyGloom) && Map.InGloom;
+    /// <summary>In a custom run they have a switch of their own, and without its sleepy fog there are none either.</summary>
+    private static bool On => Rules.Enabled(Lvl.Hazards) && Rules.Hazard(CustomRunThreats.Spirits) && Rules.Hazard(RunSettings.SETTINGTYPE.Hazard_SleepyGloom) && Map.InGloom;
 
     internal static void Reset()
     {

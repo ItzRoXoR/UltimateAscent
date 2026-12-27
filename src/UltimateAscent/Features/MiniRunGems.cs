@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -14,9 +15,15 @@ namespace UltimateAscent.Features;
 /// the gems are the very ones on the skipped parts' statues: the host, who starts the run, wakes up with them in the
 /// inventory, and they are gone from their statues as if picked up there. The gem of the part the run starts in is still
 /// to be found.
+/// <para>Up to three go into the slots. From the fifth place there are four, and with ascent 20's Bing Bong five things to
+/// carry, where the slots and the hand hold four (and what the hand holds beyond the slots is dropped at the first climb):
+/// the host then wears a Backpack with the gems in it, and the slots and the hand are free.</para>
 /// </summary>
 internal static class MiniRunGems
 {
+    /// <summary>The game's Backpack (the item, by its prefab's name).</summary>
+    private const string Pack = "Backpack";
+
     /// <summary>A Mini Run past the beach has just started: the host is owed the gems of the parts before it.</summary>
     private static bool owed;
 
@@ -56,7 +63,7 @@ internal static class MiniRunGems
         }
         owed = false;
         MapHandler map = Singleton<MapHandler>.Instance;
-        List<string> given = new List<string>();
+        List<(Segment part, FakeItem gem)> gems = new List<(Segment, FakeItem)>();
         for (int part = 0; part < (int)start; part++)
         {
             FakeItem gem = GemOf(map.segments[part].segmentParent);
@@ -65,19 +72,59 @@ internal static class MiniRunGems
                 Plugin.Log.LogWarning($"Mini Run: no gem on a statue in the {(Segment)part} of this map.");
                 continue;
             }
-            if (!local.player.AddItem(gem.realItemPrefab.itemID, null, out _))
+            gems.Add(((Segment)part, gem));
+        }
+        bool packed = TooMany(local.player, gems.Count) && WearPack(local.player, gems.Select(g => g.gem.realItemPrefab).ToList());
+        List<string> given = new List<string>();
+        foreach ((Segment part, FakeItem gem) in gems)
+        {
+            if (!packed && !local.player.AddItem(gem.realItemPrefab.itemID, null, out _))
             {
-                Plugin.Log.LogWarning($"Mini Run: no room for the {(Segment)part}'s gem ({gem.realItemPrefab.name}).");
+                Plugin.Log.LogWarning($"Mini Run: no room for the {part}'s gem ({gem.realItemPrefab.name}).");
                 continue;
             }
             FakeItemManager.Instance.photonView.RPC("RPC_FakeItemPickupSuccess", RpcTarget.All, gem.index);
-            given.Add($"{gem.realItemPrefab.name} ({(Segment)part})");
+            given.Add($"{gem.realItemPrefab.name} ({part})");
         }
         if (given.Count > 0)
         {
             local.refs.items.RefreshAllCharacterCarryWeight();
         }
-        Plugin.Log.LogInfo($"Mini Run from the {start}: the gems of the parts before it: {string.Join(", ", given)}.");
+        Plugin.Log.LogInfo($"Mini Run from the {start}: the gems of the parts before it{(packed ? ", in a Backpack" : "")}: {string.Join(", ", given)}.");
+    }
+
+    /// <summary>
+    /// More gems than slots, or more to carry than the slots and the hand hold with what the host is handed besides: ascent
+    /// 20's Bing Bong and Grapple Mode's claw.
+    /// </summary>
+    private static bool TooMany(Player host, int gems)
+    {
+        int others = (Rules.Enabled(Lvl.BingBong) ? 1 : 0) + (RunSettings.GetValue(RunSettings.SETTINGTYPE.GrappleMode) == 1 ? 1 : 0);
+        return gems > host.itemSlots.Length || gems + others > host.itemSlots.Length + 1;
+    }
+
+    /// <summary>
+    /// The game's Backpack on the host's back with these in it, packed before it is put on, so the other players get it
+    /// whole. Not if they have something on their back already: false, and the slots take what they can.
+    /// </summary>
+    private static bool WearPack(Player host, List<Item> things)
+    {
+        if (!host.backpackSlot.IsEmpty() || !ItemDatabase.TryGetItem(Pack, out Item pack) || !(pack is Backpack))
+        {
+            return false;
+        }
+        ItemInstanceData data = new ItemInstanceData(Guid.NewGuid());
+        ItemInstanceDataHandler.AddInstanceData(data);
+        BackpackData inside = data.RegisterNewEntry<BackpackData>(DataEntryKey.BackpackData);
+        if (things.Count > inside.itemSlots.Length)
+        {
+            return false;
+        }
+        for (byte slot = 0; slot < things.Count; slot++)
+        {
+            inside.AddItem(things[slot], null, slot);
+        }
+        return host.AddItem(pack.itemID, data, out _);
     }
 
     /// <summary>The gem on a part's statue (the part is switched off while the scouts are elsewhere).</summary>

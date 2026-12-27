@@ -263,7 +263,7 @@ internal sealed partial class Runner
             bool gameCarried = Carrying();
             PutDown();
             yield return Frames(0.4f, Look);
-            yield return Press(Key.X);
+            yield return Press(KeyOf(OwnKeys.Carry));
             bool offCarried = Carrying();
             PutDown();
             Check("with the setting off E picks an unconscious player up, needles or not, and X does nothing, as in the game", gameCarried && wanted.stuckIn && !offCarried && CarryKey.takeUp.Words == null,
@@ -283,9 +283,9 @@ internal sealed partial class Runner
             Stick(other.Scout, next);
             yield return Aim(next.Center());
             string onNeedle = Has();
-            yield return Press(Key.X);
+            yield return Press(KeyOf(OwnKeys.Carry));
             bool taken = Carrying();
-            yield return Press(Key.X);
+            yield return Press(KeyOf(OwnKeys.Carry));
             Check("X picks the player up with the crosshair on a needle too, and X again puts them down", onNeedle == "a needle" && taken && local.data.carriedPlayer == null && other.Scout.data.carrier == null && !other.Scout.data.isCarried,
                 $"E had {onNeedle}; X: carried {taken}; X again: carried {Carrying()}; the needle still in {next.stuckIn}");
 
@@ -294,11 +294,13 @@ internal sealed partial class Runner
             yield return Aim(other.Scout.GetBodypart(BodypartType.Torso).transform.position);
             string bare = Prompts(), bareHas = Has();
             bool onlyX = !GamesPrompt() && CarryKey.takeUp.Words != null && CarryKey.takeUp.Words == body.GetInteractionText();
+            (string picture, bool rightPicture) = PromptsKey(CarryKey.takeUp, OwnKeys.Carry);
+            Check("the prompt for picking them up shows the key it has", rightPicture, $"{KeyOf(OwnKeys.Carry)}: {picture}");
             Screenshot("carry-key-body");
             yield return null;
             yield return Press(Key.E);
             bool byE = Carrying();
-            yield return Press(Key.X);
+            yield return Press(KeyOf(OwnKeys.Carry));
             bool byX = Carrying();
             Check("an unconscious player is picked up with X and not with E, and the prompt says so", onlyX && !byE && byX, $"E had {bareHas}; {bare}; E: carried {byE}; X: carried {byX}");
             local.refs.items.lastEquippedSlotTime = 0f;
@@ -308,13 +310,13 @@ internal sealed partial class Runner
             bool cornerShown = !GamesPrompt() && CarryKey.takeUp.Words == null && CarryKey.putDown.Words == body.GetInteractionText();
             yield return Press(Key.E);
             bool afterE = Carrying();
-            yield return Press(Key.X);
+            yield return Press(KeyOf(OwnKeys.Carry));
             Check("with slot 4 chosen E does not put them down, X does, and its prompt is there while they are carried", cornerShown && afterE && local.data.carriedPlayer == null && CarryKey.putDown.Words == null,
                 $"{carrying}; E: still carried {afterE}; X: still carried {Carrying()}; then {Prompts()}");
 
             // The game's own quick way, 4, still puts them down.
             yield return Aim(other.Scout.Center);
-            yield return Press(Key.X);
+            yield return Press(KeyOf(OwnKeys.Carry));
             bool before4 = Carrying();
             yield return Press(Key.Digit4);
             Check("4 puts them down at once, as in the game", before4 && !Carrying(), $"carried {before4}, after 4 {Carrying()}");
@@ -324,7 +326,7 @@ internal sealed partial class Runner
             Item lying = PhotonNetwork.InstantiateItemRoom(apple.gameObject.name, new Vector3(local.Center.x + 1f, ground.y + 0.2f, local.Center.z), Quaternion.identity).GetComponent<Item>();
             things.Add(lying.gameObject);
             yield return Aim(other.Scout.Center);
-            yield return Press(Key.X);
+            yield return Press(KeyOf(OwnKeys.Carry));
             local.refs.items.lastEquippedSlotTime = 0f;
             local.refs.items.EquipSlot(Optionable<byte>.Some((byte)3));
             yield return Frames(0.5f);
@@ -341,7 +343,7 @@ internal sealed partial class Runner
             bool gameThem = Carrying() && ReferenceEquals(hand.bestInteractable, body);
             byKey.Value = true;
             yield return Frames(0.2f, Look);
-            yield return Press(Key.X);
+            yield return Press(KeyOf(OwnKeys.Carry));
             Check("carrying them with slot 4 chosen, E gets what the crosshair is on (in the game only them)", nowItem && gameThem && !Carrying(), $"an item: now {nowItem} ({itemPrompts}), in the game them {gameThem}");
             PhotonNetwork.Destroy(lying.gameObject);
 
@@ -350,14 +352,14 @@ internal sealed partial class Runner
             gui.pauseMenu.SetActive(true);
             yield return null;
             yield return null;
-            yield return Tap(Key.X);
+            yield return Tap(KeyOf(OwnKeys.Carry));
             bool inMenu = local.data.carriedPlayer != null;
             gui.pauseMenu.SetActive(false);
             yield return Frames(0.3f, Look);
             down = false;
             yield return Aim(other.Scout.Center);
             string awakePrompts = Prompts();
-            yield return Press(Key.X);
+            yield return Press(KeyOf(OwnKeys.Carry));
             bool whileAwake = local.data.carriedPlayer != null || CarryKey.takeUp.Words != null;
             down = true;
             Check("in a menu X does nothing, nor on a player who is awake", !inMenu && !whileAwake, $"in a menu: carried {inMenu}; awake: carried or offered {whileAwake} ({awakePrompts})");
@@ -398,13 +400,13 @@ internal sealed partial class Runner
                 rule.Patch(AccessTools.Method(typeof(CharacterInteractible), nameof(CharacterInteractible.IsPrimaryInteractible)), postfix: new HarmonyMethod(typeof(Runner), nameof(NobodyCanBeCarried)));
                 yield return Aim(other.Scout.Center);
                 ruled = Prompts();
-                yield return Press(Key.X);
+                yield return Press(KeyOf(OwnKeys.Carry));
                 ruledCarried = Carrying();
                 local.refs.items.lastEquippedSlotTime = 0f;
                 local.refs.items.EquipSlot(Optionable<byte>.None);
                 yield return Frames(0.6f, Look);
                 ruledEmpty = Prompts();
-                yield return Press(Key.X);
+                yield return Press(KeyOf(OwnKeys.Carry));
                 ruledCarried |= Carrying();
             }
             finally
@@ -479,14 +481,14 @@ internal sealed partial class Runner
             {
                 part.Rig.isKinematic = false;
             }
-            yield return Press(Key.X);
+            yield return Press(KeyOf(OwnKeys.Carry));
             bool up = Carrying();
             yield return Frames(1.5f, () => local.data.lookValues = Vector2.zero);
             float apart = Vector3.Distance(other.Scout.Center, local.Center);
             Screenshot("carry-key-carrying");
             yield return FollowPicture("carry-key-on-the-back");
             string whileCarrying = Prompts();
-            yield return Tap(Key.X);
+            yield return Tap(KeyOf(OwnKeys.Carry));
             yield return Frames(1f);
             bool downAgain = !Carrying();
             other.Put(other.Scout.Center);

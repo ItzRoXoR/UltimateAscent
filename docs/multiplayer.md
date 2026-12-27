@@ -12,7 +12,7 @@ for everyone too (see [challenges and cosmetics](challenges-and-cosmetics.md)).
 
 If the host drops out, another player takes over, and the others keep their items (see [fixes to the game](game-fixes.md)).
 
-An unconscious player is picked up onto your back, and put down again, with **X** instead of E, so that E can get at what
+An unconscious player is picked up onto your back, and put down again, with **X** (or [the key you choose](configuration.md#keys)) instead of E, so that E can get at what
 is stuck in them: in the game their body is in the way, and trying to pull out a needle often picks them up instead (in
 44% of tries with the crosshair right on it, in about 70% 15 cm beside it). The prompts show both keys. While you carry
 someone, 4 also puts them down, as in the game. Switched off with *Carry Players with X* (each player's own), and on a

@@ -256,8 +256,22 @@ internal static class BoardingPassUi
                 }
             }
             TightenModifiersLine(__instance);
-            RewardUnderText(__instance);
             RefreshStart(__instance);
+        }
+    }
+
+    /// <summary>Once everything else is on the ascent's card (the map picker, a custom run's ascent): its text and the reward line among them.</summary>
+    [HarmonyPatch(typeof(BoardingPass), nameof(BoardingPass.UpdateAscent))]
+    private static class Arranged
+    {
+        [HarmonyPriority(Priority.Last)]
+        private static void Postfix(BoardingPass __instance)
+        {
+            if (AscentCatalog.Registered)
+            {
+                TextClearOfThePicker(__instance);
+                RewardUnderText(__instance);
+            }
         }
     }
 
@@ -276,6 +290,80 @@ internal static class BoardingPassUi
         {
             description.text = description.text.Replace(GameGap, TightGap);
         }
+    }
+
+    /// <summary>The ascent's text is never made smaller than this to fit, and ends so far from the card's right end where it needs the whole card.</summary>
+    private const float TextSmallest = 0.7f;
+    private const float TextMargin = 22f;
+
+    /// <summary>The pass whose ascent text's own right end and size were noted.</summary>
+    private static BoardingPass textOf;
+    private static Vector2 textEnd;
+    private static float textSize;
+
+    /// <summary>
+    /// The ascent's text clear of what is under it: the map picker, and a custom run's Custom Options button. Where it is, as
+    /// everywhere in English, it stays as the game has it. The longer words of other languages run into them: then the
+    /// empty line in it shrinks, its lines go on to the card's right end, and only if that is not enough they grow smaller.
+    /// </summary>
+    private static void TextClearOfThePicker(BoardingPass pass)
+    {
+        TMP_Text text = pass.ascentDesc;
+        RectTransform card = text != null ? text.transform.parent as RectTransform : null;
+        if (card == null)
+        {
+            return;
+        }
+        if (textOf != pass)
+        {
+            textOf = pass;
+            textEnd = text.rectTransform.offsetMax;
+            textSize = text.fontSize;
+        }
+        text.rectTransform.offsetMax = textEnd;
+        text.fontSize = textSize;
+        List<Rect> taken = MapPicker.Takes(card);
+        if (pass.customOptionsButton != null && pass.customOptionsButton.gameObject.activeSelf && pass.customOptionsButton.transform.parent == card)
+        {
+            taken.Add(Area((RectTransform)pass.customOptionsButton.transform, card));
+        }
+        if (Clear(text, card, taken))
+        {
+            return;
+        }
+        text.text = text.text.Replace(GameGap, TightGap);
+        if (Clear(text, card, taken))
+        {
+            return;
+        }
+        text.rectTransform.offsetMax = textEnd + new Vector2(Mathf.Max(0f, card.rect.xMax - TextMargin - Area(text.rectTransform, card).xMax), 0f);
+        for (float size = textSize - 1f; size >= textSize * TextSmallest && !Clear(text, card, taken); size--)
+        {
+            text.fontSize = size;
+        }
+    }
+
+    /// <summary>None of a text's letters is on one of these places of the card.</summary>
+    private static bool Clear(TMP_Text text, RectTransform card, List<Rect> places)
+    {
+        if (places.Count == 0)
+        {
+            return true;
+        }
+        text.ForceMeshUpdate(true);
+        for (int i = 0; i < text.textInfo.characterCount; i++)
+        {
+            TMP_CharacterInfo letter = text.textInfo.characterInfo[i];
+            if (letter.isVisible)
+            {
+                Rect shown = Between(text.transform.TransformPoint(letter.bottomLeft), text.transform.TransformPoint(letter.topRight), card);
+                if (places.Any(place => place.Overlaps(shown)))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /// <summary>Every frame while the boarding pass is open: re-check the other players' versions.</summary>
@@ -452,7 +540,7 @@ internal static class BoardingPassUi
     }
 
     /// <summary>Where a text's letters are, in another part's units.</summary>
-    private static Rect TextArea(TMP_Text text, RectTransform within)
+    internal static Rect TextArea(TMP_Text text, RectTransform within)
     {
         text.ForceMeshUpdate(true);
         Bounds bounds = text.textBounds;
@@ -460,18 +548,21 @@ internal static class BoardingPassUi
         {
             return Rect.zero;
         }
-        Vector3 min = within.InverseTransformPoint(text.transform.TransformPoint(bounds.min));
-        Vector3 max = within.InverseTransformPoint(text.transform.TransformPoint(bounds.max));
-        return Rect.MinMaxRect(Mathf.Min(min.x, max.x), Mathf.Min(min.y, max.y), Mathf.Max(min.x, max.x), Mathf.Max(min.y, max.y));
+        return Between(text.transform.TransformPoint(bounds.min), text.transform.TransformPoint(bounds.max), within);
     }
 
     /// <summary>Where a part is, in another part's units.</summary>
-    private static Rect Area(RectTransform part, RectTransform within)
+    internal static Rect Area(RectTransform part, RectTransform within)
     {
         Vector3[] corners = new Vector3[4];
         part.GetWorldCorners(corners);
-        Vector3 min = within.InverseTransformPoint(corners[0]);
-        Vector3 max = within.InverseTransformPoint(corners[2]);
+        return Between(corners[0], corners[2], within);
+    }
+
+    /// <summary>The place between two points of the world, in a part's units.</summary>
+    private static Rect Between(Vector3 one, Vector3 other, RectTransform within)
+    {
+        Vector3 min = within.InverseTransformPoint(one), max = within.InverseTransformPoint(other);
         return Rect.MinMaxRect(Mathf.Min(min.x, max.x), Mathf.Min(min.y, max.y), Mathf.Max(min.x, max.x), Mathf.Max(min.y, max.y));
     }
 }

@@ -346,7 +346,7 @@ internal static class A25_AllWeather
     {
         private static MethodBase TargetMethod()
         {
-            Type quiet = Compat.Tfa.Present ? AccessTools.TypeByName("TrueFinalAscent.FinalAscentWindStormQuiet") : null;
+            Type quiet = Compat.Tfa.Present ? Compat.OtherMods.Find("TrueFinalAscent.FinalAscentWindStormQuiet") : null;
             return quiet != null ? AccessTools.PropertyGetter(quiet, "Hushed") : null;
         }
 
@@ -366,7 +366,7 @@ internal static class A25_AllWeather
     {
         private static MethodBase TargetMethod()
         {
-            Type storm = Compat.Tfa.Present ? AccessTools.TypeByName("TrueFinalAscent.FinalAscentWindStorm") : null;
+            Type storm = Compat.Tfa.Present ? Compat.OtherMods.Find("TrueFinalAscent.FinalAscentWindStorm") : null;
             return storm != null ? AccessTools.Method(storm, "HushVanilla") : null;
         }
 

@@ -25,7 +25,7 @@ internal static class PlayersInfo
 
     internal static bool Present => present ??= Chainloader.PluginInfos.ContainsKey(Guid);
 
-    private static System.Type Helper() => AccessTools.TypeByName("PlayersInfo.Helpers.AfflictionTimeHelper");
+    private static System.Type Helper() => OtherMods.Find("PlayersInfo.Helpers.AfflictionTimeHelper");
 
     private static MethodBase FormatTime() => Helper() != null ? AccessTools.Method(Helper(), "FormatTime", new[] { typeof(float) }) : null;
 

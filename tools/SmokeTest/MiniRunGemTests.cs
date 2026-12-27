@@ -16,9 +16,27 @@ internal sealed partial class Runner
     private const string MiniGems = "minigems";
 
     /// <summary>The part the test's Mini Run starts in, as the game's setting numbers them.</summary>
-    private int MiniRunPart => only.Any(w => w.Equals(MiniGems, StringComparison.OrdinalIgnoreCase)) ? 3 : MesaWakeAsked ? 2 : 1;
+    private int MiniRunPart => MiniFiveAsked ? MiniRunFifthPlace.Value : only.Any(w => w.Equals(MiniGems, StringComparison.OrdinalIgnoreCase) || w.Equals(SpiritSwitch, StringComparison.OrdinalIgnoreCase)) ? 3 : MesaWakeAsked ? 2 : 1;
 
     private static bool IsGem(Item item) => item != null && (item.itemTags & Item.ItemTags.ScoutAmulet) != 0;
+
+    /// <summary>The gem on the statue of each of the first four parts, read from the game's own statue spawners.</summary>
+    private List<(string part, FakeItem gem)> GemStatues()
+    {
+        MapHandler map = Singleton<MapHandler>.Instance;
+        List<(string part, FakeItem gem)> statues = new List<(string, FakeItem)>();
+        for (int part = 0; part < 4; part++)
+        {
+            Transform parent = map.segments[part].segmentParent.transform;
+            Peak.PropSpawner_AmuletStatues[] spawners = parent.GetComponentsInChildren<Peak.PropSpawner_AmuletStatues>(true);
+            FakeItem[] all = parent.GetComponentsInChildren<FakeItem>(true).Where(f => IsGem(f.realItemPrefab)).ToArray();
+            Peak.PropSpawner_AmuletStatues used = spawners.FirstOrDefault(s => s.transform.childCount > 0);
+            FakeItem gem = used != null ? used.transform.GetChild(0).GetComponentInChildren<FakeItem>(true) : null;
+            statues.Add((map.segments[part].biome.ToString(), gem));
+            Info($"part {part + 1}, {map.segments[part].biome}", $"statue spawners {spawners.Length}, gems under it {all.Length} ({string.Join(", ", all.Select(f => $"{f.realItemPrefab.name} no. {f.index}, picked up {f.pickedUp}"))}), on the statue: {(gem != null ? gem.realItemPrefab.name : "none")}");
+        }
+        return statues;
+    }
 
     /// <summary>
     /// The gems on the map, read from the game's own statue spawners part by part: the ones of the parts before the start are
@@ -35,19 +53,14 @@ internal sealed partial class Runner
         Character local = Local;
         MapHandler map = Singleton<MapHandler>.Instance;
         int start = MiniRunPart;
-        List<(string part, FakeItem gem)> statues = new List<(string, FakeItem)>();
-        for (int part = 0; part < 4; part++)
-        {
-            Transform parent = map.segments[part].segmentParent.transform;
-            Peak.PropSpawner_AmuletStatues[] spawners = parent.GetComponentsInChildren<Peak.PropSpawner_AmuletStatues>(true);
-            FakeItem[] all = parent.GetComponentsInChildren<FakeItem>(true).Where(f => IsGem(f.realItemPrefab)).ToArray();
-            Peak.PropSpawner_AmuletStatues used = spawners.FirstOrDefault(s => s.transform.childCount > 0);
-            FakeItem gem = used != null ? used.transform.GetChild(0).GetComponentInChildren<FakeItem>(true) : null;
-            statues.Add((map.segments[part].biome.ToString(), gem));
-            Info($"part {part + 1}, {map.segments[part].biome}", $"statue spawners {spawners.Length}, gems under it {all.Length} ({string.Join(", ", all.Select(f => $"{f.realItemPrefab.name} no. {f.index}, picked up {f.pickedUp}"))}), on the statue: {(gem != null ? gem.realItemPrefab.name : "none")}");
-        }
+        List<(string part, FakeItem gem)> statues = GemStatues();
         string[] Slots() => local.player.itemSlots.Select(s => s.IsEmpty() ? "-" : s.prefab.name).ToArray();
         string[] expected = statues.Take(start).Select(s => s.gem != null ? s.gem.realItemPrefab.name : "?").ToArray();
+        if (AskedFor("grapple"))
+        {
+            yield return MiniRunClawCheck(expected, statues.Take(start).Select(s => s.gem).ToArray());
+            yield break;
+        }
         string[] slots = Slots();
         Check($"a Mini Run from part {start + 1} gives the host the {start} gem(s) of the parts before it, the ones on this map's statues there",
             map.currentSegment == start && expected.All(e => e != "?") && expected.Distinct().Count() == start && slots.Take(start).SequenceEqual(expected) && slots.Skip(start).All(s => s == "-" || s == "BingBong"),
@@ -80,5 +93,25 @@ internal sealed partial class Runner
                 held != null ? $"{held.name} ('{held.GetItemName()}')" : "nothing");
         }
         Info("the slots after taking each in the hand", string.Join(", ", Slots()));
+    }
+
+    /// <summary>With "grapple" as well: Grapple Mode's claw and Bing Bong (20) beside the fourth part's three gems are five things, so the gems are in a Backpack.</summary>
+    private IEnumerator MiniRunClawCheck(string[] expected, FakeItem[] gems)
+    {
+        Player player = Local.player;
+        bool Has(Func<Item, bool> which) => player.itemSlots.Any(s => !s.IsEmpty() && which(s.prefab));
+        bool Claw(Item item) => item.gameObject.name == RunSettings.GRAPPLE_MODE_ITEM;
+        for (float until = Time.time + 25f; Time.time < until && !(Has(IsBingBong) && Has(Claw));)
+        {
+            yield return null;
+        }
+        yield return new WaitForSeconds(1f);
+        string packed = NamesIn(player.backpackSlot.IsEmpty() ? null : player.backpackSlot.data);
+        Check("three gems, Bing Bong and Grapple Mode's claw: the gems are in a Backpack, the other two in the slots, nothing only in the hand (20)",
+            packed.StartsWith(string.Join(", ", expected) + ", -", StringComparison.Ordinal) && Has(IsBingBong) && Has(Claw) && player.itemSlots.Count(s => s.IsEmpty()) == 1 && player.tempFullSlot.IsEmpty()
+            && gems.All(g => g != null && g.pickedUp),
+            $"on the back {packed}; in the slots {string.Join(", ", player.itemSlots.Select(s => s.IsEmpty() ? "-" : s.prefab.gameObject.name))}; only in the hand {(player.tempFullSlot.IsEmpty() ? "nothing" : player.tempFullSlot.prefab.gameObject.name)}");
+        Screenshot("minirun-claw");
+        yield return new WaitForSeconds(1f);
     }
 }

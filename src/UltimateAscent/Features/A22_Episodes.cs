@@ -38,7 +38,7 @@ internal static class A22_Episodes
     private const float BurstPush = 600f;
 
     /// <summary>The game's spore burst (a Shroomberry's), its look only: what it does is this burst's own, weaker.</summary>
-    private const string BurstLook = "VFX_SporeExploExploEdibleSpawn_NoKnockback";
+    internal const string BurstLook = "VFX_SporeExploExploEdibleSpawn_NoKnockback";
 
     /// <summary>The scout the burst comes from is tossed up half as hard as by a Shroomberry's (100).</summary>
     private const float BurstToss = 50f;
@@ -202,7 +202,7 @@ internal static class A22_Episodes
         {
             return burstTemplate;
         }
-        GameObject prefab = Resources.Load<GameObject>(BurstLook);
+        GameObject prefab = QuickStart.Fetched(BurstLook, out GameObject ahead) ? ahead : Resources.Load<GameObject>(BurstLook);
         if (prefab == null)
         {
             return null;

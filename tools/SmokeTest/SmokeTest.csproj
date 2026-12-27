@@ -49,6 +49,10 @@
       <HintPath>$(ManagedDir)\Zorro.Settings.Runtime.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.TextCoreFontEngineModule">
+      <HintPath>$(ManagedDir)\UnityEngine.TextCoreFontEngineModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Zorro.UI.Runtime">
       <HintPath>$(ManagedDir)\Zorro.UI.Runtime.dll</HintPath>
       <Private>false</Private>
