@@ -9,20 +9,22 @@ namespace UltimateAscent.Features;
 
 /// <summary>
 /// Ascent 18: hot ash fills the Kiln once a minute. From the moment its lava starts to rise, every 60 s the
-/// ground rumbles and the ash comes in over 5 s, fills the Kiln for 15 s, burning everyone in it for 3 heat a
-/// second (45 in all) (as it lands from ascent 14 on; below 14 without that ascent's boost), and clears again within 2 s.
+/// ground rumbles and the ash comes in over 5 s, fills the Kiln for 10 s (the user, 2026-12-28; 15 s until 1.7.2), burning
+/// everyone in it for 3 heat a second (30 in all) (as it lands from ascent 14 on; below 14 without that ascent's boost), and
+/// clears again within 2 s.
 /// Everyone gets it at the same moment: it keeps the time of the lava's rise, which the game keeps the same
 /// for everyone. Scouts still in the Caldera are not in it. At the top of the Kiln (as high as its lava ever
-/// rises, or higher) it does not burn. Within 3 m of a petrifying stone it neither shows nor burns: the
-/// haze clears within half a second and the smoke and flakes around fade. Each scout sees it around themselves: dark smoke
-/// billowing and ash flakes drifting down (the game's cooking smoke, made big and dark), and the air grown
-/// hazy from 3 m on (the game's fog sphere, the rising fog's, ash grey; while True Final Ascent's Ice Fog has
-/// the sphere, the smoke and the flakes still show). While its Flash Freeze holds, there is no ash.
+/// rises, or higher) it does not burn. Within 4 m of a petrifying stone (the user, 2026-12-28; 3 m until 1.7.2) it neither
+/// shows nor burns: the haze clears within half a second and the smoke and flakes around fade. Each scout sees it around
+/// themselves: dark smoke billowing and ash flakes drifting down (the game's cooking smoke, made big and dark), and the air
+/// grown hazy: clear for 10 m, by 15 m half is hidden, from 20 m on all but the glow of the lava (the game's rising fog, ash
+/// grey; while True Final Ascent's Ice Fog draws with that, the smoke and the flakes still show). While its Flash Freeze
+/// holds, there is no ash.
 /// </summary>
 internal static class KilnAsh
 {
     internal const float Period = 60f;
-    internal const float Seconds = 15f;
+    internal const float Seconds = 10f;
     internal const float WarningSeconds = 5f;
     internal const float ClearingSeconds = 2f;
 
@@ -44,7 +46,7 @@ internal static class KilnAsh
     private const string HeatSource = "kiln ash";
 
     /// <summary>Within this distance of a petrifying stone (from any part of the scout) the ash neither shows nor burns.</summary>
-    internal const float StoneShelter = 3f;
+    internal const float StoneShelter = 4f;
 
     /// <summary>How quickly the haze clears and comes back when a scout steps up to a petrifying stone or away from it.</summary>
     private const float ShelterFadeSeconds = 0.5f;
@@ -58,7 +60,7 @@ internal static class KilnAsh
     private static float freezeFade;
     private static ParticleSystem.Particle[] fading;
 
-    /// <summary>The local scout is within 3 m of a petrifying stone, where the ash neither shows nor burns.</summary>
+    /// <summary>The local scout is within 4 m of a petrifying stone, where the ash neither shows nor burns.</summary>
     internal static bool Sheltered { get; private set; }
 
     private static LavaRising lava;
@@ -70,23 +72,16 @@ internal static class KilnAsh
     private static bool weActivated;
     private static float lastPhase = -1f;
 
-    private sealed class Saved
-    {
-        internal float enable;
-        internal float size;
-        internal float reveal;
-        internal Vector3 point;
-    }
-
-    private static Saved saved;
-
     /// <summary>How thick the ash is drawn on this game right now, 0 to 1.</summary>
     internal static float Drawn { get; private set; }
 
-    /// <summary>The ash is drawn with the fog sphere right now (its colour is the ash's, see <see cref="FogSphereRules"/>).</summary>
+    /// <summary>The ash is drawn with the rising fog right now (its colour and how thick it is: see <see cref="FogSphereRules"/>).</summary>
     internal static bool Drawing => Drawn > 0f && sphere != null && !Compat.Tfa.IceFogDrawing;
 
     private static bool On => Rules.Enabled(Lvl.ExtremeWeather) && Map.InVolcanoKiln;
+
+    /// <summary>The fog the ash is drawn with (for the tests).</summary>
+    internal static FogSphere DrawnWith => sphere;
 
     /// <summary>Smoke particles alive around the view (for the tests).</summary>
     internal static int SmokeParticles => (smoke != null ? smoke.particleCount : 0) + (flakes != null ? flakes.particleCount : 0);
@@ -101,7 +96,6 @@ internal static class KilnAsh
         sphere = null;
         weActivated = false;
         lastPhase = -1f;
-        saved = null;
         Drawn = 0f;
         stones = null;
         stoneSet.Clear();
@@ -275,7 +269,7 @@ internal static class KilnAsh
     /// <summary>Seconds into the ash's minute, or -1 while it does not run (ascent 18's rule off, or the lava not rising).</summary>
     internal static float Phase => On ? ClockPhase : -1f;
 
-    /// <summary>The ash burns right now (its 15 s at the end of each minute).</summary>
+    /// <summary>The ash burns right now (its 10 s at the end of each minute).</summary>
     internal static bool Burning => Phase >= Period - Seconds && !Compat.Tfa.FreezeHolds;
 
     private static float Thickness(float phase)
@@ -470,54 +464,82 @@ internal static class KilnAsh
         }
     }
 
-    /// <summary>The fog sphere is switched on while the ash is drawn (it is off in the Kiln), and back off after.</summary>
+    /// <summary>
+    /// The rising fog, which the ash is drawn with, is switched on for it (it is off in the Kiln), and back off after. While True
+    /// Final Ascent's Ice Fog draws with it, it stays as it is.
+    /// </summary>
     private static void Sphere()
     {
-        if (Drawn > 0f && !Compat.Tfa.IceFogDrawing)
+        if (Compat.Tfa.IceFogDrawing)
+        {
+            return;
+        }
+        if (Drawn > 0f)
         {
             if (sphere == null)
             {
-                sphere = WholeMap.Any<FogSphere>();
+                sphere = FogSphereRules.Rising();
             }
-            if (sphere != null && saved == null)
+            if (sphere != null && !sphere.gameObject.activeSelf)
             {
-                saved = new Saved { enable = sphere.ENABLE, size = sphere.currentSize, reveal = sphere.REVEAL_AMOUNT, point = sphere.fogPoint };
-                if (!sphere.gameObject.activeSelf)
+                sphere.gameObject.SetActive(true);
+                weActivated = true;
+                // (Its own update comes a frame later: until then it would show what it was last drawn with.)
+                if (sphere.rend != null)
                 {
-                    sphere.gameObject.SetActive(true);
-                    weActivated = true;
+                    sphere.SetSharderVars();
                 }
             }
-            return;
         }
-        if (sphere != null && saved != null)
+        else if (weActivated)
         {
-            sphere.ENABLE = saved.enable;
-            sphere.currentSize = saved.size;
-            sphere.REVEAL_AMOUNT = saved.reveal;
-            sphere.fogPoint = saved.point;
-            if (weActivated)
+            weActivated = false;
+            // (Unless the game itself has gone on to a part of the map with its fog meanwhile.)
+            if (sphere != null && FogSphereRules.SwitchedOff)
             {
                 sphere.gameObject.SetActive(false);
             }
         }
-        saved = null;
-        weActivated = false;
     }
 
-    /// <summary>Drawn around the camera: clear air close by, the ash beyond, as thick as it is right now.</summary>
+    /// <summary>
+    /// Drawn around the camera: clear air close by, the ash beyond. Only while the game hands the fog's values on to the shaders: to
+    /// everything else the rising fog stays as the game left it, and none of its sounds play.
+    /// </summary>
     [HarmonyPatch(typeof(FogSphere), nameof(FogSphere.SetSharderVars))]
     private static class AroundTheView
     {
-        private static void Prefix(FogSphere __instance)
+        internal struct Own
         {
+            internal bool taken;
+            internal Vector3 point;
+            internal float size;
+            internal float enable;
+            internal float reveal;
+        }
+
+        private static void Prefix(FogSphere __instance, out Own __state)
+        {
+            __state = default;
             if (Drawing && __instance == sphere && MainCamera.instance != null)
             {
+                __state = new Own { taken = true, point = __instance.fogPoint, size = __instance.currentSize, enable = __instance.ENABLE, reveal = __instance.REVEAL_AMOUNT };
                 __instance.fogPoint = MainCamera.instance.transform.position;
                 __instance.currentSize = ClearAir;
                 // Never quite 1: the game's own fog chills only at full strength.
                 __instance.ENABLE = 0.999f * Drawn;
                 __instance.REVEAL_AMOUNT = 0f;
+            }
+        }
+
+        private static void Postfix(FogSphere __instance, Own __state)
+        {
+            if (__state.taken)
+            {
+                __instance.fogPoint = __state.point;
+                __instance.currentSize = __state.size;
+                __instance.ENABLE = __state.enable;
+                __instance.REVEAL_AMOUNT = __state.reveal;
             }
         }
     }

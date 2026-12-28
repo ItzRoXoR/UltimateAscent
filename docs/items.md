@@ -77,25 +77,25 @@ switch among the Custom Run screen's mystical items; in regular runs the config'
 
 **Lanterns.** On every ascent the Lantern turns up in the suitcases of the Shore, the Tropics, the Roots, the
 Alpine and the Mesa, and nowhere else (the game: only the Tropics' and the Alpine's), and in the Alpine's Explorer's
-Luggage. In the Alpine two turn up on average (see the Alpine's loot below); in the Shore's, the Tropics' and the
+Luggage. In the Alpine 1.5 turn up on average (see the Alpine's loot below); in the Shore's, the Tropics' and the
 Roots' suitcases half as often as in the game's Alpine (Epic), in the Mesa's a third.
-In the Gloom a lit lamp (the Faerie Lantern, the Torch and the Candle too) or a burning Portable Stove also lets you
-see farther in its fogs: 4 m instead of 2 m in the white one a small spirit leaves you in (from ascent 17), and 9 m
-instead of 4 m in the upper one (from 18).
+In the Gloom a lit lamp (the Faerie Lantern, the Torch and the Candle too), a burning Portable Stove or a scout glowing
+from a Weird Shroom also lets you see farther in its fogs: 4 m instead of 2 m in the white one a small spirit leaves you
+in (from ascent 17), and 9 m instead of 4 m in the upper one (from 18).
 
-**The Alpine's loot.** On every ascent the whole Alpine, every suitcase opened, holds on average **4 Portable
-Stoves, 2 Lanterns, 7 Heat Packs, 4 Fortified Milks and 3 Torches** (the game: about 1, 1.4, 6.5, 1.4 and none;
-before this, about 0.65 Torches), whatever the map: their odds in the Alpine's suitcases are worked out from that map's own
-suitcases (how many there are, how many items each holds, ascent 10's lighter ones). A suitcase holds as many items
-as before, so the Alpine's other items turn up about a quarter less often. The **Explorer's Luggage** in the Alpine holds these four too, each at its rarity's weight as
-the game weighs items (with the Torch, which goes wherever the Lantern does): a Heat Pack is in about 4 in 10 of them,
-each of the others in about 1 in 12 to 1 in 16. The **Ancient Luggage** in the Alpine gives the **Faerie Lantern** and the
-**Cure-All** twice as often a pick as the game's (the rest keep their odds against each other). Elsewhere the
-suitcases are the game's. In a climb of True Final Ascent's Builder each Alpine block holds that much, and one made larger
-as many times more as it has more suitcases.
+**The Alpine's loot.** On every ascent the whole Alpine, every suitcase opened, holds on average **3 Portable Stoves,
+1.5 Lanterns, 7 Heat Packs, 3 Fortified Milks and 2.25 Torches** (the game: about 1, 1.5, 7, 1.5 and none), whatever
+the map: their odds in the Alpine's suitcases are worked out from that map's own suitcases (how many there are, how
+many items each holds, ascent 10's lighter ones). A suitcase holds as many items as before, so the Alpine's other
+items turn up about a fifth less often. The **Explorer's Luggage** in the Alpine holds these four too, each at its
+rarity's weight as the game weighs items (with the Torch, which goes wherever the Lantern does): a Heat Pack is in
+about 4 in 10 of them, each of the others in about 1 in 12 to 1 in 16. The **Ancient Luggage** in the Alpine gives the
+**Faerie Lantern** and the **Cure-All** twice as often a pick as the game's (the rest keep their odds against each
+other). Elsewhere the suitcases are the game's. In a climb of True Final Ascent's Builder each Alpine block holds that
+much, and one made larger as many times more as it has more suitcases.
 
 **Torch.** The game's Torch (three hang in the Mesa's Tomb) turns up in suitcases on every ascent wherever
-the Lantern does, at the same weight in each of them (half the Lantern's Epic weight), but in the Alpine three on
+the Lantern does, at the same weight in each of them (half the Lantern's Epic weight), but in the Alpine 2.25 on
 average (see the Alpine's loot). It is a weapon too: lit, the second use button (right
 mouse) swings it like the Stick (33% stamina) and knocks down every scout and zombie it reaches for **2 s**;
 the scouts it hits take **10 heat** (20 from ascent 15), zombies none. A swing burns 4 s of its 40 s of fuel,
@@ -103,16 +103,21 @@ so a full Torch gives 10 swings, 40 s of light or a mix; unlit it cannot swing. 
 Lantern: 2.5 cold a second off the scouts within 4.5 m (2 from ascent 15). Lit in your hands it keeps the
 Gloom's ghost away like a lit bell tower: a ghost hunting you or anyone within 4.5 m of it is pushed back out
 of blast range and cannot arm (below ascent 17 the push also burns it, as the bell towers do). The Lantern
-does not keep ghosts away; the Faerie Lantern does, within 7 m (the game's own). In a **custom run** it has its
-own switch on the Custom Run screen (after the Lantern's) and swings there too; in regular runs the
-config's *New Items* switch keeps it out of suitcases.
+does not keep ghosts away; the Faerie Lantern does, within 7 m (the game's own). It keeps **bees** off you too, on
+every ascent: as long as you hold it lit, no bee comes closer to you than **5 m**, whether it's from a hive, an
+ambush or the swarms on the peak, and nobody within 4 m of you gets stung. Angry bees still come after you, follow you
+and wait at that distance, and they attack once the Torch is out or put away (climbing puts it away as well). Calm ones
+notice you with a lit Torch too (from 6 m away on every ascent; the game's from 5 m) and then follow you like that. In a
+**custom run** it has its own switch on the Custom Run screen (after the Lantern's) and swings there too; in regular runs
+the config's *New Items* switch keeps it out of suitcases.
 
 **Wild foods.** Three of the game's cut foods grow in the wild on every ascent (and in custom runs),
 where the game's own foods of their kind grow: the **Wonderberry** (20 hunger and 10 s of infinite
 stamina, no crash afterwards) on 0.2% of the berry bushes that grow Crispberries, the **Green
 Clusterberry** (10 hunger, removes 30 poison) on thorny vines as often as each of the other
 Clusterberries, and the **Weird Shroom** (5 hunger, the game's 10; you glow for 60 s; the game's glow was broken and
-works again) in mushroom patches as often as the Cluster Shroom.
+works again) in mushroom patches as often as the Cluster Shroom. While you glow, you and everyone near you see farther in
+the Gloom's upper fog and in a spirit's white one, as with a lit lamp.
 
 **Stones and sticks.** On every ascent (and in custom runs) up to **20 Stones** and **20 Sticks** lie on
 the ground on the beach, and as many again in the Tropics or the Roots, near the spots where mushrooms
@@ -148,6 +153,10 @@ ears, as loud as their own hits).
 **Pandora's Lunchbox.** On every ascent (and in custom runs) one lunchbox gives at most **35 curse**; the game's
 could fill the whole bar. The other statuses it rolls are as in the game. From ascent 15 it can give crab too, at most
 **20** (see [ascents](ascents.md)).
+
+**Light gems.** On every ascent Scout's Generosity (the green gem) and Scout's Tenacity (the blue one) weigh **2.5**. In
+the game a gem weighs 5 from ascent 3 on, and the other two still do. What the gems do and cost is in
+[Threats at ascent 24](threats-ascent-24.md#scout-statue-gems).
 
 **Warp Compass.** The game's cut Warp Compass is back on every ascent. It turns up only in **Ancient
 Luggage** and in the **Ancient Statues** at the end of each part of the climb (where the Ritual Dagger

@@ -290,14 +290,14 @@ internal sealed partial class Runner
     {
         List<string> told = new List<string>();
         bool right = true;
-        // Both up; only the Gloom's; only the one of the other places; neither.
-        foreach (double wanted in new[] { 8.0, 68.0, 88.0, 48.0 })
+        // Both up; the Gloom's still, the other one (15 s, not 25) gone; only the Gloom's; only the one of the other places; neither.
+        foreach (double wanted in new[] { 8.0, 17.0, 68.0, 88.0, 48.0 })
         {
             ClockShift.By = 0.0;
             // (240 s: both begin anew then.)
             ClockShift.By = (wanted - Net.Clock % 240.0 + 240.0) % 240.0 + 240.0;
             yield return new WaitForSeconds(3.2f);
-            bool gloom = Net.Clock % 60.0 < 25.0, elsewhere = Net.Clock % 80.0 < 25.0, up = gloomsOwn && gloom || everywhere && elsewhere;
+            bool gloom = Net.Clock % 60.0 < 25.0, elsewhere = Net.Clock % 80.0 < 15.0, up = gloomsOwn && gloom || everywhere && elsewhere;
             bool same = GloomUpperFog.Drawn == (up ? 1f : 0f);
             right &= same;
             told.Add($"at {Net.Clock % 60.0:0} of 60 s and {Net.Clock % 80.0:0} of 80 s {GloomUpperFog.Drawn:0.00}{(same ? "" : " (WRONG)")}");
@@ -446,8 +446,8 @@ internal sealed partial class Runner
             string rounds = string.Join(", ", seen.Select(f => $"{(f.up ? "comes" : "is gone")} at {f.at % GloomUpperFog.PeriodElsewhere:0.0} s"));
             // (If the 30 s after waking up end in the middle of it, it comes right then.)
             int midway = seen.Count > 0 && seen[0].up && seen[0].at - clockFrom < 5.0 ? 1 : 0;
-            Check("the upper fog comes by itself for 25 s of every 80 s (25)", Mathf.Abs(GloomUpperFog.PeriodElsewhere - 80f) < 0.01f && seen.Count >= 2
-                && seen.Skip(midway).All(f => f.up ? f.at % 80.0 < 0.3 : f.at % 80.0 > 25.0 && f.at % 80.0 < 26.5), $"in {Net.Clock - clockFrom:0} s of the room's clock: {rounds}");
+            Check("the upper fog comes by itself for 15 s of every 80 s (25)", Mathf.Abs(GloomUpperFog.PeriodElsewhere - 80f) < 0.01f && seen.Count >= 2
+                && seen.Skip(midway).All(f => f.up ? f.at % 80.0 < 0.3 : f.at % 80.0 > 15.0 && f.at % 80.0 < 16.5), $"in {Net.Clock - clockFrom:0} s of the room's clock: {rounds}");
 
             // What one does to a scout: the Caldera's, this one by day, this one by night.
             StrayEruptions.Held = true;

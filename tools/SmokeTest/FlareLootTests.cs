@@ -104,7 +104,7 @@ internal sealed partial class Runner
             {
                 Check("the Alpine still holds its stoves, Lanterns, Heat Packs, milk and Torches on average",
                     AlpineLoot.Targets.All(t => !AlpineLoot.Expected.TryGetValue(t.prefab, out float expected) || Mathf.Abs(expected - t.count) < 0.05f),
-                    string.Join(", ", AlpineLoot.Targets.Select(t => $"{t.prefab} {(AlpineLoot.Expected.TryGetValue(t.prefab, out float expected) ? expected.ToString("0.00") : "-")} of {t.count:0}")));
+                    string.Join(", ", AlpineLoot.Targets.Select(t => $"{t.prefab} {(AlpineLoot.Expected.TryGetValue(t.prefab, out float expected) ? expected.ToString("0.00") : "-")} of {t.count:0.##}")));
             }
             else
             {

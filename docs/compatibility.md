@@ -29,8 +29,8 @@
     climb down stays as easy as TFA makes it: ascent 17's worse ladders are the game's own. A block made larger has twice
     as many crabs, snakes and goats (50, 68 and 30), whatever its size, the added ones up the mountain, which is what TFA
     makes higher (a larger lagoon's along its shores and islands). Every Alpine block holds [the Alpine's loot](items.md)
-    once, a larger one as many times more as it has more suitcases (at 500% about 20 Portable Stoves and 10 Lanterns
-    instead of 4 and 2). In the lagoon's water neither this mod's storms, nor its suns, nor the wind's debris reach you.
+    once, a larger one as many times more as it has more suitcases (at 500% about 15 Portable Stoves and 7.5 Lanterns
+    instead of 3 and 1.5). In the lagoon's water neither this mod's storms, nor its suns, nor the wind's debris reach you.
     There, and in the Apocalypse's flood, the Auto-Parachute stays shut and the Glider folds (C does nothing in the
     water), and a burning Torch goes out after 3 s, as TFA's Candles do. The crabs, stones and sticks are on the lagoon's
     islands and shores, not in its water, and the Warp Compass sets nobody down in it.

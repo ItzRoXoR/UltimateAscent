@@ -42,7 +42,7 @@ internal sealed partial class Runner
     private bool miniRunClimb;
 
     private static bool MiniRunAsked(IEnumerable<string> words) => words != null && words.Any(w => w.Equals("minirun", StringComparison.OrdinalIgnoreCase) || w.Equals(MesaWake, StringComparison.OrdinalIgnoreCase)
-        || w.Equals(MiniGems, StringComparison.OrdinalIgnoreCase) || w.Equals(MiniFive, StringComparison.OrdinalIgnoreCase) || w.Equals(SpiritSwitch, StringComparison.OrdinalIgnoreCase));
+        || w.Equals(MiniGems, StringComparison.OrdinalIgnoreCase) || w.Equals(MiniFive, StringComparison.OrdinalIgnoreCase) || w.Equals(SpiritSwitch, StringComparison.OrdinalIgnoreCase) || w.Equals(SpiritStart, StringComparison.OrdinalIgnoreCase));
 
     private static bool IsBingBong(Item item) => item != null && (item.itemTags & Item.ItemTags.BingBong) != 0;
 
@@ -93,6 +93,10 @@ internal sealed partial class Runner
             yield return MiniRunFifthScreen(pass);
         }
         miniRunClimb = RunSettings.IsCustomRun;
+        if (AskedFor(SpiritStart))
+        {
+            WatchSpiritStart();
+        }
         Info("the custom run for the climb", $"custom {RunSettings.IsCustomRun} (was {wasCustom}), ascent {CustomRunAscent.Chosen}, mini run {RunSettings.GetValue(RunSettings.SETTINGTYPE.MiniRun, forceGetCustomValue: true)}, "
             + $"biome {RunSettings.GetValue(RunSettings.SETTINGTYPE.MiniRunBiome, forceGetCustomValue: true)}; before: ascent {savedPick}, mini run {savedMiniRun}, biome {savedBiome}");
     }

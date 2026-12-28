@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Photon.Pun;
 using UltimateAscent.Core;
+using UltimateAscent.Features.Fixes;
 using UnityEngine;
 
 namespace UltimateAscent.Features;
@@ -231,7 +232,7 @@ internal sealed class ClownFlyTrapPlant : MonoBehaviour
             {
                 LetGo();
             }
-            else if (scout.IsLocal && (scout.data.dead || scout.refs.afflictions.GetCurrentStatus(CharacterAfflictions.STATUSTYPE.FlyTrap) < 0.025f || now - born > ClownFlyTrap.MostSeconds))
+            else if (scout.IsLocal && (scout.data.dead || scout.refs.afflictions.GetCurrentStatus(CharacterAfflictions.STATUSTYPE.FlyTrap) < 0.025f || now - born > ClownFlyTrap.MostSeconds || Above(now)))
             {
                 if (scout.refs.afflictions.GetCurrentStatus(CharacterAfflictions.STATUSTYPE.FlyTrap) > 0f)
                 {
@@ -261,6 +262,9 @@ internal sealed class ClownFlyTrapPlant : MonoBehaviour
             transform.localScale = Vector3.one * size * left;
         }
     }
+
+    /// <summary>Its scout has got away upwards, by a rope for example, once it has grown (as with the game's own: <see cref="OffTheGround"/>).</summary>
+    private bool Above(float now) => !OffTheGround.Off && now - born > ClownFlyTrap.GrowSeconds && scout.Center.y - HoldPoint.y > OffTheGround.TrapReach;
 
     /// <summary>The game's hold: its head turned to the scout, and on the scout's own game their body pulled into its jaws.</summary>
     private void FixedUpdate()

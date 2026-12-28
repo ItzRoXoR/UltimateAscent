@@ -1,7 +1,7 @@
 # Threats at ascent 24
 
 Every value below is from PEAK 3.0.0 (read from the game code and the game data) and from
-Ultimate Ascent 1.7.2's rules. Status amounts use the stamina bar's scale: **100 = the whole bar**. A rule
+Ultimate Ascent 1.7.3's rules. Status amounts use the stamina bar's scale: **100 = the whole bar**. A rule
 marked *(17)* comes from that ascent; ascent 24 contains every ascent up to 24. Ultimate Ascent's
 numbers are what lands on the bar, ascent 14's boost included; below ascent 14 the same rules land
 them without that boost, so they are always lower there. Distances are the game's own units,
@@ -13,15 +13,15 @@ called metres here as in the mod; the game's altitude display counts one unit as
 |---|---|---|
 | How a status is added | Amounts collect until they reach a 2.5-point step; whole steps go on the bar, **the rest is dropped** (a single 6 adds 5). | Same. Exact targets that are not whole steps (a spider's 12) carry the rest over to the next bite, so they average out exactly. |
 | Passing out | When statuses fill more than 99% of the bar for **5 s** (the faint timer; it runs back at the same speed when the bar drops below 99%). | Same timer, but passing out is **instant death** *(24)*. A checkpoint flag still saves you, for **10 curse** *(15)*; it puts back exactly the statuses you had when you planted it, but leaves you the petrification you have if that is more *(15)* (the game puts back that too). |
-| Fall damage | ×2 from ascent 1. | Fall damage also makes you **60 drowsy** *(12)*; with your 20 curse *(19)* that is 80, so a fall that hurts for **20 or more** (less with other statuses on the bar) fills it → **fatal** *(24)* unless you cure it within the faint timer. Fall damage drops all your items, backpack included *(13)*. |
+| Fall damage | ×2 from ascent 1. | Fall damage also makes you **60 drowsy** *(12)*; with your 15 curse *(19)* that is 75, so a fall that hurts for **25 or more** (less with other statuses on the bar) fills it → **fatal** *(24)* unless you cure it within the faint timer. Fall damage drops all your items, backpack included *(13)*. |
 | Status strength | — | Cold and drowsiness ×1.3, heat ×1.5, spores ×1.65, poison ×1.75 *(14)*, on everything. The exact numbers below are tuned so that they land as given, this boost included. |
 | Explosions | Knockback, a knock-down and the explosion's own status. | Every explosion: status ×2, knockback ×3–4 (the Gloom ghost's ×1.5), knock-down ×3 *(17)*. Only a cooked Lantern's or Faerie Lantern's burst and the Gloom ghost's burst also bring **drowsiness up to passing out** → at 24 being knocked down by one of them kills. (Mines and the Gloom ghost land exact amounts instead of ×2; a Shroomberry's spore burst and a cooked Toxic Drink's are not treated as explosions.) |
 | Cooking | Campfires (the portable stove too), lava and explosions cook items; cooking takes a food's poison away. | Campfires, lava and explosions char what they cook on the first cooking, for good, a backpack with everything in it: things are **ruined**, food and drink fill no hunger and poison **35** *(17; the config's Hot Campfires switch can turn this off)*; cooking no longer removes poison *(15)*. |
 | Food and items | As listed per item. | Hunger from food ×0.5 (the bar moves in steps of 2.5: what falls between them is carried to your next food), extra stamina from food ×0.5, what status items cure ×0.6 *(15)*; what they cost you (a Napberry's sleep, a Scorchberry's heat) stays the game's, except the exact amounts in **Food** below *(14)*. |
-| Touch hazards (anything that hurts on contact) | Own values. | Damage ×2, at least 2 cold/heat *(17)*; urchins, thorny vines, spiked fences, lava streams and petrifying stones have exact values (below). Climbing ice rock ×2; magma rock burns and petrifying stones petrify while you climb them. Status emitters that add a status (spore clouds, heat fields) ×4. |
+| Touch hazards (anything that hurts on contact) | Own values. | Damage ×2, at least 2 cold *(17)*; urchins, thorny vines, spiked fences, lava streams, the Kiln's hot rocks and petrifying stones have exact values (below). Climbing ice rock ×2; petrifying stones petrify while you climb them. Status emitters that add a status (spore clouds, a campfire's heat) ×4. |
 | Recovery | Statuses heal over time after a short pause. | Heat heals 2.6× slower in the Caldera/Kiln (0.5 a second), drowsiness 2.5× slower in the Gloom/Citadel (1 a second) *(16)*; injuries **worsen** by 2 per minute, drowsiness does not heal at night (there is no night from the Caldera and the Gloom on), poison/spores make you stumble, heat drains stamina, cold slows you *(22)*; poison does not heal for 10 s after a tick bite *(17)*. |
 | Revives | Scout statues at the end of each part of the climb revive the dead (or hand out an artifact if nobody died); a revive adds 15 curse *(game ascent 7)* and takes 75 petrification off. | **No revive statues** *(19)*; every other revive (scout effigy, skeleton, the Nadir) adds **15 curse**, also the ones that give the game's no status, and **keeps petrification** *(19)*. |
-| Curse | Every scout starts with 10 curse *(game ascent 7)*, so 90 of the bar is left for everything else. | **20 curse** at the start *(19)*, so 80 is left; every death curses all the others, the dead too (7.5 / 5 / 2.5 with ≤2 / ≤4 / more players); eating a scout costs 50 poison and 25 curse *(11)*. |
+| Curse | Every scout starts with 10 curse *(game ascent 7)*, so 90 of the bar is left for everything else. | **15 curse** at the start *(19)*, so 85 is left; every death curses all the others, the dead too (7.5 / 5 / 2.5 with ≤2 / ≤4 / more players); eating a scout costs 50 poison and 25 curse *(11)*. |
 
 "Falloff" below is the game's explosion falloff: full strength at the centre, weaker outward, and
 nothing below the minimum factor. "Knocked down" is ragdoll time.
@@ -34,7 +34,7 @@ nothing below the minimum factor. "Knocked down" is ragdoll time.
 | Poison per sting | 5 | **20** |
 | Knock-down | 2 s, launched (hip 1500 up, feet 200, head −300) | **10 s**, launched **3× higher** (hip 4500) |
 | Cooldown | 3 s | 3 s |
-| Fall damage after the launch | ×2 | ×2, and 60 drowsiness *(12)*: with the sting's 20 poison and your 20 curse → **fatal** *(24)* |
+| Fall damage after the launch | ×2 | ×2, and 60 drowsiness *(12)*: with the sting's 20 poison and your 15 curse → **fatal** *(24)* |
 
 ### Sea urchins
 | | Game | Ultimate Ascent at 24 |
@@ -74,8 +74,9 @@ nothing below the minimum factor. "Knocked down" is ragdoll time.
 | Swarms | one per beehive | the same, plus **ambushes**: as every day and every night begins, each scout has a **50%** chance of one at a moment of their own within it (at random, at least 30 s from anyone else's, so never two at once), if they are in the Tropics then, and never more than one a day (ambushed in the day's first roll, no second roll that day), and none once the Tropics' campfire is lit (also by that fire; a swarm still out then disperses); the swarm appears 5 m away (where there is no room, 4 m above the scout's head, or under a ceiling lower than that), hovers there for **2 s**, buzzing loudly, then turns angry, chases that scout (see below) and disperses after 30 s in all without anyone to chase; and **20 swarms without hives** hover over the peak's grassy hill (8 m apart), calm until a scout comes near, then angry like an ambush swarm, dispersing once they have lost you *(17)* |
 | Poison | calm 3/s, angry 6/s, +5 when you enter the swarm (1 s cooldown) | **calm 8/s, angry 12/s**; +7.5 on entering (the game's 5 × 1.75 *(14)*) |
 | Sting radius | 1.3 m; stops once your bar is full | **2 m**; same |
-| Aggro / lose interest | attack within 5 m (7 m angry); give up beyond 6 m (7 m angry); never more than 20 m from the hive | the same distances to the scout, but a swarm chases up to **120 m** from its hive. An ambush swarm goes for nobody in its first 2 s; after that it loses you only once you are more than **50 m** from where it appeared and more than **12 m** from the bees (8 m once calm; not in the chase's first 12 s), or pass out |
+| Aggro / lose interest | attack within 5 m (7 m angry); give up beyond 6 m (7 m angry); never more than 20 m from the hive | calm ones attack within **6 m** and give up beyond **7 m** *(every ascent)*, angry ones as in the game; but a swarm chases up to **120 m** from its hive. An ambush swarm goes for nobody in its first 2 s; after that it loses you only once you are more than **50 m** from where it appeared and more than **12 m** from the bees (8 m once calm; not in the chase's first 12 s), or pass out |
 | Anger | 8 s after the hive is grabbed, 12 s after it is destroyed | **50 s** (hive grabbed, hive destroyed, or an ambush swarm setting off) |
+| Fending off | — | a **lit Torch in your hands**: no bee comes closer to you than **5 m**, and nobody within 4 m of you is stung; they still notice and follow you, wait at that distance and attack once the Torch is out or put away *(every ascent)* |
 
 ## Tropics and Roots
 
@@ -130,10 +131,10 @@ leave a cloud that bursts again every 0.5 s for 11 s, with the same falloff.
 | Waking / chasing | wakes when you look at it within 20 m; takes 2 s to get up and looks about for 2 s before it chases; sprints after 3 s within 10 m; lunges within 4 m | wakes from **30 m**, chases **as soon as it is up** and **runs** all the way, as when it lunges |
 | Climbing | walls only, hand over hand as fast as a scout (1.1 m/s); bites only from the ground | **ropes, vines and chains** too, up and down 10% faster than a scout (not the rescue helicopter's rope), to a scout who hangs there or up to where they stand; **walls at 2.1 m/s**: it lets go 0.2 s after each grab and grabs higher up, and gets over the edge with a hop; **bites while it climbs** (and coming off a climb, before it is on its feet), once within about 2 m: the usual bite, and both let go and fall. (A scout who turned into a zombie climbs the same way) |
 | Bite | 10 injury, 10 spores + 0.5/s for 60 s (30), stunned 3 s | spores ×1.65 (bite 15 on the bar, then ≈0.8/s), stunned **4 s** |
-| Missed jump | it falls down and lies there for 3 s, then stands about for 5 s | the same, and as it hits the ground it **bursts**, every time *(17)*, just like the Roots' Shroomberry that does: a cloud of spores that hurts nobody, but **throws back and knocks down** every scout within 10 m, for up to 4 s (less the further off). Other zombies stay on their feet |
+| Missed jump | it falls down and lies there for 3 s, then stands about for 5 s | the same, and as it hits the ground it **bursts**, every time *(17)*, just like the Roots' Shroomberry that does: a cloud of spores that hurts nobody, but **throws back and knocks down** every scout within 10 m, for up to 4 s (less the further off). Other zombies stay on their feet. The zombies at the peak don't burst |
 | Lifetime | 120 s after it appeared, its next fall or lunge kills it | after **300 s** |
 | Ritual Dagger | can't be used on a zombie | stabbed in the back (as a teammate must be), a zombie dies after **8** stabs *(15)* (5 below 15, on every ascent) and leaves a skeleton; nobody gets anything, and the dagger is kept |
-| At the peak | none | **15 zombies dressed as scouts**, all on level ground with room round it: seven at the top of the peak, the highest first (within 30 m of the summit with the flares, up to 30 m below it, 4 m apart or closer, not on the flare boxes), **three by the statue the gems go in** (the nearest it, 4 m apart) and **five on the ledges of the rocks around the peak** (off its top, 6 m apart), each appearing asleep as a scout comes near, with the same rules (woken from 30 m, 300 s) *(17)*; **a scout within 10 m of the statue the gems go in wakes them all**, and all go for the scouts, whether they see one or not (one already after a scout stays after them); one the game took away with nobody near comes back, a dead one or one that fell off the mountain does not |
+| At the peak | none | **15 zombies dressed as scouts**, all on level ground with room round it: seven at the top of the peak, the highest first (within 30 m of the summit with the flares, up to 30 m below it, 4 m apart or closer, not on the flare boxes), **three by the statue the gems go in** (the nearest it, 4 m apart) and **five on the ledges of the rocks around the peak** (off its top, 6 m apart), each appearing asleep as a scout comes near, with the same rules (woken from 30 m, 300 s), but without the burst after a missed jump *(17)*; **a scout within 10 m of the statue the gems go in wakes them all**, and all go for the scouts, whether they see one or not (one already after a scout stays after them); one the game took away with nobody near comes back, a dead one or one that fell off the mountain does not |
 
 ### Beetles (root bugs)
 | | Game | Ultimate Ascent at 24 |
@@ -141,7 +142,7 @@ leave a cloud that bursts again every 0.5 s for 11 s, with the same falloff.
 | Where | on the Roots walls | same |
 | Attack | notices you within 14 m, bonks within 1.7 m after a 0.75 s wind-up, then rests 6 s; after a bonk every beetle leaves that scout alone for 4–6 s | same |
 | Bonk | push 125 forward and 225 up (full strength within 0.4 m of the hit, fading out at 4 m), knocked down 1 s, no damage | push **1,250** forward (225 up), fading out at **6 m**, knocked down **10 s**, **10 injury** *(17)* |
-| Fall damage after the throw | ×2 | ×2, and 60 drowsiness *(12)*: with the bonk's 10 injury and your 20 curse, a fall that hurts for 10 or more → **fatal** *(24)* |
+| Fall damage after the throw | ×2 | ×2, and 60 drowsiness *(12)*: with the bonk's 10 injury and your 15 curse, a fall that hurts for 15 or more → **fatal** *(24)* |
 
 ### Bouncy mushrooms
 | | Game | Ultimate Ascent at 24 |
@@ -212,7 +213,7 @@ needle and is knocked down again and again. The needles are 24 cm long and 1.5 c
 |---|---|---|
 | Touching (standing on one, bumping into one) | 1 cold per touch, at most once every 0.7 s; on the bar that is 2.5 every third touch (≈1.2/s) | 2 *(17)* × 1.3 *(14)* → **2.5 per touch** (≈3.6/s) |
 | Climbing one | 1 cold every 0.3 s; on the bar 2.5 every 0.9 s (≈2.8/s) | 2 *(17)* × 1.3 *(14)* → **2.5 every 0.3 s** (≈8.3/s) |
-| Time to a full bar | from the starting 10 curse: ≈32 s of climbing, ≈75 s standing on one | from the starting 20 curse: **≈10 s of climbing**, ≈22 s standing on one; 5 s later you pass out, which is **death** *(24)* |
+| Time to a full bar | from the starting 10 curse: ≈32 s of climbing, ≈75 s standing on one | from the starting 15 curse: **≈10 s of climbing**, ≈24 s standing on one; 5 s later you pass out, which is **death** *(24)* |
 | What cold does | fills the bar like any status | also slows walking and climbing, up to 35% slower at a full cold bar *(22)* |
 
 ### Napberry bushes (sleepy berries)
@@ -220,7 +221,7 @@ needle and is knocked down again and again. The needles are 24 cm long and 1.5 c
 |---|---|---|
 | Where | ≈6 bushes per Alpine map | same |
 | Hypnosis | while the berry on the bush is on your screen within 12 m and you are awake, it pulses twice every 3 s: 5 drowsiness per pulse at 12 m, up to 10 from 2 m or closer when you look straight at it | pulses **once a second**; 5 at 12 m, **12.5** up close (×1.3 *(14)*, which the 2.5-point steps drop at range) |
-| Time to a full bar | from the starting 10 curse: ≈13 s up close, ≈26 s at 12 m; after the 5 s faint timer you fall asleep | from the starting 20 curse: **≈7 s up close**, ≈16 s at 12 m; 5 s later you pass out, which is **death** *(24)* |
+| Time to a full bar | from the starting 10 curse: ≈13 s up close, ≈26 s at 12 m; after the 5 s faint timer you fall asleep | from the starting 15 curse: **≈7 s up close**, ≈17 s at 12 m; 5 s later you pass out, which is **death** *(24)* |
 | Stopping it | pick the berry, look away or move beyond 12 m | same |
 | The berry as an item | can only be fed to another scout: clears all their statuses except curse, weight and crab, then +100 drowsiness, so they sleep it off | clears at most 50 of each status *(15)*, then **+200 drowsiness** *(14)*: that fills the bar on its own, so they pass out, which is **death** *(24)* |
 
@@ -260,7 +261,7 @@ needle and is knocked down again and again. The needles are 24 cm long and 1.5 c
 |---|---|---|
 | Where | spawners across the Mesa each send one every 5–30 s (mostly 20–30 s); a tumbleweed is about 2.7 m across and shrinks away after 15 s | same |
 | Rolling | toward the nearest scout inside its cone (50–180° around one fixed direction, mostly about 50°), otherwise straight on; rolling force 5–10, random per tumbleweed | rolling force **×1.15**; the cone **10–240°** (mostly about 10°; from 180° every direction) *(17)* |
-| Hit | power = speed × 0.05 (less while it shrinks), at most 1; from 0.2 power (4 m/s): knocked down 2 s × power, pushed 1000 × power, **1 thorn** (5 on the bar), 2 above 0.6 power; each scout at most once a second per tumbleweed | power **×1.5** (from 2.7 m/s, full power at 13.3 m/s, 3 thorns from 8 m/s) *(17)*: knocked down up to 2 s, **2 thorns**, 3 above 0.6 power; thorns on the body never pop out by themselves (in the face: the game's times) *(17)*; a push into a fall → fall damage → 60 drowsiness *(12)*: with 2 thorns (10) and your 20 curse, a fall that hurts for 10 or more → **fatal** *(24)* |
+| Hit | power = speed × 0.05 (less while it shrinks), at most 1; from 0.2 power (4 m/s): knocked down 2 s × power, pushed 1000 × power, **1 thorn** (5 on the bar), 2 above 0.6 power; each scout at most once a second per tumbleweed | power **×1.5** (from 2.7 m/s, full power at 13.3 m/s, 3 thorns from 8 m/s) *(17)*: knocked down up to 2 s, **2 thorns**, 3 above 0.6 power; thorns on the body never pop out by themselves (in the face: the game's times) *(17)*; a push into a fall → fall damage → 60 drowsiness *(12)*: with 2 thorns (10) and your 15 curse, a fall that hurts for 15 or more → **fatal** *(24)* |
 
 ## Caldera
 
@@ -282,24 +283,23 @@ well, one to six at a time and three quarters as hard, with cold instead of heat
 ### Lava (the lava river) and lava flows
 | | Game | Ultimate Ascent at 24 |
 |---|---|---|
-| Heat above the river | up to 1.2 every 0.1 s at the surface, fading over 10 m (≈8/s on the bar) | ×1.5 *(14)* (≈12/s) |
+| Heat above the river | up to 1.2 every 0.1 s at the surface, fading over 10 m (≈8/s on the bar), through any rock and however high above it you hang | ×1.5 *(14)* (≈12/s); rock below you keeps it off once you are off that rock: less when your chest is **2 m** above it, none from **3 m** on *(every ascent)*. On the rock, climbing it and over open lava as in the game |
 | Touching the river | 25 injury + 25 heat (at most 1/s), pushed up | **100 injury and 200 heat** → bar full at once → **fatal** *(24)* |
 | River height | rises and falls 6.3 m (779 → 785.3) every 72 s: low for about 30 s, rising for about 20 s, about 10 s at the top, falling for about 13 s | **rises and falls 14 m (779 → 793) every 61 s** *(18)*: low for about 21 s, rising for about 16 s, about 16 s near the top, falling for about 9 s; above the game's highest level for 28 s of each cycle; the same for everyone |
 | Lava flows (streams) | 20 injury + 50 heat per touch (1/s), knockback 1000 | **50 injury + 100 heat** → bar full → **fatal** |
 | Lava pillars | knockback 1000 + 10 heat (cliffs 5) | heat ×1.5 |
-| Magma rocks (Caldera and Kiln) | 2.5 heat per touch while standing on them (every 0.75 s); heat field 1/s within 11 m; climbing them does nothing extra | touch **7.5** *(17, 14)*; field ×4 ×1.5 = 6/s nominal, **5/s** on the bar; **climbing them burns 2.5 heat every 0.3 s** (≈8.3/s), on top of touching, like ice rocks' cold |
 
 ## Kiln
 
 | | Game | Ultimate Ascent at 24 |
 |---|---|---|
 | Rising lava | starts after 180 s, reaches the top in 1,200 s | starts after **30 s**, rises in **600 s** *(9)* |
-| Heat above the rising lava | up to 1.5 every 0.25 s, fading over 10 m (≈5/s on the bar) | ×1.5 *(14)*, lost to the 2.5-point steps (still ≈5/s) |
+| Heat above the rising lava | up to 1.5 every 0.25 s, fading over 10 m (≈5/s on the bar) | ×1.5 *(14)*, lost to the 2.5-point steps (still ≈5/s); none high above a rock, as over the Caldera's river *(every ascent)* |
 | Touching the lava | 25 injury + 25 heat (at most 1/s), pushed up | **100 injury and 200 heat** → **fatal** *(24)* |
-| Burning (magma) rocks | as in the Caldera | as in the Caldera |
+| Hot rocks (25 magma rocks and 5 hot bridges, only here) | 2.5 heat per touch (every 0.75 s); 1/s within 11 m of a magma rock's middle, about 5 m from its face (the bridges have no heat round them); climbing them does nothing extra | **2.5/s** within that reach, **5/s** standing on one, **7.5/s** climbing one *(17)*: that is all, not on top of each other; two rocks close together heat twice, as in the game |
 | Heat recovery | 1.3 a second, after 8 s | **0.5 a second** *(16)* |
-| Hot ash | — | once a minute once the lava rises: 5 s of rumbling as the air thickens, then **3 heat a second** for 15 s (**45** in all) *(18)*, everywhere in the Kiln below its top (where the lava stops rising: it shows there but does not burn); within **3 m of a petrifying stone** it neither shows nor burns |
-| Eruptions | none | **once a minute** a column of fire (the Caldera's eruption: heat ×4 ×1.5, the bar fills on the first tick) breaks out 18–32 m from one of the scouts *(17)*, taking turns with the hot ash, never with it, at most 10 s apart: 2–9.5 s after the ash clears, burning 30 s |
+| Hot ash | — | once a minute once the lava rises: 5 s of rumbling as the air thickens (you see clearly for 10 m, and nothing but the lava's glow from 20 m on), then **3 heat a second** for 10 s (**30** in all) *(18)*, everywhere in the Kiln below its top (where the lava stops rising: it shows there but does not burn); within **4 m of a petrifying stone** it neither shows nor burns |
+| Eruptions | none | **once a minute** a column of fire (the Caldera's eruption: heat ×4 ×1.5, the bar fills on the first tick) breaks out 18–32 m from one of the scouts *(17)*, taking turns with the hot ash, never with it, at most 10 s apart: 5.5–9.5 s after the ash has burned out, burning 30 s |
 
 ### Petrifying stones (crystals and petrified rock, in the Kiln and elsewhere)
 | | Game | Ultimate Ascent at 24 |
@@ -322,11 +322,11 @@ well, one to six at a time and three quarters as hard, with cold instead of heat
 ### Small spirits
 | | Game | Ultimate Ascent at 24 |
 |---|---|---|
-| What they do | decoration: they drift through the sleep fog | while the big ghost is away, each scout has a **50%** chance every **15–20 s** *(17)* that one comes for them: for the first time at a random moment of their first minute in the fog, from then on above the fog too, anywhere in the Gloom; pink, yellow, green, blue or violet, seen by everyone and heard up to 80 m off |
+| What they do | decoration: they drift through the sleep fog | while the big ghost is away, each scout has a **65%** chance every **20–25 s** *(17)* that one comes for them; after a spirit the time starts anew once it has disappeared. For the first time at a random moment of their first **30 s** in the fog, from then on above the fog too, anywhere in the Gloom; pink, yellow, green, blue or violet, seen by everyone and heard up to 80 m off |
 | Cold | — | it circles the scout for 3–4 s: **2.5 cold** a second |
 | Dizziness | — | meanwhile it spins the scout round the way it flies, by 275–415° a second: **2–4½ full turns**, any angle between (your mouse still works) |
 | Flight | — | and flings them about: a couple of metres up, from side to side as fast as it flies itself (11–17 m/s), never more than **10 m** from where they were, and down again somewhere else, 5 m or more away wherever there is a place for that. No fall damage, also if it has to let go of them on the way (passed out, knocked down by something else, or torn away by firing their own Rescue Claw). They can use what they hold meanwhile; only the rope cannons and the Chain Launcher want firm ground. Only circles and spins where there is no room, or while a fly trap, a web or the Scoutmaster has hold of them |
-| White fog | — | closes in from halfway through its circles and stays until **6 s** after it is gone (about 9 s in all): you see only **2 m**, or **4 m** within 7.5 m of a lit lamp, a burning Portable Stove or a campfire (less and less up to 12.5 m), in dense white fog that nobody else sees, not even someone watching you |
+| White fog | — | closes in from halfway through its circles and stays until **6 s** after it is gone (about 9 s in all): you see only **2 m**, or **4 m** within 7.5 m of a lit lamp, a burning Portable Stove, a campfire or a scout glowing from a Weird Shroom (less and less up to 12.5 m), in dense white fog that nobody else sees, not even someone watching you |
 | Defence | — | where a lit bell tower (11 m), a lit Faerie Lantern (7 m) or a burning Portable Stove protects you, none come (one that is already there stays with you to its end); nor once you have reached the stairs up to the Citadel, until you go into the fog again. In a custom run the **Small Spirits** switch keeps them away |
 
 ### Carnivorous plants (Venus fly traps)
@@ -335,13 +335,14 @@ well, one to six at a time and three quarters as hard, with cold instead of heat
 | Bite | catches an arm or leg: FlyTrap +30 on the bar, knocked down 0.5 s, pulled in | catches **any body part**: **+45**, knocked down **0.75 s** |
 | Poison while held | 5 every second | **10 every second** |
 | Escape | each jump −2.5 (12 jumps), only while you have stamina (as for webs); a teammate frees you | **18 jumps**, **without stamina**, early presses kept *(9)* (about 7 s of pressing) |
+| Reach | none: caught, you can climb a rope beside it, and it goes on chewing and poisoning, 10 m up and more (a game bug) | lets go once your chest is more than **2.5 m** above its mouth, about 3 m off the ground, on every ascent |
 | Trap cooldown | 2 s | same |
 
 ### Sleep fog
 | | Game | Ultimate Ascent at 24 |
 |---|---|---|
-| Gloom fog | 0.9 drowsiness/s (lit bell towers protect, and so does a lit Portable Stove within 7 m — but because of a game bug, for the scouts present when it was placed only after it burned out, and then for good) | **2.5 drowsiness/s** *(18)* (×1.3 *(14)* below 18); drowsiness heals at 1 a second in the Gloom (game: 2.5) *(16)*, at night too (there is no night here); the stove bug is fixed, on every ascent: a stove protects while it burns, **30 s** *(15)*, and not after |
-| Upper fog | — | once a minute for **25 s** a light-blue fog too dense to see through fills everything above the sleep fog *(18)*, with the sound the game's fog clears with once a campfire is lit: no damage, but you see only **4 m**, or **9 m** within 7.5 m of a lit lamp, a burning Portable Stove or a campfire (less and less up to 12.5 m); gone for a scout who has reached the stairs up to the Citadel, until they go into the sleep fog again (at ascent 25 its other fog, 25 s of every 80 s, takes over there) |
+| Gloom fog | 0.9 drowsiness/s (lit bell towers protect, and so does a lit Portable Stove within 7 m — but because of a game bug, for the scouts present when it was placed only after it burned out, and then for good) | **2.5 drowsiness/s** *(18)* (×1.3 *(14)* below 18); drowsiness heals at 1 a second in the Gloom (game: 2.5) *(16)*, at night too (there is no night here); the stove bug is fixed, on every ascent: a stove protects while it burns, **30 s** *(15)*, and not after, nor does the fog stay clear round it |
+| Upper fog | — | once a minute for **25 s** a light-blue fog too dense to see through fills everything above the sleep fog *(18)*, with the sound the game's fog clears with once a campfire is lit: no damage, but you see only **4 m**, or **9 m** within 7.5 m of a lit lamp, a burning Portable Stove, a campfire or a scout glowing from a Weird Shroom (less and less up to 12.5 m); gone for a scout who has reached the stairs up to the Citadel, until they go into the sleep fog again (at ascent 25 its other fog, 15 s of every 80 s, takes over there) |
 | Shooting your way out | the Rescue Claw, the rope cannons and the Chain Launcher reach out of the fog from inside it | nothing you shoot in the fog gets past its surface *(15)*: the Rescue Claw can't be fired at anything above it and its pull can't swing you out, ropes and chains end at least 1 m below it, the Anti-Zooka's bubble and the Blowgun's dart stay in the fog; a teammate above the fog can still pull you out with the claw |
 | Early Worm (eaten) | removes 100 drowsiness, 5 hunger | removes **50** *(15)*, 2.5 hunger *(15)* |
 | Early Worm (lying about) | stays where it lies | seen lying close by (within 15 m, in view), it brings a **raven** three times in four: it flies in, lands beside it and eats it *(17)* |
@@ -366,7 +367,7 @@ well, one to six at a time and three quarters as hard, with cold instead of heat
 ### Rain of arrows
 | | Game | Ultimate Ascent at 24 |
 |---|---|---|
-| When | — | announced **30–45 s** after the gloom starts to rise, and every **80 s** from then on, as the rising gloom is, with a fanfare instead of its sound and the words in the arrows' colour; **3 s** later arrows fall for **8 s** *(18)*, the same moment for everyone. Over for good once every living scout is in the round room on top of the tower (the one with the stairs to the peak) or higher |
+| When | — | announced **30–45 s** after the gloom starts to rise, and every **55 s** from then on, as the rising gloom is, with a fanfare instead of its sound and the words in the arrows' colour; **3 s** later arrows fall for **8 s** *(18)*, the same moment for everyone. Over for good once every living scout is in the round room on top of the tower (the one with the stairs to the peak) or higher |
 | Where | — | outside only: in the ring round the tower and past the outer walls, never inside the tower or in the narrow corridor into the Citadel (the announcement shows there too) |
 | Arrows | — | 14 waves, each out of sections of the sky (3 × 3 m) the last one left alone. They come from **50 m** over your head, fall at **20 m/s** and stick in the first thing they meet |
 | Hit | — | as a trap's arrow: **15** on the bar, **25 injury** to pull it out. Whoever stands in the open takes about **three** in one rain (one to four), and next to nobody none |
@@ -390,7 +391,7 @@ well, one to six at a time and three quarters as hard, with cold instead of heat
 |---|---|---|
 | Where | about one per Citadel map (Central Tower), with a chest of its own (it shows) | the same, looking like an **ordinary chest**, plus **35% of the ordinary chests in the Citadel**, picked anew each climb (they keep their loot, like the game's mimics) |
 | Opening | releases sleeping gas for 10 s within 10 m: 5 drowsiness every 0.5 s (10/s) → 100 in 10 s | gas with **5 drowsiness + 2.5 poison + 2.5 spores every 0.5 s** (20/s in all) for 10 s; opening any suitcase also hurts for **10 injury** *(21)*; staying in the gas = passing out = **death** *(24)* |
-| Rising gloom | 0.9 drowsiness/s with your head in it (lit bell towers, campfires, stoves, candles and Faerie Lanterns keep it off); starts after 150 s, rises in 1,200 s | **5 drowsiness/s** *(18)* (×1.3 *(14)* below 18); starts after **30 s**, reaches the top in **600 s**, as the Kiln's lava *(9)* |
+| Rising gloom | 0.9 drowsiness/s with your head in it (lit bell towers, campfires, stoves, candles and Faerie Lanterns keep it off); starts after 150 s, rises in 1,200 s; because of a game bug you see through it as if the last campfire were beside you | **5 drowsiness/s** *(18)* (×1.3 *(14)* below 18); starts after **30 s**, reaches the top in **600 s**, as the Kiln's lava *(9)*; as thick as the Gloom's fog, and near a light you see farther, on every ascent |
 
 ## Nadir
 
@@ -410,7 +411,7 @@ well, one to six at a time and three quarters as hard, with cold instead of heat
 | Giving up | when another scout is within 15 m of his target, or the target is no longer the highest by 80 m | another scout within **35 m**, on every ascent; ascent 11's hunt ends at once when that happens, and when nobody else is left up. A hunt called by the **Scoutmaster's Bugle** (180 s; game: 120) or by a **Looker** (70 s) goes on for its whole time whoever is near |
 | Chase | teleports to 50–70 m from the target when farther than 80 m (unseen, every 5 s+); grabs within 3 m; walks only straight at the scout, pushing at whatever is in between; under a scout he cannot reach straight he turns round until, out of sight for 30 s, he teleports | same, but held up for 1.3 s by something in between he finds a **path round it** (steps, drops and walls he can climb included); stuck below the scout (no nearer for 6 s, or right under them for 1.5 s) he finds a **way up**: a rope (the map's or a scout's), a vine or a chain whose top comes near them (he climbs it hand over hand), higher ground nearby to drop down to them from, or the side of what they stand on (a small tree, a rock). He **jumps** like a scout over what is in his way, up at a scout just out of reach and across gaps, and grabs in the air too *(17)* |
 | Grab | a scout on a piton, a rope or a vine stays on it: he shakes them for good, with no throw and no harm | his grab takes them off it and they cannot take hold again while he holds them (on every ascent) |
-| Throw | holds you 3.2 s, throws you toward the biggest drop (force 1500 × 0.7–1.0), knocked down 1 s, **30 injury** | same, plus **4 curse** per throw *(11)*; the fall damage after the throw makes you 60 drowsy *(12)*: with the throw's 30 injury and your 20 curse → **fatal** *(24)*; a death curses all the others, the dead too *(11)*: **7.5 / 5 / 2.5** with ≤2 / ≤4 / more players |
+| Throw | holds you 3.2 s, throws you toward the biggest drop (force 1500 × 0.7–1.0), knocked down 1 s, **30 injury** | same, plus **4 curse** per throw *(11)*; the fall damage after the throw makes you 60 drowsy *(12)*: with the throw's 30 injury and your 15 curse → **fatal** *(24)*; a death curses all the others, the dead too *(11)*: **7.5 / 5 / 2.5** with ≤2 / ≤4 / more players |
 
 ### The Looker
 | | Game | Ultimate Ascent at 24 |
@@ -454,10 +455,11 @@ The poisonous Button, Cluster and Bugle Shrooms look like the safe ones of the s
 | Egg (Caldera, from a Big Egg in a nest) | 15 hunger raw, 30 cooked; no poison | 7.5 hunger *(15)*; eaten raw **5 poison** at once *(15)*; any cooking chars it *(17)*: no hunger, **35 poison**, so at 24 it is best eaten raw |
 | Egg (Gloom, from a raven's Small Egg) | 7.5 hunger raw, 15 cooked; no poison | 3.75 hunger *(15)*; raw **5 poison** *(15)*; same cooking as above |
 | Several meals | one poison effect at a time: a second meal only adds time at the first one's rate; natural poison or spore recovery also cancels it | every meal runs on its own and lands its whole total *(14)*; only a cure (an antidote, the healing Shroomberry, a small poison or spore cure) or death stops it |
-| Result | — | with 80 of the bar left after the starting curse, the four with 100 or more fill it alone → pass out → **death** *(24)* unless cured in time |
+| Result | — | with 85 of the bar left after the starting curse, the four with 100 or more fill it alone → pass out → **death** *(24)* unless cured in time |
 
 ## Scout statue gems
 The four gems from the scout statues can be used again and again while your petrification is under 100.
+Scout's Tenacity and Scout's Generosity weigh **2.5** (any ascent), the other two 5 as in the game.
 Petrification heals only 10 per campfire lighting *(17)*, and revives keep it *(19)*, a checkpoint flag's save too *(15)*.
 A custom run's Mini Run that starts past the beach gives the host the gems of the parts it skips, the ones that stand on
 this map's statues there (any ascent). From the last campfire (**BIOME 5**) those are all four, more than the slots hold:
@@ -481,5 +483,5 @@ where Bing Bong *(20)* and Grapple Mode's claw together with three gems would be
 | A teammate's Stone (beach, Tropics, Roots) | cut from the game | lies on the ground from ascent 9; flying into a scout at **10 m/s** or more of its own speed (a throw charged a third of the way, or a fall from 5 m) knocks them down **2 s**; it shatters when it hits anything at more than **18 m/s** (a throw charged most of the way), and only one that shatters on a scout injures them, **20** *(17)*, 0.25 s after the hit; landing on one does nothing |
 | A teammate's Stick (beach, Tropics, Roots) | cut from the game | lies on the ground from ascent 9; a swing (33% of the swinger's stamina) knocks down every scout and zombie a kick would reach (**2.5 m**, 55° ahead) for **4 s**, without injury |
 | A teammate's Torch (the Mesa's Tomb; suitcases wherever the Lantern is) | a light: 2.5 cold a second off the scouts within 4.5 m while lit, no attack | lit, a swing (right mouse, 33% of the swinger's stamina, 4 s of the Torch's fuel) knocks down every scout and zombie a kick would reach (**2.5 m**, 55° ahead) for **2 s** and burns the scouts for **20** *(15)*; it warms **2 cold a second** *(15)* |
-| A teammate's Blowgun | the dart clears your statuses (except curse), then +120 drowsiness: with the starting 10 curse you fall asleep | the clear keeps 25% of each status ("Nerfed Revives"; not a revive statue's) *(15)*, then **155 drowsiness** (120 × 1.3 *(14)*): with 20 curse that is 175 → pass out → **death** *(24)* |
+| A teammate's Blowgun | the dart clears your statuses (except curse), then +120 drowsiness: with the starting 10 curse you fall asleep | the clear keeps 25% of each status ("Nerfed Revives"; not a revive statue's) *(15)*, then **155 drowsiness** (120 × 1.3 *(14)*): with 15 curse that is 170 → pass out → **death** *(24)* |
 | The sun | only the Mesa's sun is hot; sunscreen, an open parasol or a glider held overhead keep it off | hot everywhere except the Alpine, up to the Caldera and the Gloom *(23)*: outside the Mesa **2 heat/s** in direct sunlight (ascent 14's boost leaves the sun alone), the Mesa's midday sun burns **6 heat/s** *(18)* (the game's ×1.5 *(14)* below 18); whatever you shield yourself with roasts: clean for 5 s, heavy smoke for 15 s, then burned (a backpack with everything in it), and a burned item crumbles away after 5 s more (parasols 1.5× as long, the Mesa's sun twice as fast) — in the Mesa's midday sun from *(18)*, everywhere *(23)*; **sunscreen lets a quarter of the heat through** *(15)* |

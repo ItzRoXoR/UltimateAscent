@@ -1023,6 +1023,8 @@ internal sealed partial class Runner : MonoBehaviour
             ("no Flares in luggage from ascent 8 (flareloot)", FlareLootCheck),
             ("an unconscious player picked up and put down with X, needles pulled out with E (carrykey)", CarryKeyCheck),
             ("a guest's items when the host drops out (hostloss)", () => HostLossCheck(false)),
+            // (Ends in the Mesa, on a map with one.)
+            ("two scouts taking the same gem at once, what the gems weigh (takenonce, only when asked)", () => OnlyWhenAsked("takenonce", TakenOnceCheck)),
             ("how far all a scout drops at once goes, made by the host or put back by the next one (hostflight, only when asked)", () => OnlyWhenAsked("hostflight", () => HostLossCheck(true))),
             ("the climb's campfires lit as the host drops out (hostfire, only when asked)", () => OnlyWhenAsked("hostfire", () => HostLossCampfireCheck(HostLost.Shown, HostLost.Dead, HostLost.DeadEarly, HostLost.Later))),
             ("the same, the host lost in other moments (hostfireb, only when asked)", () => OnlyWhenAsked("hostfireb", () => HostLossCampfireCheck(HostLost.Dead, HostLost.Later, HostLost.FilledEarly, HostLost.Dead))),
@@ -1078,6 +1080,8 @@ internal sealed partial class Runner : MonoBehaviour
             ("bee ambush (beeambush, 17)", BeeAmbush),
             ("how an ambush swarm appears, chases and ends, and who hears bees (beereach, beesound, 17)", BeeReachCheck),
             ("bee moments (17)", BeeMoments),
+            ("calm bees notice a scout 6 m from them (calmbees, only when asked, every ascent)", () => OnlyWhenAsked("calmbees", CalmBeesCheck)),
+            ("bees and a burning Torch (torchbees)", TorchBeesCheck),
             ("jellyfish (17)", Jellyfish),
             ("first campfire and the fog after it (18)", FirstCampfire),
             ("rain on the walls (18, rainclimb)", RainClimb),
@@ -1115,20 +1119,28 @@ internal sealed partial class Runner : MonoBehaviour
             ("how long the Gloom ghost can be stopped by getting away from it (ghostwindow, only when asked, 17)", () => OnlyWhenAsked("ghostwindow", GhostWindowCheck)),
             ("how far the Gloom ghost's burst reaches, on every ascent (ghostreach, only when asked)", () => OnlyWhenAsked("ghostreach", GhostReachCheck)),
             ("a Portable Stove in the Gloom protects while it burns and not after (stovegloom, only when asked, every ascent)", () => OnlyWhenAsked("stovegloom", StoveGloomCheck)),
+            ("the fog closes round a Portable Stove, or a lamp, that has gone out (stovefog, only when asked, every ascent)", () => OnlyWhenAsked("stovefog", StoveFogCheck)),
+            ("out of the water nothing of it is left (outofwater, only when asked, every ascent)", () => OnlyWhenAsked("outofwater", OutOfWaterCheck)),
+            ("a fly trap and a scout who gets up off the ground in its hold (traphold, only when asked, every ascent)", () => OnlyWhenAsked("traphold", TrapHoldCheck)),
+            ("the heat of a rock over the lava ends where a scout leaves it (hotground, only when asked, every ascent)", () => OnlyWhenAsked("hotground", HotGroundCheck)),
             ("a trial of the Gloom's upper fog (gloomfogprobe, only when asked, 18)", () => OnlyWhenAsked("gloomfogprobe", GloomFogProbe)),
             ("the Gloom's upper fog (gloomfogcheck, only when asked, 18)", () => OnlyWhenAsked("gloomfogcheck", GloomFogCheck)),
             ("the sound the Gloom's upper fog comes with (fogsound, only when asked, 18)", () => OnlyWhenAsked("fogsound", UpperFogSound)),
             ("nothing shot in the Gloom's sleepy fog gets out of it (fogshots, only when asked, 15)", () => OnlyWhenAsked("fogshots", SleepyFogShotCheck)),
             ("the game's ghostly sounds as files (spiritsounds, only when asked)", () => OnlyWhenAsked("spiritsounds", SpiritSounds)),
             ("the small spirits' switch in a custom run (spiritswitch, only when asked, 17)", () => OnlyWhenAsked(SpiritSwitch, SpiritSwitchCheck)),
+            ("no small spirit before the fog in a custom run from the Gloom on (spiritstart, only when asked, 17)", () => OnlyWhenAsked(SpiritStart, SpiritStartCheck)),
+            ("how often the Gloom's small spirits come (spiritodds, only when asked, 17)", () => OnlyWhenAsked("spiritodds", SpiritCheck)),
             ("the Gloom's small spirits come for the scouts (spirits, only when asked, 17)", () => OnlyWhenAsked("spirits", SpiritCheck)),
             ("the flight a small spirit takes its scout on (ghostflight, only when asked, 17)", () => OnlyWhenAsked("ghostflight", SpiritFlightCheck)),
             ("what a scout can use while a small spirit carries them (flightitem, only when asked, 17)", () => OnlyWhenAsked("flightitem", FlightItemCheck)),
             ("the small spirits over the sleepy fog (overfog, only when asked, 17)", () => OnlyWhenAsked("overfog", SpiritsOverTheFog)),
             ("light in the small spirits' white fog (whitelamp, only when asked, 17)", () => OnlyWhenAsked("whitelamp", WhiteFogLight)),
+            ("a Weird Shroom's glow in the Gloom's fogs (shroomglow, only when asked, 17, 18)", () => OnlyWhenAsked("shroomglow", ShroomGlow)),
             ("the stairs up to the Citadel end the small spirits and the upper fog (gloomstairs, only when asked, 17, 18)", () => OnlyWhenAsked("gloomstairs", StairsCheck)),
             ("the blues of ascent 25's eruptions by night (straycolours, only when asked, 25)", () => OnlyWhenAsked("straycolours", StrayColours)),
             ("the upper fog and the eruptions in every place (strays, only when asked, 25)", () => OnlyWhenAsked("strays", StrayWeatherCheck)),
+            ("ascent 25's fog in every place, and the Gloom's own (strayfog, only when asked, 25)", () => OnlyWhenAsked("strayfog", StrayFogCheck)),
             ("ascent 25's eruptions inside the Citadel (strayinside, only when asked, 25)", () => OnlyWhenAsked("strayinside", StrayInside)),
             ("ascent 25's eruptions on the Peak (straypeak, only when asked, 25)", () => OnlyWhenAsked("straypeak", StrayPeak)),
             ("ways for ascent 25's sandstorm to look (sandlook, only when asked, 25)", () => OnlyWhenAsked("sandlook", SandLook)),
@@ -1159,12 +1171,17 @@ internal sealed partial class Runner : MonoBehaviour
             ("how loud the rain of arrows' trumpets are beside the game's announcements (fanfare, only when asked, 18)", () => OnlyWhenAsked("fanfare", FanfareCheck)),
             ("the rain of arrows in the Citadel (arrowrain, only when asked, 18)", () => OnlyWhenAsked("arrowrain", ArrowRainCheck)),
             ("whether every arrow of the rain that meets a scout is felt, and what drawing them costs (rainhits, only when asked, 18)", () => OnlyWhenAsked("rainhits", ArrowRainHits)),
+            ("how often it rains arrows in the Citadel (rainevery, only when asked, 18)", () => OnlyWhenAsked("rainevery", ArrowRainEvery)),
             ("what the arrow traps' warning lines cost (traplook, only when asked, 17)", () => OnlyWhenAsked("traplook", TrapLookCost)),
             ("how tall a scout is to an arrow trap (scoutheight, only when asked)", () => OnlyWhenAsked("scoutheight", ScoutHeightProbe)),
             ("the corridor into the Citadel, measured (corridorprobe, only when asked)", () => OnlyWhenAsked("corridorprobe", CitadelCorridorProbe)),
             ("the arrow traps in the corridor into the Citadel (corridortraps, only when asked, 17)", () => OnlyWhenAsked("corridortraps", CitadelCorridorCheck)),
             ("arrow traps: what stops their arrows, a Backpack and a platform (arrowshield, 9)", ArrowTrapShieldCheck),
-            ("Kiln: ash and eruptions (17, 18)", KilnCheck),
+            ("the Kiln's ash as it looks from the bottom of the Kiln (ashlook, only when asked, 18)", () => OnlyWhenAsked("ashlook", KilnAshLook)),
+            ("how near a petrifying stone the Kiln's ash stays away (ashstone, only when asked, 18)", () => OnlyWhenAsked("ashstone", KilnAshByStones)),
+            ("what the Kiln's hot rock gives near it, standing on it and climbing it (hotrock, only when asked, 17)", () => OnlyWhenAsked("hotrock", HotRocks)),
+            ("a hot rock of the Kiln's in True Final Ascent's Flash Freeze (hotrockfreeze, only when asked, 17; with -Apocalypse)", () => OnlyWhenAsked("hotrockfreeze", HotRockFreeze)),
+            ("Kiln: ash and eruptions (kilnash, 17, 18)", KilnCheck),
             ("the Parasol wears out (15)", ParasolWearsOut),
             ("the clown chest's Lightweight Parasol", () => Now(ClownChestParasolShare)),
             ("blindness cured by the First Aid Kit and the Cure-All", BlindnessCuresCheck),
@@ -1176,7 +1193,9 @@ internal sealed partial class Runner : MonoBehaviour
             ("the bananas and the Hot Dog, read from the game (foodprobe, only when asked)", () => OnlyWhenAsked("foodprobe", FoodProbe)),
             ("the Alpine's spawn odds, read from the game (lootodds, only when asked)", () => OnlyWhenAsked("lootodds", LootOddsProbe)),
             ("zombies at the peak: its top, its statue, its rocks (peakzombies, 17)", PeakZombiesCheck),
+            ("the peak's zombies do not burst, another zombie up there does (peakburst, only when asked, 17)", () => OnlyWhenAsked("peakburst", PeakBurstCheck)),
             ("waiting bee swarms on the peak's hill (waitingbees, 17)", WaitingBeesCheck),
+            ("the peak's bees and a burning Torch (peaktorch, only when asked)", () => OnlyWhenAsked("peaktorch", PeakTorchBeesCheck)),
             ("the peak's zombies go by ascent 17's rules (peakrules, 17)", PeakRulesCheck),
             ("whoever comes near the statue the gems go in wakes all of the peak's zombies (statuewakes, 17)", StatueWakesCheck),
             ("a parasol under lowgravity", ParasolLowGravityCheck),
@@ -1254,6 +1273,7 @@ internal sealed partial class Runner : MonoBehaviour
             ("bees knock a scout out (beeknock, 17, 24)", BeeKnockout),
             // The Nadir is one way: these jump there last.
             ("the Citadel's rising gloom and the Nadir's rising ghosts (18, risinghazards)", RisingHazards),
+            ("how far one sees in the Citadel's rising gloom (citadelfog, only when asked, every ascent)", () => OnlyWhenAsked("citadelfog", CitadelFogCheck)),
             ("Nadir (17, 18)", NadirCheck),
             ("a weather another mod starts through True Final Ascent (tfaweather)", ModWeatherChecks),
             ("True Final Ascent's extreme weathers and its campfire break (tfaextreme, only when asked; with -Apocalypse)", () => OnlyWhenAsked("tfaextreme", TfaExtremes)),
@@ -1261,6 +1281,7 @@ internal sealed partial class Runner : MonoBehaviour
             ("a scout turned into True Final Ascent's Cactus Ball and warped (ballwarp, only when asked; with -Apocalypse)", () => OnlyWhenAsked("ballwarp", () => TfaBallWarp(false))),
             ("the same without this mod's patches (ballbare, only when asked; with -Apocalypse)", () => OnlyWhenAsked("ballbare", () => TfaBallWarp(true))),
             ("True Final Ascent's Spike Boots and its extreme Food Frenzy (tfaboots, only when asked; with -Apocalypse)", () => OnlyWhenAsked("tfaboots", TfaSpikeBoots)),
+            ("True Final Ascent's Ice Fog while the Kiln's ash burns (tfaicefog, only when asked; with -Apocalypse, 18)", () => OnlyWhenAsked("tfaicefog", TfaIceFogAndAsh)),
             ("True Final Ascent's Flash Freeze up the whole mountain (tfafreeze, only when asked; with -Apocalypse)", () => OnlyWhenAsked("tfafreeze", TfaFreeze)),
             ("the numbers of the game's that True Final Ascent changes too (tfashared, only when asked; with -Apocalypse)", () => OnlyWhenAsked("tfashared", TfaSharedNumbers)),
             ("True Final Ascent's ladder up a dome that goes down the mountain (domeladder, only when asked; with -Chain)", () => OnlyWhenAsked("domeladder", DomeLadderAlone)),
@@ -3656,8 +3677,19 @@ internal sealed partial class Runner : MonoBehaviour
         Check("revive statues are gone (19)", statues.Count > 0 && visible == 0 && solid == 0 && usable == 0,
             $"{statues.Count} statue(s): {visible} visible, {solid} solid, {usable} usable");
         float curse = Afflictions.GetCurrentStatus(Status.Curse);
-        Check("scouts start with 20 curse (19)", Mathf.Abs(Ascents.startingCurse - A19_NoReviveStatues.StartingCurse) < 0.0001f && curse >= A19_NoReviveStatues.StartingCurse - 0.001f,
+        Check("scouts start with 15 curse (19)", Mathf.Abs(Ascents.startingCurse - 0.15f) < 0.0001f && curse >= 0.149f && (target != Lvl.NoReviveStatues || curse < 0.151f),
             $"starting curse {Ascents.startingCurse * 100f:F0}, the scout has {curse * 100f:F1}");
+        int climbed = Ascents._currentAscent;
+        List<string> starts = new List<string>();
+        foreach (int ascent in new[] { 6, 7, 18, 19, 25 })
+        {
+            Ascents._currentAscent = ascent;
+            HostOptions.Invalidate();
+            starts.Add($"{ascent}: {Ascents.startingCurse * 100f:0.#}");
+        }
+        Ascents._currentAscent = climbed;
+        HostOptions.Invalidate();
+        Check("that is 5 more than the game gives, from ascent 19 on", string.Join(", ", starts) == "6: 0, 7: 10, 18: 10, 19: 15, 25: 15", string.Join(", ", starts));
 
         // The game's own revives, on 30 petrification: one that gives status (a skeleton coming back) and
         // one that gives none (a scout effigy).
@@ -10335,7 +10367,7 @@ internal sealed partial class Runner : MonoBehaviour
         Check("bees leave a scout outside the Tropics alone (17)", !A17_BeeAmbush.InTropics(local), $"ground {GroundBiome(local)}, place {Map.CurrentPlace}");
         yield return BuzzesFirst("Shore");
         BeeSwarm template = A17_BeeAmbush.template;
-        Info("bee swarm ranges", template == null
+        Info("bee swarm ranges in the game", template == null
             ? "the beehives' swarm was not found"
             : $"attacks within {template.hiveAggroDistance:F1} m when angry ({template.defaultAggroDistance:F1} m calm), gives up beyond {template.deAggroDistance:F1} m, stays within {template.maxHiveDistance:F1} m of its spot");
         yield return new WaitForSeconds(0.5f);
@@ -10823,7 +10855,7 @@ internal sealed partial class Runner : MonoBehaviour
             return room >= 5;
         }
         Vector3 ledge = Vector3.zero;
-        // The petrifying stones, within 3 m of which the ash neither shows nor burns.
+        // The petrifying stones, within 4 m of which the ash neither shows nor burns.
         HashSet<Collider> stoneSet = new HashSet<Collider>(KilnAsh.Stones);
         bool StoneWithin(Vector3 ground, float reach) =>
             Physics.OverlapCapsule(ground + Vector3.up * 0.2f, ground + Vector3.up * 1.7f, reach, ~0, QueryTriggerInteraction.Ignore).Any(stoneSet.Contains);
@@ -10851,7 +10883,7 @@ internal sealed partial class Runner : MonoBehaviour
 
     /// <summary>
     /// The Kiln (on a volcano map; 17, 18): standing on a ledge high in the Kiln, out of the lava's way, the scout
-    /// gets the hot ash once its lava rises: 5 s of warning as it thickens, then 15 s of 3 heat a second, 45 in all (as it lands
+    /// gets the hot ash once its lava rises: 5 s of warning as it thickens, then 10 s of 3 heat a second, 30 in all (as it lands
     /// from ascent 14 on) while it is drawn in ash grey around the view, then it clears and the fog sphere is off
     /// again. Meanwhile the Kiln erupts like the Caldera, every 30-60 s, 18-32 m from the scout, inside the Kiln.
     /// </summary>
@@ -10879,7 +10911,7 @@ internal sealed partial class Runner : MonoBehaviour
         Vector3 ledge = KilnLedge(rising) ?? Vector3.zero;
         Renderer plane = rising.lava.GetComponentsInChildren<Renderer>(true).FirstOrDefault();
         Vector3 centre = plane != null ? plane.bounds.center : rising.lava.position;
-        // The petrifying stones, within 3 m of which the ash neither shows nor burns.
+        // The petrifying stones, within 4 m of which the ash neither shows nor burns.
         HashSet<Collider> stoneSet = new HashSet<Collider>(KilnAsh.Stones);
         bool StoneWithin(Vector3 ground, float reach) =>
             Physics.OverlapCapsule(ground + Vector3.up * 0.2f, ground + Vector3.up * 1.7f, reach, ~0, QueryTriggerInteraction.Ignore).Any(stoneSet.Contains);
@@ -10977,14 +11009,14 @@ internal sealed partial class Runner : MonoBehaviour
             Vector3 stoodAt = local.Center;
             HeatSources.Clear();
             HeatSources.On = true;
-            FogSphere sphere = FindAnyObjectByType<FogSphere>(FindObjectsInactive.Include);
+            FogSphere sphere = Singleton<OrbFogHandler>.Instance.sphere;
             bool drawing = false;
             bool shot = false;
             int smokeMost = 0;
             while (KilnAsh.Phase >= KilnAsh.Period - KilnAsh.Seconds)
             {
                 Eruptions();
-                drawing |= KilnAsh.Drawing && sphere != null && sphere.gameObject.activeInHierarchy;
+                drawing |= KilnAsh.Drawing && KilnAsh.DrawnWith == sphere && sphere.gameObject.activeInHierarchy;
                 smokeMost = Mathf.Max(smokeMost, KilnAsh.SmokeParticles);
                 if (!shot && Time.time - ashStart > 4f)
                 {
@@ -11012,16 +11044,16 @@ internal sealed partial class Runner : MonoBehaviour
             string sources = string.Join(", ", HeatSources.Totals.OrderByDescending(kv => kv.Value).Take(4).Select(kv => $"{kv.Key} {kv.Value * 100f:0.#}"));
             float moved = Vector3.Distance(stoodAt, local.Center);
             float expected = A15_StrongerAilments.FromAscent15(Status.Hot, KilnAsh.Heat) * KilnAsh.Seconds;
-            Check("the Kiln's ash comes with a warning (thickening, no heat yet), then burns 3 heat a second for 15 s, 45 in all (18)",
-                warning > 0.2f && warning < 0.8f && !burningInWarning && Mathf.Abs(burned - expected) <= 0.035f && drawing && smokeMost > 100,
-                $"halfway through the warning drawn {warning:0.00}, burning {burningInWarning}; {burned * 100f:0.#} heat from the ash in {seconds:0.0} s (expected {expected * 100f:0.#}; {baseline * 100f:0.##}/s from elsewhere taken off), drawn with the fog sphere {drawing}, up to {smokeMost} smoke and ash particles around; heat by its source: {sources}; the scout moved {moved:0.0} m");
+            Check("the Kiln's ash comes with a warning (thickening, no heat yet), then burns 3 heat a second for 10 s, 30 in all (18)",
+                warning > 0.2f && warning < 0.8f && !burningInWarning && Mathf.Abs(seconds - 10f) <= 0.15f && Mathf.Abs(expected - 0.3f) < 0.001f && Mathf.Abs(burned - expected) <= 0.035f && drawing && smokeMost > 100,
+                $"halfway through the warning drawn {warning:0.00}, burning {burningInWarning}; {burned * 100f:0.#} heat from the ash in {seconds:0.0} s (expected {expected * 100f:0.#}; {baseline * 100f:0.##}/s from elsewhere taken off), drawn with the rising fog {drawing}, up to {smokeMost} smoke and ash particles around; heat by its source: {sources}; the scout moved {moved:0.0} m");
             for (float until = Time.time + KilnAsh.ClearingSeconds + 1f; Time.time < until;)
             {
                 Eruptions();
                 yield return null;
             }
-            Check("then the ash clears and the fog sphere is off again", KilnAsh.Drawn <= 0f && (sphere == null || !sphere.gameObject.activeInHierarchy),
-                $"drawn {KilnAsh.Drawn:0.00}, sphere on {(sphere != null && sphere.gameObject.activeInHierarchy)}");
+            Check("then the ash clears and the fog sphere is off again", KilnAsh.Drawn <= 0f && sphere.gameObject.activeInHierarchy == !FogSphereRules.SwitchedOff,
+                $"drawn {KilnAsh.Drawn:0.00}, sphere on {sphere.gameObject.activeInHierarchy}, switched off by the game {FogSphereRules.SwitchedOff}");
             // The eruptions over the whole wait (the first comes 30-60 s after reaching the Kiln).
             for (float until = Time.time + 30f; Time.time < until && eruptions.Count == 0;)
             {
@@ -11039,8 +11071,8 @@ internal sealed partial class Runner : MonoBehaviour
                 local.data.lookValues = look;
             }
             float comesAt = KilnAsh.Period - KilnAsh.Seconds - KilnAsh.WarningSeconds;
-            Check("the Kiln's eruptions take turns with the ash, never with it and at most 10 s apart: one 2-9.5 s after the ash clears, out before it comes again (17)",
-                eruptions.Count > 0 && spots.All(spot => spot.EndsWith("True", StringComparison.Ordinal)) && eruptedAt.All(p => p >= 1.9f && p <= 10f) && burningWithAsh == 0
+            Check("the Kiln's eruptions take turns with the ash, never with it and at most 10 s apart: one 5.5-9.5 s after the ash has burned out, out before it comes again (17)",
+                eruptions.Count > 0 && spots.All(spot => spot.EndsWith("True", StringComparison.Ordinal)) && eruptedAt.All(p => p >= 5.4f && p <= 10f) && burningWithAsh == 0
                 && outAt.Count > 0 && outAt.All(p => p <= comesAt && comesAt - p <= 10f),
                 $"{eruptions.Count} eruptions in {Time.time - beforeStart:0} s: {string.Join("; ", spots)}; out at {string.Join(", ", outAt.Select(p => p.ToString("0.0") + " s"))} into the minute (the ash comes at {comesAt:0} s); frames with an eruption burning while the ash came or burned: {burningWithAsh}");
             // The next surge: from the ledge to beside a petrifying stone (where it neither shows nor burns), then to the
@@ -11112,7 +11144,7 @@ internal sealed partial class Runner : MonoBehaviour
                     Eruptions();
                     yield return null;
                 }
-                while (KilnAsh.Phase < burnFrom + 2f)
+                while (KilnAsh.Phase < burnFrom + 0.5f)
                 {
                     Eruptions();
                     yield return null;
@@ -11128,7 +11160,7 @@ internal sealed partial class Runner : MonoBehaviour
                 bool alwaysSheltered = true;
                 float drawnAfter = 0f;
                 bool stoneShot = false;
-                while (Time.time - shelterStart < 4.2f)
+                while (Time.time - shelterStart < 3.4f)
                 {
                     Eruptions();
                     alwaysSheltered &= KilnAsh.Sheltered;
@@ -11136,7 +11168,7 @@ internal sealed partial class Runner : MonoBehaviour
                     {
                         drawnAfter = Mathf.Max(drawnAfter, KilnAsh.Drawn);
                     }
-                    if (!stoneShot && Time.time - shelterStart > 3f)
+                    if (!stoneShot && Time.time - shelterStart > 2.4f)
                     {
                         stoneShot = true;
                         Screenshot("kiln-ash-beside-stone");
@@ -11146,9 +11178,9 @@ internal sealed partial class Runner : MonoBehaviour
                 float shelteredHeat = HeatSources.Totals.TryGetValue("KilnAsh.Tick", out float fromAsh) ? fromAsh : 0f;
                 int smokeAfter = KilnAsh.SmokeParticles;
                 bool burningThen = KilnAsh.Burning;
-                Check("within 3 m of a petrifying stone the ash neither shows nor burns: the haze clears, the smoke and ash fade away (18)",
+                Check("within 4 m of a petrifying stone the ash neither shows nor burns: the haze clears, the smoke and ash fade away (18)",
                     drawnBefore > 0.9f && smokeBefore > 100 && alwaysSheltered && drawnAfter <= 0f && smokeAfter == 0 && shelteredHeat == 0f && burningThen,
-                    $"on the ledge drawn {drawnBefore:0.00} with {smokeBefore} particles; beside the stone (1-2 m from it) for 4.2 s: sheltered all along {alwaysSheltered}, drawn after 0.6 s at most {drawnAfter:0.00}, {smokeAfter} particles left, {shelteredHeat * 100f:0.#} heat from the ash, the ash still burning elsewhere {burningThen}");
+                    $"on the ledge drawn {drawnBefore:0.00} with {smokeBefore} particles; beside the stone (1-2 m from it) for 3.4 s: sheltered all along {alwaysSheltered}, drawn after 0.6 s at most {drawnAfter:0.00}, {smokeAfter} particles left, {shelteredHeat * 100f:0.#} heat from the ash, the ash still burning elsewhere {burningThen}");
                 local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, atTop, false);
                 yield return new WaitForSeconds(0.8f);
                 local.data.lookValues = look;
@@ -11158,13 +11190,13 @@ internal sealed partial class Runner : MonoBehaviour
                 bool alwaysAtTop = true;
                 int smokeTop = 0;
                 bool topShot = false;
-                while (Time.time - topStart < 4f && KilnAsh.Phase >= burnFrom)
+                while (Time.time - topStart < 3.4f && KilnAsh.Phase >= burnFrom)
                 {
                     Eruptions();
                     drawnTop = Mathf.Min(drawnTop, KilnAsh.Drawn);
                     alwaysAtTop &= KilnAsh.AtTop(local.Center);
                     smokeTop = Mathf.Max(smokeTop, KilnAsh.SmokeParticles);
-                    if (!topShot && Time.time - topStart > 2f)
+                    if (!topShot && Time.time - topStart > 1.8f)
                     {
                         topShot = true;
                         Screenshot("kiln-ash-top");

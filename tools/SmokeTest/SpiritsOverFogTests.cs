@@ -114,7 +114,7 @@ internal sealed partial class Runner
             On(17);
             GloomSpirits.Sure = true;
             yield return UntilUp(local);
-            yield return ToTheGloom();
+            yield return NewToTheGloom();
             if (!Map.InGloom)
             {
                 Info("the spirits over the fog are skipped", $"no Gloom on this map ({Map.CurrentPlace}); run with -Biome MS");

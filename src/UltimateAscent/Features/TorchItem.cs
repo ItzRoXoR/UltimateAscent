@@ -20,9 +20,9 @@ namespace UltimateAscent.Features;
 /// <item>Lit in a scout's hands, it keeps the Gloom's ghosts away like a lit bell tower: a ghost hunting the holder
 /// or anyone within 4.5 m of the Torch is pushed back until it is out of blast range of them, and cannot arm while
 /// it is pushed. Below ascent 17 the push also burns it, as the bell towers do in the game (from 17 they no longer
-/// burn it, see <see cref="A17_GloomGhost"/>).</item>
+/// burn it, see <see cref="A17_GloomGhost"/>). It keeps bees off its holder too: <see cref="TorchBees"/>.</item>
 /// <item>It turns up in suitcases wherever the Lantern does and nowhere else, equally often in each (weight 10, half
-/// the Lantern's full weight; set with the Lantern's, see <see cref="MoreLanterns"/>), but three on average in the
+/// the Lantern's full weight; set with the Lantern's, see <see cref="MoreLanterns"/>), but 2.25 on average in the
 /// Alpine's (see <see cref="AlpineLoot"/>): on every ascent with the config's "New Items" on; in custom runs it has its
 /// own switch, after the Lantern's.</item>
 /// </list>
@@ -177,6 +177,59 @@ internal static class TorchItem
         }
     }
 
+    /// <summary>The burning Torch in this scout's hands, or null.</summary>
+    private static Item LitTorchOf(Character scout)
+    {
+        Item item = scout != null && !scout.data.dead ? scout.data.currentItem : null;
+        return IsTorch(item) && item.TryGetComponent(out Lantern lantern) && lantern.lit ? item : null;
+    }
+
+    /// <summary>A scout with a burning Torch in their hands.</summary>
+    internal sealed class Bearer
+    {
+        internal readonly Character scout;
+        internal readonly Item torch;
+
+        internal Bearer(Character scout, Item torch)
+        {
+            this.scout = scout;
+            this.torch = torch;
+        }
+    }
+
+    private static readonly List<Bearer> bearers = new List<Bearer>();
+    private static int bearersIn = -1;
+
+    /// <summary>The scouts with a burning Torch in their hands in this frame: for each the same entry for as long as it burns there.</summary>
+    internal static List<Bearer> Bearers()
+    {
+        if (bearersIn == Time.frameCount)
+        {
+            return bearers;
+        }
+        bearersIn = Time.frameCount;
+        for (int i = bearers.Count - 1; i >= 0; i--)
+        {
+            Item torch = Works ? LitTorchOf(bearers[i].scout) : null;
+            if (torch == null || torch != bearers[i].torch)
+            {
+                bearers.RemoveAt(i);
+            }
+        }
+        if (Works)
+        {
+            foreach (Character scout in Character.AllCharacters)
+            {
+                Item torch = LitTorchOf(scout);
+                if (torch != null && !bearers.Exists(bearer => bearer.scout == scout))
+                {
+                    bearers.Add(new Bearer(scout, torch));
+                }
+            }
+        }
+        return bearers;
+    }
+
     /// <summary>A burning Torch in a scout's hands, the nearest to this point within its reach, or null.</summary>
     internal static Item LitTorchNear(Vector3 point)
     {
@@ -184,8 +237,8 @@ internal static class TorchItem
         float best = GhostReach;
         foreach (Character character in Character.AllCharacters)
         {
-            Item item = character != null && !character.data.dead ? character.data.currentItem : null;
-            if (!IsTorch(item) || !item.TryGetComponent(out Lantern lantern) || !lantern.lit)
+            Item item = LitTorchOf(character);
+            if (item == null)
             {
                 continue;
             }

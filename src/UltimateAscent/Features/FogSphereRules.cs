@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UltimateAscent.Core;
 using UnityEngine;
+using Zorro.Core;
 
 namespace UltimateAscent.Features;
 
@@ -16,6 +17,27 @@ namespace UltimateAscent.Features;
 /// </summary>
 internal static class FogSphereRules
 {
+    /// <summary>
+    /// The rising fog as the game draws it: a sheet right before the camera. Each map has a second fog sphere, a leftover the game
+    /// keeps switched off: a ball 600 m wide on the beach. The Kiln's ash took whichever of the two came first, and with the
+    /// wrong one there was no haze, but a white ball seen through the whole mountain (the user's picture, 2026-12-28).
+    /// </summary>
+    internal static FogSphere Rising()
+    {
+        OrbFogHandler handler = Singleton<OrbFogHandler>.Instance;
+        return handler != null && handler.sphere != null ? handler.sphere : Array.Find(WholeMap.All<FogSphere>(), sphere => sphere != null && sphere.TryGetComponent(out CameraQuad _));
+    }
+
+    /// <summary>The game itself has the rising fog switched off: there is none in this part of the map.</summary>
+    internal static bool SwitchedOff
+    {
+        get
+        {
+            OrbFogHandler handler = Singleton<OrbFogHandler>.Instance;
+            return handler == null || handler.origins == null || handler.currentID >= handler.origins.Length;
+        }
+    }
+
     [HarmonyPatch(typeof(FogSphere), nameof(FogSphere.SetSharderVars))]
     private static class StatusCalls
     {
@@ -84,9 +106,9 @@ internal static class FogSphereRules
 
     /// <summary>
     /// Colours the fog purple once it is poisonous (its tint is its material's one colour; its swirls
-    /// are textures); ash grey while it draws the Kiln's ash (<see cref="KilnAsh"/>). True Final Ascent's
-    /// Ice Fog borrows the same sphere for its own fog (ice blue, chilling, never the game's fog damage);
-    /// it keeps its own colour.
+    /// are textures); ash grey while it draws the Kiln's ash (<see cref="KilnAsh"/>), and as thick as that is right now (the picture
+    /// goes by the material's own strength, not by the sphere's ENABLE). True Final Ascent's Ice Fog borrows the same sphere for
+    /// its own fog (ice blue, chilling, never the game's fog damage); it keeps its own colour.
     /// </summary>
     [HarmonyPatch(typeof(FogSphere), nameof(FogSphere.SetSharderVars))]
     private static class Tint
@@ -99,6 +121,7 @@ internal static class FogSphereRules
 
         private static ConditionalWeakTable<FogSphere, State> states = new ConditionalWeakTable<FogSphere, State>();
         private static readonly int TintColor = Shader.PropertyToID("_FogtintColor");
+        private static readonly int Strength = Shader.PropertyToID("_Enabled");
         private static readonly Color Purple = new Color(0.5f, 0.05f, 0.5f, 0f);
 
         private static void Prefix(FogSphere __instance)
@@ -123,6 +146,10 @@ internal static class FogSphereRules
             }
             __instance.rend.GetPropertyBlock(state.original);
             __instance.mpb.SetColor(TintColor, KilnAsh.Drawing ? KilnAsh.AshColour : Purple);
+            if (KilnAsh.Drawing)
+            {
+                __instance.mpb.SetFloat(Strength, KilnAsh.Drawn);
+            }
             __instance.rend.SetPropertyBlock(__instance.mpb);
             state.applied = true;
         }

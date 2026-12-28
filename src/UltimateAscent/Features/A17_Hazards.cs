@@ -190,8 +190,9 @@ internal static class A17_Hazards
     /// <summary>
     /// Touch hazards: sea urchins land 40 poison and thorny vines 60, both pushing 1.5 times as hard;
     /// the Gloom's spiked fences 15 injury; lava streams 50 injury and 100 heat; petrifying stones 4
-    /// petrification (only while you are not climbing them, see <see cref="A17_ClimbingHazards"/>).
-    /// Everything else that hurts on touch does twice as much (cold and heat at least 2). The Roots'
+    /// petrification (only while you are not climbing them, see <see cref="HazardousRocks"/>). The Kiln's
+    /// hot rock gives its heat by the second instead (<see cref="A17_HotRock"/>). Everything else that
+    /// hurts on touch does twice as much (cold at least 2). The Roots'
     /// bouncy mushrooms give back 5 stamina per bounce, the purple (spore) ones 2.5.
     /// </summary>
     [HarmonyPatch(typeof(CollisionModifier), nameof(CollisionModifier.Collide))]
@@ -226,6 +227,10 @@ internal static class A17_Hazards
                 Overrides.Set(__instance, nameof(CollisionModifier.damage), original * 2f);
                 return true;
             }
+            if (A17_HotRock.Touches(__instance, character))
+            {
+                return false;
+            }
             if (original <= 0f)
             {
                 return true;
@@ -239,7 +244,6 @@ internal static class A17_Hazards
                     Overrides.Set(__instance, nameof(CollisionModifier.ragdolledKnockback), Overrides.Original(__instance, "ragdolled", __instance.ragdolledKnockback) * SpikyKnockback);
                     break;
                 case CharacterAfflictions.STATUSTYPE.Cold:
-                case CharacterAfflictions.STATUSTYPE.Hot:
                     Overrides.Set(__instance, nameof(CollisionModifier.damage), Mathf.Max(original * 2f, 0.02f));
                     break;
                 case CharacterAfflictions.STATUSTYPE.Injury when kind.fence:
@@ -1281,15 +1285,15 @@ internal static class A17_Hazards
 
     /// <summary>
     /// The Kiln erupts too: the Caldera's eruption (a column of fire), near one of the scouts in it, once a minute, taking
-    /// turns with the Kiln's ash (ascent 18) and never with it, at most 10 s apart: it breaks out 2-9.5 s after the ash has
-    /// cleared and burns for 30 s (the Caldera's: 35 s), so it is out by 39.5 s, before the next ash comes at 40 s.
+    /// turns with the Kiln's ash (ascent 18) and never with it, at most 10 s apart: it breaks out 5.5-9.5 s after the ash has
+    /// burned out and burns for 30 s (the Caldera's: 35 s), so it is out by 39.5 s, 5.5-9.5 s before the next ash comes at 45 s.
     /// Without ascent 18's ash, the same minutes.
     /// </summary>
-    private const float KilnEruptionFrom = 2f;
+    private const float KilnEruptionFrom = 5.5f;
     private const float KilnEruptionTo = 9.5f;
     internal const float KilnEruptionSeconds = 30f;
 
-    /// <summary>A Kiln eruption is out by this far into the minute (the ash's warning starts at 40 s).</summary>
+    /// <summary>A Kiln eruption is out by this far into the minute (the ash's warning starts at 45 s).</summary>
     internal const float KilnEruptionOutBy = 39.5f;
 
     /// <summary>How far from the scout a Kiln eruption breaks out (its heat reaches 15 m).</summary>
@@ -1595,8 +1599,8 @@ internal static class A17_Hazards
 
     /// <summary>
     /// Climbable hazards apply twice as much (ice rocks: 2 cold every 0.3 s instead of 1). Climbing a
-    /// petrifying stone petrifies like touching it, doubled. Magma rocks have no climbing effect of
-    /// their own; see <see cref="A17_ClimbingHazards"/>.
+    /// petrifying stone petrifies like touching it, doubled. Hot rock has no climbing effect of its
+    /// own; see <see cref="A17_HotRock"/>.
     /// </summary>
     [HarmonyPatch(typeof(ClimbModifierSurface), nameof(ClimbModifierSurface.OnClimb))]
     private static class HazardousRocks
@@ -1746,7 +1750,7 @@ internal static class A17_Hazards
         }
     }
 
-    /// <summary>Spore and gas emitters are four times as strong; geysers' warm spots are smaller; eruptions burn as above.</summary>
+    /// <summary>Spore and gas emitters are four times as strong; geysers' warm spots are smaller; eruptions burn as above, the Kiln's hot rocks as <see cref="A17_HotRock"/> says.</summary>
     [HarmonyPatch(typeof(StatusEmitter), nameof(StatusEmitter.Update))]
     private static class Emitters
     {
@@ -1800,6 +1804,10 @@ internal static class A17_Hazards
             if (eruption != null)
             {
                 BurnFrom(eruption);
+                return false;
+            }
+            if (A17_HotRock.Reaches(__instance))
+            {
                 return false;
             }
             if (__instance.amount < 0f && __instance.statusType == CharacterAfflictions.STATUSTYPE.Cold && __instance.transform.parent != null && __instance.transform.parent.name.StartsWith("Geyser", StringComparison.Ordinal))

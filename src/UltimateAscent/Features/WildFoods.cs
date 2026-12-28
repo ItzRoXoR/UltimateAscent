@@ -21,7 +21,7 @@ namespace UltimateAscent.Features;
 /// thorny vines, as often as each of the other Clusterberries;</item>
 /// <item>the Weird Shroom (5 hunger, the game's 10; glows for 60 s) in mushroom patches, as often as the (safe) Cluster
 /// Shroom. Its glow works again: the game copies every effect before it applies it, and the copy lost
-/// the light the glow needs.</item>
+/// the light the glow needs. In the Gloom's fogs a glowing scout is a light like a lit lamp (<see cref="GloomUpperFog.Light"/>).</item>
 /// </list>
 /// A berry bush and a thorny vine take the kind of berry they grow from the game's spawn pools without
 /// asking whether an item may spawn, and mushroom patches pick from fixed lists of their own: each wild

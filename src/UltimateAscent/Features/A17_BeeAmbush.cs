@@ -465,17 +465,18 @@ internal static class A17_BeeAmbush
     }
 
     /// <summary>
-    /// 5 m from the scout (level distance), in open air; where there is no room for that, 4 m above their head, or right
-    /// under a ceiling lower than that. It chases
-    /// them from there (<see cref="KeepsItsScout"/>).
+    /// 5 m from the scout (level distance), or as far as a burning Torch in their hands holds bees off
+    /// (<see cref="TorchBees"/>), in open air; where there is no room for that, 4 m above their head, or right under a
+    /// ceiling lower than that. It chases them from there (<see cref="KeepsItsScout"/>).
     /// </summary>
     private static Vector3 SpawnPoint(Character target)
     {
         Vector3 center = target.Center;
+        float away = TorchBees.HeldBy(target) ? TorchBees.Middle : SpawnDistance;
         for (int attempt = 0; attempt < 8; attempt++)
         {
             Vector2 flat = Random.insideUnitCircle.normalized;
-            Vector3 candidate = center + new Vector3(flat.x, 0f, flat.y) * SpawnDistance + Vector3.up;
+            Vector3 candidate = center + new Vector3(flat.x, 0f, flat.y) * away + Vector3.up;
             if (HelperFunctions.LineCheck(center, candidate, HelperFunctions.LayerType.TerrainMap).transform == null)
             {
                 return candidate;

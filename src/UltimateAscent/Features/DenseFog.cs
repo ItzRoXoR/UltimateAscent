@@ -289,8 +289,7 @@ internal sealed class DenseFog
     private static byte[] Noise(int side)
     {
         byte[] noise = new byte[side * side];
-        OrbFogHandler rising = Singleton<OrbFogHandler>.Instance;
-        FogSphere sphere = rising != null && rising.sphere != null ? rising.sphere : WholeMap.Any<FogSphere>();
+        FogSphere sphere = FogSphereRules.Rising();
         Renderer drawn = sphere != null ? sphere.GetComponent<Renderer>() : null;
         Texture texture = drawn != null && drawn.sharedMaterial != null ? drawn.sharedMaterial.GetTexture("_Innernoise") : null;
         if (texture == null)

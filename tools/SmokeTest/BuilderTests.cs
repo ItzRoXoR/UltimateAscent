@@ -674,13 +674,13 @@ internal sealed partial class Runner
         AlpineLoot.Tables();
         Check($"{name}: its suitcases count as the Alpine's, with the Alpine's own loot", inside > 0 && counted == inside && AlpineLoot.Expected.Count > 0,
             $"{inside} suitcases in this block, {counted} of them the Alpine's; {all} on the whole mountain ({Tfa.Parts().Count(s => s.Kind == "Alpine")} Alpine blocks), which hold on average: "
-            + string.Join(", ", AlpineLoot.Targets.Select(t => $"{t.prefab} {(AlpineLoot.Expected.TryGetValue(t.prefab, out float expected) ? expected.ToString("0.0") : "-")} (a normal Alpine: {t.count:0})")));
+            + string.Join(", ", AlpineLoot.Targets.Select(t => $"{t.prefab} {(AlpineLoot.Expected.TryGetValue(t.prefab, out float expected) ? expected.ToString("0.0") : "-")} (a normal Alpine: {t.count:0.##})")));
         List<Form> blocks = Tfa.Parts().Where(s => s.Kind == "Alpine").Select(FormOf).ToList();
         float times = Mathf.Max(1f, blocks.Sum(b => b.Percent) / 100f), asked = AlpineLoot.Targets.Sum(t => t.count);
         Check($"{name}: the Alpine's own loot grows with its suitcases: once for each Alpine block, as many times more for one TFA made larger",
             AlpineLoot.Targets.All(t => AlpineLoot.Expected.TryGetValue(t.prefab, out float expected) && Mathf.Abs(expected - t.count * times) < 0.02f * t.count * times),
-            $"Alpine blocks: {string.Join("; ", blocks)}: {times:0.##} times a normal Alpine's {asked:0} of ours; expected {AlpineLoot.Expected.Values.Sum():0.0} in {all} suitcases, {AlpineLoot.Expected.Values.Sum() / Mathf.Max(all, 1):0.00} in each "
-            + $"(a normal Alpine's 21-23 hold 0.87-0.95 each)");
+            $"Alpine blocks: {string.Join("; ", blocks)}: {times:0.##} times a normal Alpine's {asked:0.##} of ours; expected {AlpineLoot.Expected.Values.Sum():0.0} in {all} suitcases, {AlpineLoot.Expected.Values.Sum() / Mathf.Max(all, 1):0.00} in each "
+            + $"(a normal Alpine's 21-23 hold 0.73-0.80 each)");
     }
 
     /// <summary>At ascent 25: one storm of each kind blows, however many copies of a biome the chain has (each copy has its own).</summary>

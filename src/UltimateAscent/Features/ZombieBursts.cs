@@ -15,7 +15,8 @@ namespace UltimateAscent.Features;
 /// Ascent 17: a mushroom zombie that jumps at a scout and bites nobody bursts as it hits the ground, every time. It is the burst of the Shroomberry
 /// that has one (<see cref="A14_Shroomberries"/>), under the zombie as it is under whoever ate the berry, and as strong as the berry's on that
 /// ascent: it does no spores, it throws the scouts near it back and knocks them down. The zombie gets the little hop of the eater, lies there as long as
-/// ever and goes on after the scouts; other zombies stay on their feet.
+/// ever and goes on after the scouts; other zombies stay on their feet. The zombies on the peak (<see cref="PeakZombies"/>) do not burst: they fall and
+/// lie there, as in the game.
 /// <para>The game that owns the zombie (the host's) sees the jump end and the zombie hit the ground, and tells every game to let the burst off. Whether
 /// it has bitten is known on the bitten scout's game alone: that one says so. Snapping at a scout as it climbs (<see cref="ZombieClimbs"/>)
 /// is no jump.</para>
@@ -76,7 +77,7 @@ internal static class ZombieBursts
     {
         private static void Postfix(MushroomZombie __instance)
         {
-            if (__instance.currentState == MushroomZombie.State.Lunging && ZombieClimbs.Ours(__instance))
+            if (__instance.currentState == MushroomZombie.State.Lunging && ZombieClimbs.Ours(__instance) && !PeakZombies.IsPeakZombie(__instance, out _))
             {
                 Jumps++;
                 jumps[__instance] = new Jump();

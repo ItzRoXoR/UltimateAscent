@@ -199,6 +199,8 @@ internal sealed partial class Runner
             yield return null;
         }
         GloomSpirits.Sure = false;
+        (int low, int covered, string bare) = LowGround(surface);
+        Info($"{name}: the ground lower than its fog's surface", $"in the game's own fog on {covered} of {low} places; {bare}");
         Check($"{name}: its first spirit comes in its own sleepy fog, not over it (17)", above && !runsAbove && GloomSpirits.Around.Count == 1 && GloomSpirits.Around[0].Scout == local,
             $"the surface at {surface:0.0}; the scout first at {back.y:0.0} (time runs {runsAbove}), then at {local.Center.y:0.0}: {GloomSpirits.Around.Count} came");
         // And flings them about here too, wherever TFA has turned the block.
@@ -343,7 +345,7 @@ internal sealed partial class Runner
                 yield return Runs();
                 Check("no spirits outside the Gloom (17)", !runs, $"{Map.CurrentPlace}, {GloomSpirits.Wait:0.0} s left as before");
             }
-            yield return ToTheGloom();
+            yield return NewToTheGloom();
             if (!Map.InGloom)
             {
                 Info("the spirits' checks are skipped", $"no Gloom on this map ({Map.CurrentPlace}); run with -Biome MS");
@@ -373,8 +375,8 @@ internal sealed partial class Runner
                 GloomSpirits.Wait = null;
                 GloomSpirits.Tick();
                 first.Add(GloomSpirits.Wait ?? -1f);
+                SpiritsGone();
             }
-            SpiritsGone();
             for (int i = 0; i < 300; i++)
             {
                 GloomSpirits.Wait = 0f;
@@ -400,11 +402,16 @@ internal sealed partial class Runner
                 SpiritsGone();
             }
             GloomSpirits.Sure = true;
-            Check("each check brings one in 50 of 100 cases (17)", brought > 440 && brought < 560, $"{brought} of 1000 did");
+            Check("each check brings one in 65 of 100 cases (17)", brought > 590 && brought < 710, $"{brought} of 1000 did");
             string Spread(List<float> of) => $"{of.Min():0.0}-{of.Max():0.0}, {of.Average():0.0} on average";
-            // (A first one due at once comes at once, and the next is 15-20 s off: still within the minute.)
-            Check("the first check comes at any moment of the first minute in the fog (17)", first.All(f => f >= -0.1f && f <= 60f) && first.Min() < 3f && first.Max() > 57f && Mathf.Abs(first.Average() - 30f) < 4f, $"400 drawn: {Spread(first)} s");
-            Check("the next one 15-20 s after it (17)", next.All(n => n >= 15f && n <= 20f) && next.Min() < 15.3f && next.Max() > 19.7f, $"300 drawn: {Spread(next)} s");
+            // (A first one due at once comes at once, and the next is 20-25 s off: still within the 30 s.)
+            Check("the first check comes at any moment of the first 30 s in the fog (17)", first.All(f => f >= -0.1f && f <= 30f) && first.Min() < 1.5f && first.Max() > 28.5f && Mathf.Abs(first.Average() - 15f) < 2f, $"400 drawn: {Spread(first)} s");
+            Check("the next one 20-25 s after it (17)", next.All(n => n >= 20f && n <= 25f) && next.Min() < 20.3f && next.Max() > 24.7f, $"300 drawn: {Spread(next)} s");
+            if (!AskedFor("spirits"))
+            {
+                // ("-Only spiritodds": how often and when they come, nothing else; a minute with the start.)
+                yield break;
+            }
             List<float> turns = leads.Zip(spins, (a, b) => a + b).ToList();
             List<float> Pace(List<float> of) => of.Zip(lasts, (d, s) => Mathf.Abs(d) / s).ToList();
             Check("each circles for 3-4 s, one and a third to two times round a second, either way, in one of five colours (17)",
@@ -550,7 +557,7 @@ internal sealed partial class Runner
             GloomSpirits.Wait = 0f;
             yield return null;
             yield return null;
-            Check("while the big ghost is about none comes, and the next check is 15-20 s off (17)", GloomSpirits.Around.Count == 0 && GloomSpirits.Wait > 14.5f && GloomSpirits.Wait <= 20f, $"{GloomSpirits.Around.Count} came, {GloomSpirits.Wait:0.0} s left");
+            Check("while the big ghost is about none comes, and the next check is 20-25 s off (17)", GloomSpirits.Around.Count == 0 && GloomSpirits.Wait > 19.5f && GloomSpirits.Wait <= 25f, $"{GloomSpirits.Around.Count} came, {GloomSpirits.Wait:0.0} s left");
             PhotonNetwork.Destroy(ghost.gameObject);
             ghosts = false;
             yield return null;
@@ -761,18 +768,32 @@ internal sealed partial class Runner
             yield return null;
             GloomSpirits.Wait = null;
             float started = Time.time;
-            List<float> came = new List<float>();
-            HashSet<GloomSpirits.Spirit> known = new HashSet<GloomSpirits.Spirit>();
+            // (The countdown stands still while one is there and runs once it has faded away.)
+            List<float> came = new List<float>(), gone = new List<float>(), held1 = new List<float>(), held2 = new List<float>();
             for (float until = Time.time + 105f; Time.time < until && came.Count < 4;)
             {
-                foreach (GloomSpirits.Spirit spirit in GloomSpirits.Around.Where(s => known.Add(s)))
+                bool there = GloomSpirits.Around.Count > 0;
+                float left = GloomSpirits.Wait ?? -1f;
+                if (there && came.Count == gone.Count)
                 {
                     came.Add(Time.time - started);
+                    held1.Add(left);
+                    held2.Add(left);
+                }
+                else if (there)
+                {
+                    held2[held2.Count - 1] = left;
+                }
+                else if (came.Count > gone.Count)
+                {
+                    gone.Add(Time.time - started);
                 }
                 yield return null;
             }
-            List<float> gaps = came.Skip(1).Zip(came, (b, a) => b - a).ToList();
-            Check("left alone in the fog, the first check comes within a minute and then one every 15-20 s (each made to bring one here, 17)", came.Count >= 3 && came[0] <= 60.1f && gaps.All(g => g > 14.9f && g < 20.2f), $"after {string.Join(", ", came.Select(c => c.ToString("0.0")))} s");
+            List<float> gaps = came.Skip(1).Zip(gone, (next1, last) => next1 - last).ToList();
+            Check("left alone in the fog, the first check comes within 30 s, and each next one 20-25 s after the last spirit has gone (each made to bring one here, 17)",
+                came.Count >= 3 && came[0] <= 30.1f && gaps.All(g => g > 19.9f && g < 25.2f) && held1.Zip(held2, (a, b) => a == b && a >= 20f && a <= 25f).All(same => same),
+                $"came after {string.Join(", ", came.Select(c => c.ToString("0.0")))} s, gone after {string.Join(", ", gone.Select(g => g.ToString("0.0")))} s: {string.Join(", ", gaps.Select(g => g.ToString("0.0")))} s between; the countdown from their coming to their going {string.Join(", ", held1.Zip(held2, (a, b) => $"{a:0.00} -> {b:0.00}"))} s");
         }
         finally
         {

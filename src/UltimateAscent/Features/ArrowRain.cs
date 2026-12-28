@@ -9,7 +9,7 @@ namespace UltimateAscent.Features;
 
 /// <summary>
 /// Ascent 18: the rain of arrows on the outside of the Citadel (the user's, 2026-12-25). 30-45 s after the announcement that its fog
-/// has begun to rise, and every 80 s from then on, it is announced on the screen as the fog is (<see cref="Announcement"/>); 3 s later
+/// has begun to rise, and every 55 s from then on (80 s until 1.7.2), it is announced on the screen as the fog is (<see cref="Announcement"/>); 3 s later
 /// arrows begin to fall, for 8 s. It falls in the ring round the tower and past the outer walls, never inside the tower nor in the
 /// entrance corridor. It is over for good as soon as every living scout is up in the round room on top of the tower, the one with the
 /// stairs to the peak, or higher. After each rain its arrows go; only those that hit a scout stay, in them, until they are pulled out.
@@ -33,7 +33,7 @@ internal static class ArrowRain
     internal const float FirstTo = 45f;
 
     /// <summary>One is announced this long after the other (the tests shorten it).</summary>
-    internal static float Every = 80f;
+    internal static float Every = 55f;
 
     /// <summary>From the announcement to the first arrow; and from that until the last one from the highest up is down.</summary>
     internal const float Warning = 3f;
@@ -110,12 +110,12 @@ internal static class ArrowRain
     internal static readonly Color Colour = new Color32(0xD1, 0xA0, 0x72, 0xFF);
 
     /// <summary>
-    /// It is announced with trumpets (the user's sound, 2026-12-26), as loud as the game's own announcements. Those are a deep rumble,
-    /// which the ear hears much less than trumpets: so they are played at this share of the volume the game gives its own (measured
-    /// in the game: the smoke test's "fanfare").
+    /// It is announced with trumpets (the user's sound, 2026-12-26), 1.5 times as loud as the game's own announcements (the user,
+    /// 2026-12-28; just as loud until 1.7.2). Those are a deep rumble, which the ear hears much less than trumpets: to be as loud,
+    /// they are played at 0.7 of the volume the game gives its own (measured in the game: the smoke test's "fanfare").
     /// </summary>
     private const string FanfareResource = "UltimateAscent.Arrow_rain_fanfare.wav";
-    private const float FanfareVolume = 0.7f;
+    private const float FanfareVolume = 0.7f * 1.5f;
     private static AudioClip fanfare;
     private static bool fanfareFailed;
 

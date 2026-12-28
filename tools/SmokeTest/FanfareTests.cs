@@ -152,14 +152,17 @@ internal sealed class Heard
 }
 
 /// <summary>
-/// "-Only fanfare" (18): the rain of arrows is announced with the user's trumpets, as loud as the game's own announcements are
-/// (the user, 2026-12-26). Both are recorded as they come out of the game, with everything else quiet. In play, in the Citadel,
+/// "-Only fanfare" (18): the rain of arrows is announced with the user's trumpets, 1.5 times as loud as the game's own announcements
+/// are (the user, 2026-12-26 and 2026-12-28). Both are recorded as they come out of the game, with everything else quiet. In play, in the Citadel,
 /// with "fanfare,arrowrain" (that check then ends with the announcement).
 /// </summary>
 internal sealed partial class Runner
 {
     /// <summary>As loud to the ear, but for so much (dBA).</summary>
     private const float AsLoud = 2f;
+
+    /// <summary>1.5 times as loud (dB).</summary>
+    private static readonly float Louder = 20f * Mathf.Log10(1.5f);
 
     private bool hush;
 
@@ -247,7 +250,7 @@ internal sealed partial class Runner
             yield return Recorded("game-gloom-rises", screen.TheGloomRises, () => gloom, l => gloomHeard = l);
             yield return Recorded("arrows-rain-down", ArrowRain.Announce, () => Announcement.LastSound, l => own = l);
             yield return Recorded("game-fog-rises", screen.TheFogRises, () => fog, l => fogs = l);
-            Check("the announcement of the rain of arrows is as loud to the ear as the game's own (18)", gloomHeard.Loudest > -60f && Mathf.Abs(own.Loudest - gloomHeard.Loudest) < AsLoud, $"the gloom's {gloomHeard}; the fog's {fogs}; the trumpets {own}");
+            Check("the announcement of the rain of arrows is 1.5 times as loud to the ear as the game's own, and nothing of it is cut off (18)", gloomHeard.Loudest > -60f && Mathf.Abs(own.Loudest - gloomHeard.Loudest - Louder) < AsLoud && own.Highest < -6f, $"{own.Loudest - gloomHeard.Loudest:0.0} dB over the gloom's; the gloom's {gloomHeard}; the fog's {fogs}; the trumpets {own}");
         }
         finally
         {

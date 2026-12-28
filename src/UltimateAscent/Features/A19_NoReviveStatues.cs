@@ -17,7 +17,7 @@ namespace UltimateAscent.Features;
 /// <item>Every other way back to life still works (scout effigies, skeletons, the Nadir...), but
 /// every revive adds 15 curse, also the ones that give the game's no status at all, and no revive
 /// takes petrification away any more (the game removes 75).</item>
-/// <item>Scouts start with 20 curse (the game: 10 from ascent 7).</item>
+/// <item>Scouts start with 15 curse (the game: 10 from ascent 7).</item>
 /// </list>
 /// </summary>
 internal static class A19_NoReviveStatues
@@ -26,7 +26,7 @@ internal static class A19_NoReviveStatues
     {
     }
 
-    internal const float StartingCurse = 0.2f;
+    internal const float StartingCurse = 0.15f;
     internal const float ReviveCurse = 0.15f;
 
     private static ConditionalWeakTable<RespawnChest, Hidden> hidden = new ConditionalWeakTable<RespawnChest, Hidden>();

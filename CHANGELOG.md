@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.7.3
+
+* It rains arrows in the Citadel every 55 seconds now instead of every 80, and the fanfare before it is 1.5 times louder
+  (ascent 18+).
+* The Kiln's hot ash burns for 10 seconds now instead of 15, so 30 heat instead of 45. It still comes once a minute.
+  Petrifying stones keep it off you within 4 m now instead of 3 (ascent 18+).
+* The Kiln's hot rocks burn less: 2.5 heat a second near one, 5 standing on it, 7.5 climbing it (ascent 17+).
+* The zombies on the peak no longer burst when they miss a jump. All the others still do (ascent 17+).
+* Warming items are a bit rarer in the Alps. If you open every suitcase there, you'll find 3 Portable Stoves, 3 Fortified
+  Milks, 2.25 Torches and 1.5 Lanterns on average (was 4, 4, 3 and 2). Heat Packs stay at 7.
+* The green and the blue gem (Scout's Generosity and Scout's Tenacity) weigh 2.5 now instead of 5.
+* You start with 15 curse now instead of 20 (ascent 19+).
+* Outside the Gloom, ascent 25's fog clears after 15 seconds now instead of 25. It still comes every 80 seconds.
+* While you glow from a Weird Shroom, you and everyone near you see farther in the upper fog and in the white fog after a
+  spirit, just like with a lit lantern.
+* A lit torch in your hand keeps bees at least 5 m away from you now, ambushes too. They still follow you, though, and
+  attack once it goes out or you put it away.
+* Calm bees notice you from 6 m away now instead of 5, and a lit torch doesn't hide you from them.
+* The Gloom's little spirits give you a real break now: the countdown to the next one only starts once the last one is
+  gone, and it's 20–25 seconds instead of 15–20. But the chance that one comes is 65% now instead of 50%, and the first
+  one can come within your first 30 seconds in the lower fog instead of 60 (ascent 17+).
+* Fixed: if two players took a gem off its statue at the same moment, the slower one got one that wasn't really there, and
+  could then keep taking the same gem for as long as they liked. Now only the first one gets it.
+* Fixed: rock heated by the lava kept burning you high up in the air above it, on a rope for example. Now it only burns
+  you when you're on it or right above it.
+* Fixed: the Gloom's swamp and the water in the Roots kept slowing you down after you'd left them, up a rope or in the air
+  with the red gem (Scout's Initiative). Now that ends as soon as you're out of the water.
+* Fixed: the Gloom's fly traps kept hold of you, and kept poisoning you, no matter how high you climbed up a rope. Now
+  they let go.
+* Fixed: when the ash came, a big white shape could appear in the Kiln instead of the haze around you.
+* Fixed: in a custom run that starts in the Gloom, a spirit could come right after you spawned, before you'd been in the
+  fog at all.
+* Fixed: when a Portable Stove went out in the Gloom, the fog around it could stay clear, as if it were still burning.
+* Fixed: in the Citadel you saw through the rising gloom as if the last campfire were still beside you. Now it's as thick
+  as the Gloom's fog, and you see farther near a light, such as a lantern in your hand. In a Mini Run from the last
+  campfire, a light didn't help at all.
+
 ## 1.7.2
 
 * Rocks don't flicker anymore while you climb, and the ledge you see is the one you can stand on. The game swaps rocks for
@@ -185,504 +222,218 @@
 
 ## 1.6.8
 
-* Citadel arrow traps (17): their green warning line reaches 5 m out of the opening (was 1 m), and for 3 s in every
-  20 it reaches all the way to where the arrow would land, at the same moment for every player.
-* With Item Stats: its numbers by a slot no longer vanish for the rest of the game (the "icons but no numbers" on the
-  temporary slot). Item Stats makes a slot's first number by copying the slot's name; made while that part of the HUD
-  was hidden, the copy was not set up yet, setting its outline threw, and the copy (off, like the name) was never
-  switched on, nor was any number copied from it later. A number it leaves off is now switched on with the outline,
-  alignment and colour it meant to give it, also in a game where it has already happened, and its throw no longer cuts
-  the game's drawing of the inventory short.
-* A new icon, and the README is the mod's page text.
+* The Citadel's arrow traps are easier to spot: their green beam reaches 5 m now instead of 1, and for 3 seconds in
+  every 20 it goes all the way to where the arrow would hit (ascent 17+).
+* Fixed: with Item Stats, a slot could end up showing icons without any numbers for the rest of the game.
+* The mod has a new icon and a new README.
 
 ## 1.6.7
 
-* Frame rate with Item Stats: Item Stats rebuilt all its numbers on every inventory slot every frame (the game redraws
-  the slots every frame), 4–5 ms a frame (on the Shore 82 FPS without it, about 60 with it). It now rebuilds a slot
-  only when what it shows there changes, and at least twice a second: with the player's mod set the Shore went from
-  58 to 76 FPS. Ultimate Ascent's own share there is about 0.6 ms a frame (crabs 0.24, Lookers 0.29, Stones and Sticks
-  0.16, its per-frame rules 0.08).
-* The Alpine's loot, on every ascent: the whole Alpine (every suitcase opened) holds on average 4 Portable Stoves, 2
-  Lanterns, 7 Heat Packs, 4 Fortified Milks and 3 Torches (before: about 1, 1.4, 6.5, 1.4 and 0.65), on every map: the
-  odds in the Alpine's suitcases are worked out from that map's own suitcases. The Alpine's other items turn up about a
-  quarter less often. The Explorer's Luggage in the Alpine holds the four too (at their rarity's weight, the Torch beside the
-  Lantern), and the Ancient Luggage in the Alpine gives the Faerie Lantern and the Cure-All twice as often. The game's
-  own loot tables are untouched; elsewhere nothing changes.
-* Bee ambushes (17): none once the Tropics' campfire is lit. Before, the scouts sitting by it were still on Tropics
-  ground and could be ambushed there through the night; now the bees leave everyone alone from the lighting on, and a
-  swarm still out on a scout then disperses.
+* The game runs much better if you use Item Stats: 76 FPS on the Shore instead of 58 on the PC it was tested on.
+* There's a lot more to keep you warm in the Alps, on every ascent. If you open every suitcase there, you'll find 4
+  Portable Stoves, 2 Lanterns, 7 Heat Packs, 4 Fortified Milks and 3 Torches on average (was about 1, 1.3, 6, 1.3 and
+  0.7). In return, everything else there is about a quarter rarer.
+* Explorer's Luggage in the Alps can hold all of these too, and Ancient Luggage there has Faerie Lanterns and Cure-Alls
+  twice as often.
+* No more bee ambushes once the Tropics' campfire is lit. Before, they could still come for you while you sat next to it
+  (ascent 17+).
 
 ## 1.6.6
 
-* Multiplayer: the host's Blind Mode and Hot Mode count for every player (before, each player's own boxes counted for
-  them only). The other players' boarding passes show the host's ticks, dimmed, and cannot change them; their own ticks
-  are kept for when they host.
-* The line under the ascent at the top right only names the modifiers that are off (**MODIFIERS OFF: ...**); with all of
-  them on there is no line (before: **ALL MODIFIERS ON**).
-* Bee ambushes (17): a scout ambushed in the day's first roll gets no second roll that day (a day and the night after
-  it), so nobody is ambushed more than once a day. Without an ambush in the first roll, the second stays.
-* The Auto-Parachute holds 8 charges (was 3): 8 saves below ascent 15, 4 from it (a save takes two there).
-* The Auto-Parachute opens sooner: 1.4 s after you step off (was about 1.6 s), 1.6 s after a jump (1.9 s), 2.1 s after
-  a bounce, or, whatever the time, as soon as you have fallen 20 m from the highest point since you last stood or held
-  on; whichever comes first.
-* Snakes (17) are easier to hit with a Stone: a hard throw (one that shatters) hits a snake it passes within 0.8 m of,
-  its head or anywhere along its body (before: only a 0.35 m sphere round its head, about 0.5 m with the stone's
-  size). The hit is told on the thrower's own game: before, only the host's game could stun it, and a guest's Stone
-  could shatter on a snake without stunning it.
-* Only the Gloom's banana vines bear fruit 40% of the time, as 1.6.5 meant: the Tropics' (some 120 of them) had it too,
-  some 115 bananas more there than the game gives. They keep the game's 10% again.
-* With Item Stats: holding a Wonderberry made Item Stats fail on every redraw of the inventory (it reads a sugar
-  rush's crash without looking whether there is one, and the Wonderberry's has none), so the slots after the first, the
-  temporary slot among them, were left as they were last drawn. While Item Stats reads, such a rush now has a crash of
-  nothing, and it shows the Wonderberry's numbers (drowsiness +0%). The numbers Item Stats draws by the temporary slot
-  are also watched: one whose icon shows without its number is written to the log once, with what draws it.
-* Performance, the Tropics' snakes: a snake whose head lay a little below the ground added a point to its body's track
-  every frame, for good (the point is laid on the ground, so the head never seemed to have reached it). The tracks grew
-  by about 60 points a second each, and every frame each snake walked its whole track: the longer the climb, the
-  slower the game. A track now grows only as the head moves on. An idle snake (asleep, wandering, going home) out of
-  the camera's view is not posed (it only keeps its track, so it lies along the way it went when it comes into sight),
-  one more than 60 m off is posed every third frame; a snake after a scout is always posed. The pose does less
-  arithmetic. Its eyes, fangs and tongue cast no shadows of their own.
-* Performance, the beach's crabs: a crab out of sight leaves its legs and claws as they are, and one far enough off to
-  be a speck on the screen (some 85 m) is not drawn (each crab is two dozen parts).
-* Performance: the Roots' wind debris and the Caldera's lava tide no longer search the whole map every 2 s (a stutter
-  on every ascent from 18).
+* In multiplayer, the host's Blind Mode and Hot Mode now count for everyone. The others see them on their boarding pass
+  but can't change them.
+* The line under the ascent only shows up when a modifier is off now, and tells you which one.
+* Nobody gets ambushed by bees more than once a day anymore (ascent 17+).
+* The Auto-Parachute has 8 charges now (was 3). That's enough for 8 saves, or 4 from ascent 15.
+* It also opens sooner: 1.4 seconds after you step off something (was 1.6), 1.6 seconds after a jump (was 1.9), or as
+  soon as you've fallen 20 m.
+* Snakes are easier to hit with a Stone. A hard throw counts anywhere along the body now, not just near the head, and it
+  works for everyone, not just the host.
+* Fixed: since 1.6.5, the Tropics' banana vines had far too many bananas. Only the Gloom's were supposed to get more.
+* Fixed: with Item Stats, the numbers on your other slots got stuck while you held a Wonderberry.
+* Fixed: the Tropics' snakes made the game slower the longer you climbed. The crabs on the beach cost less performance
+  now too, and a small stutter every 2 seconds is gone (ascent 18+).
 
 ## 1.6.5
 
-* Ascent 15: food restores half its hunger again (1.6.4: 75%); what falls between the bar's steps of 2.5 is still
-  carried to your next food.
-* The Gloom's banana vines bear fruit 40% of the time (the game: 10%), on every ascent.
-* The Gloom has 10 cattail Hot Dogs (the game: 7 on the maps seen), on every ascent: the host adds the missing ones on
-  the swamp floor, at the heights the game's stand at, 20 m or more from the others.
-* Egg nests: on every ascent (and in custom runs) the Caldera has 2–3 times as many egg nests as the map gives it, and
-  the Gloom 14–17 more. The new nests are copies of the biome's own nests that the game filled with eggs, and are
-  always filled (at least one egg, as many as the original may hold); in the Caldera near the tops of the rock
-  islands, at least 18 m above the lava and away from the condors' lava pillars; in the Gloom on hills rising out of
-  the sleepy fog. The host picks the places as the biome loads; every player sees the same nests.
-* PEAK 3.1 lets only the host warp a scout: the Warp Fungus's and the Warp Compass's warps did nothing for anyone but
-  the host. They now go through the host (only for the player's own scout).
-* Bees (17): a calm swarm stings for 8 poison a second (was 10), an angry one for 12 (was 15).
-* Bee ambushes (17): the swarm appears 3–3.5 m from the scout (was 2–3 m) and chases them however far they run for
-  at least 12 s (was 20 s), then up to 120 m from where it appeared.
+* Food restores half its hunger again instead of 75% (ascent 15+).
+* There's more to eat in the Gloom: its banana vines bear fruit four times as often, and 10 Hot Dogs grow in the swamp
+  instead of 7.
+* There are a lot more egg nests: two to three times as many in the Caldera and 14–17 more in the Gloom. The new ones
+  are never empty.
+* Bees sting a little less: 8 poison a second while they're calm (was 10) and 12 when they're angry (was 15) (ascent
+  17+).
+* Bee ambushes: the swarm appears 3–3.5 m from you (was 2–3 m), and you can shake it off after 12 seconds instead of 20
+  (ascent 17+).
+* Fixed: since PEAK 3.1, the Warp Fungus and the Warp Compass only worked for the host.
 
 ## 1.6.4
 
-* The Lantern turns up in the suitcases of the Shore, the Tropics, the Roots, the Alpine and the Mesa, on every ascent
-  (before: from ascent 9, and in the Caldera's and the Gloom's too; the game: only the Tropics' and the Alpine's). In
-  the Alpine's it keeps the game's weight (Epic); in the Shore's, the Tropics' and the Roots' half of it, in the Mesa's
-  a third. The Torch comes wherever the Lantern does and nowhere else, equally
-  often in each of those suitcases (as often as before: half the game's Lantern weight).
-* Config **More Wild Food in Multiplayer** counts only for a run that starts with more than one player in the lobby
-  (before, any lobby, a host alone in theirs too). It is decided as the run starts: players joining later do not bring
-  it, players leaving do not end it.
-* Builder maps (an optional download, with True Final Ascent): 300 maps built with TFA's Builder, each with the
-  original maps' layout: the Shore; the Tropics or the Roots; the Alpine or the Mesa; the Caldera and the Kiln or the
-  Gloom and the Citadel; then the Peak, and the Nadir through the gem statue. The eight layouts come 37 or 38 times
-  each, and each biome's variants (the Shore's Black Sand, Blue Beach, Jelly Hell, Red Beach and Snake Beach, the
-  Tropics' Bombs, Ivy, Lava, Pillars, Sky Jungle and Thorny, and so on) as often as one another. With the pack
-  installed the map picker lists them after the original maps, "Builder: MAP 1" on (not in custom runs); a picked one
-  plays as TFA's FINAL ASCENT on that map, on the ascent the pass shows, with that ascent's rules. Only the host needs
-  the pack: TFA sends the map to the others (they need TFA). The pack is its own zip on the release page.
-* Multiplayer: snakes and mountain goats now appear on every player's game. Only the host's game knew how to make
-  them, so on everyone else's there were none (their bites and rams did not happen either). The crabs were not
-  affected.
-* Ground snakes are yellow (were olive, which the game showed orange-brown), with the same dark markings.
-* Ascent 18: the Roots wind carries debris. While a wind storm blows on you, spruce needles, sticks, the new Spruce
-  Branches and rocks come from 25-35 m upwind. Each gust brings 200-250 needles, 7-10 sticks, 13-17 branches and
-  4-6 rocks: nothing in its first 1.5 s, then each kind spread evenly over the rest of it. 65% of the needles and half the sticks, branches and rocks fly
-  past you (overhead or off to a side); the rest fly at you, each at its own point over your silhouette (the needles
-  stick in all over you, and a few graze past). The needles are 24 cm long and 1.5 cm thick, thick as a
-  cactus needle, so you see them fly and stick in. A needle sticks in by its tip like a cactus needle (a thorn on
-  the bar, its sound, pulled out as thorns are) and shows as a spruce needle; a stick or a branch knocks you down for
-  4 s like a stick's swing; a rock hits like a thrown Stone that shatters on you (down 2 s, 20 injury). Everything
-  flies in where you can see it, aimed at where you stood as it set off, so you can step aside; a stick, branch or
-  rock whooshes as it comes near. Anything solid stops it (nothing sets off from inside a rock or a hill to come out
-  of it at you), and nothing reaches you in shelter from the wind. An item you hold shields you: the needles stick in
-  it, sticks, branches and rocks bounce off it and fall (a backpack you wear is no shield). What lands fades away. Each player's
-  game makes the debris near its own scout only; farther out the wind shows flying needles too. Outside the Roots,
-  ascent 25's wind storms carry needles only. With True Final Ascent: nothing comes at a scout its Builder's rest
-  stops spare, debris flies on through the Builder's invisible walls between blocks, and on a scout TFA has made
-  bigger or smaller a needle hits and sticks in to their size (TFA's Mini scouts take no needles, as no cactus
-  needles).
-* The Spruce Branch: the Stick in the Roots. Sticks no longer lie on the Roots' ground; Spruce Branches lie there in
-  their place, and they swing and knock down exactly as the Stick does, with a look of their own (a scaly twig with
-  long needles) and their own icon.
-* Ascent 21: a clown chest's fly-trap trick now brings the fly trap. On maps with the Gloom, the Gloom's own plant
-  springs up under you and holds you in its jaws (the grip of 45 as before, and no poison) until you break free, then
-  spits you out and sinks back into the ground. Before, you were held with no plant there, floating a little above
-  the ground. Maps without the Gloom have no fly trap to bring, so there the trick paralyses you for 12 s instead.
-* Mountain goats get about more instead of grazing round one spot: they graze 2-5 s where they stop (was 6-15 s) and
-  look about 1-2.5 s (was 1.5-4 s), then set off again nine times in ten (was seven in ten), and half the time a goat
-  walks straight on from where it stopped without grazing. Each walk goes about the way the last one went (within
-  40°; was any way), so a goat crosses its range instead of milling round; stopped by a wall or a drop it cannot
-  take, it turns aside. Left alone, a goat now sets off every 7-9 s (was about every 24 s), is on the move two thirds
-  of the time (was a third), and in 3 minutes gets about 55 m from its spot (any way: about 35 m).
-* Snakes: 25 ground snakes (was 30) and 9 tree snakes (was 10). A tree snake that notices a scout hisses for 2 s
-  without moving (it is on the hunt already), then uncoils and strikes as before; on its way home after a chase it
-  stops and hisses the same before going after a scout. Snakes give up a chase at 15 m (was 20 m), still only after
-  their first 10 s; ground snakes chase at 3.4 m/s (was 3.6), a third slower below ascent 17 as before.
-* Ascent 15: food restores 75% of its hunger (was half); the extra stamina from food stays half. The bar moves in
-  steps of 2.5 hunger, and what falls between them is now carried to your next food instead of being lost, so 5
-  hunger lands as 2.5 one time and 5 the next.
-* Ascent 18: rain no longer pulls you down harder while you are in the air, so jumps in the rain are as high as dry
-  ones. It works on climbing instead, both ways of it. A grab taken while you are already on a wall holds no higher
-  than where your hands let go, so letting go and grabbing again higher (dry about four times as fast as climbing on,
-  and the game's rain hardly slows it) is slower than climbing on in the rain. Grabbing a wall from the ground, or
-  catching hold lower down, works as before, and climbing on in the rain is as in the game's rain (half a dry climb);
-  at ascent 25, outside the Tropics (the rain's own biome) it gains 60% of a dry climb.
-  Vines (in the Tropics and the Gloom) get slippery in the rain: unless you climb up one, you slide down it toward its
-  lowest point (in the Tropics, where it hangs straight down, at 60% of a full-speed climb; elsewhere half as fast),
-  and it takes twice the
-  stamina in the Tropics, 1.5 times elsewhere, climbing or hanging on. Climbing up a vine keeps its pace.
-* Ascent 18: the Citadel's rising gloom makes you 5 drowsy a second (the game: 0.9; it was 1.17 with ascent 14's
-  boost), the Nadir's rising ghosts petrify you 10 a second (the game: 5), still a tick a second.
-* True Final Ascent 3.0's Builder: every block plays by its own biome's rules, wherever it stands in the chain and
-  however often it repeats. Before, the mod took a block for whatever biome its place in the regular mountain
-  meant, and missed the Nadir blocks altogether:
-  * A Nadir block is the Nadir: ailments wear off half as fast (17), gravity is doubled (18), its ghosts rise
-    2.5 times as fast (9), and ascent 25's storms and extra tornadoes leave it alone.
-  * Shore, Tropics, Roots and Alpine blocks are what they are (TFA 3.0 renamed its places), so the sun, the Alpine's
-    nights and storms, the rain and the wind follow them.
-  * Ascent 9: a Kiln or Citadel anywhere in the chain gets its 30 s start and fast rise, at the same pace when the
-    Builder made it taller (it rose several times too fast); the fast fog goes wherever TFA's fog goes.
-  * Every Kiln has its ash (18) and its eruptions (17), a Kiln that does not follow its Caldera too. Every Caldera has
-    its own last stretch ablaze (17) and its lava tide in its own basin (18); a second Caldera's river was moved far
-    from its basin. TFA's rest island in a larger Caldera stands clear of the higher tide's heat.
-  * Every Shore, Tropics and Alpine block has its own crabs, snakes or goats, and every Shore, Tropics and Roots block
-    its stones and sticks; before, copies had none, and the first block's mobs came again with each copy.
-  * Ascent 25: one storm of each kind blows, where copies of a biome each brought their own and blew together.
-  * Ascent 17: the peak TFA puts after the chain's last block has its hill's zombies and bees; the mod looked for
-    them at the regular mountain's peak, which the Builder leaves where it was.
-  * TFA's rest stops spare the resting scouts from this mod's storms, the Mesa's sun, ascent 23's sun and the extra
-    tornadoes, as they do from the game's; TFA's invisible walls between blocks no longer shade this mod's suns.
-* The mod's cosmetics unlock in TFA's FINAL ASCENT only where TFA lets the climb earn achievements (not in a Builder
-  chain lower than the regular mountain or of too few biomes).
-* True Final Ascent 3.0: a TFA weather another mod starts through TFA is handled like TFA's Apocalypse weather, in
-  any climb: what it does lands as TFA gives it (no ascent 14 boost, its faints stay faints at 24), the sun rules
-  rest (ascent 23's heat and roasting, the leaky sunscreen), ascent 11's Scoutmaster hunt steps aside for its
-  Blackout and Watch, and ascent 25's storms keep calm while it runs. Before, the mod did not see such a weather.
-* Ascent 23: the sun outside the Mesa heats 2 a second in direct sunlight (was 0.5; through sunscreen from ascent
-  15, 0.5). The Mesa keeps its midday sun, the Alpine none. Hot Mode keeps its own heat (about 0.33 a second).
-* Ascent 25: the weather goes on past the Caldera and the Gloom: the Kiln, the Citadel and the Peak have its rain,
-  wind, snowstorms and extra tornadoes too, under the Caldera's and the Gloom's rules (storms neither chill nor heat,
-  the wind and the snowstorm never blow together); only the Nadir keeps its normal weather. The wind pushes there as
-  it does in the Caldera.
-* Ascent 17: the peak has fifteen zombies (was ten): seven at its very top, on level ground with room round it around
-  the summit with the flares (the highest first), three by the statue the gems go in and five on the ledges of the
-  rocks around the peak, only where a ledge has room round it. Before, all ten stood on the rocks, most on narrow
-  ledges they fell off.
-* Ascent 17: Lookers show up on 70% of their hiding spots (was 90%). Looking into a Looker's eyes while it peeks
-  out now curses you 2.5 a second, and the sugar rush comes once that curse lands on your bar; until now nothing
-  happened, because the check that nothing stood in between always met the rock it hides behind. Only its eyes
-  count: looking at its rock costs nothing. The curse that sends the Scoutmaster adds up across all Lookers: once
-  they have given you 12.5 (5 s of eye contact, one Looker or several; curse from anything else does not count),
-  the one you are looking at leaves and the Scoutmaster comes after you for 70 s, and the count starts over.
-* Stone: only a flying stone hits. A scout landing on a stone lying on the ground was knocked down and
-  injured for 20 as if hit by one (and could shatter it); now that does nothing. A stone knocks a scout down when
-  it flies at 10 m/s or more, as before, and shatters only when it hits something at more than 18 m/s (was
-  10 m/s on any impact), so a hard throw still breaks it and a fall onto a scout from a few metres does not. It
-  injures a scout (10, or 20 from ascent 17) only when it shatters on them; one that stays whole only knocks
-  them down. The injury lands 0.25 s after the hit, so the rock smash is heard before the damage sound instead
-  of drowning under it.
-* Ascent 17: the Citadel's arrow traps show their green warning line again, 1 m out of the opening. It was cut
-  to half a metre from where it starts, inside the trap's housing, so little or none of it showed.
-* An arrow trap set inside a platform (the level sometimes puts one over a trap) no longer shoots straight through
-  it at the scouts on top: a trap whose line starts inside anything but its own housing holds its fire and shows
-  no line, on every ascent (a game bug).
-* Ascent 17: the Citadel's ladders are 1.5× as fast as climbing rock (was 1.2×; the game: 3×) and cost 75% of its
-  stamina (was 90%; the game: 25%).
-* The Energy Drink and the Toxic Drink override each other: drinking one while the other's boost runs ends that
-  boost and only the new drink's boost runs (before, the running boost kept its speed and only its time grew). The
-  ended boost's after-effect comes at once: the Energy Drink's drowsiness, the Toxic Drink's poison. The same
-  drink twice still only lengthens the boost, as in the game.
-* Ascent 15: the Toxic Drink makes you climb 3.5× as fast (was 3×); walking stays 3×.
-* Six-Slot Backpack: its wheel is laid out as the backpack is. Slots 4 and 6 were the wrong way round, so items
-  set out evenly in the wheel hung lopsided on the backpack: now on each side the bag's slot is at the top, the
-  upper pouch's in the middle and the lower pouch's at the bottom, as they hang seen from behind.
-* Revive statues revive as in the game again (from ascent 15): every status cleared, then the game's revive curse
-  and hunger. On the host's game (in single-player, always) a statue's revive was taken for another revive and
-  kept 25% of your statuses (drowsiness, poison...); only the checkpoint flag puts statuses back.
-* Starting curse: a joining player's scout could start without it while the host's always had it. The game gives it
-  once as a scout wakes up, and a joiner's game could lose it while setting the scout up; now every scout's curse is
-  checked once it is up after starting a climb or arriving in one, and what is missing is added.
-* Ascent 17: mimic gas puts 2.5 poison and 2.5 spores on you every 0.5 s (was 5 each); its drowsiness stays 5.
-* Ascent 11: a teammate leaving the lobby alive no longer curses everyone as a death would. A death curses the
-  survivors 1.5 s after it, if the dead scout's player is still in the lobby then; every death counts, a second or
-  later one after a revive too, and so does a scout turning into a mushroom zombie (it cursed nobody).
-* Ascent 15: a cactus ball is thrown 1.5× weaker (the throw's own push; your hand's movement still adds).
-* Crabs leave a scout who is down alone (knocked down, out, waking up on the beach), and for their first 5 s back on
-  their feet, so nobody is pinched before they are up.
-* Ascent 17: the Gloom ghost's burst throws you 1.5× as hard as in the game (was 3–4×, as every explosion still
-  does); the rest of its burst stays (knocked down 12 s and out, 60 cold, 50 s blind).
-* Boarding pass: the map picker no longer covers the game's reward line (on the highest unlocked of the game's own
-  ascents, before you have climbed it): the reward now sits under the ascent's text, "And all previous modifiers.",
-  in one row. "And all previous modifiers." sits closer to the ascent's text (the game's empty line between them is
-  about half as tall), so the reward fits there on every ascent. Ascent 25 shows its reward, the Pain Sash, until you
-  have unlocked it.
-* Boarding pass: the notice naming the players who miss this version of the mod is a line over the pass, at its top
-  left, instead of under the ascent's text, where it ran into the map picker.
-* Boarding pass: the ticket's details are the ascent's. **GATE** is its number (Tenderfoot and Peak 0),
-  **ATTEMPTS** (was FROM: ACG) the runs you have started on that ascent, on any map, and **COMPLETIONS** (was TO: LFG)
-  the runs on it someone won. Each player counts their own, from this version on; a campfire save resumed is the same
-  attempt. Custom runs count nothing and show dashes; TFA's FINAL ASCENT counts on its ascent's ticket, unless TFA
-  keeps that chain of its Builder from earning achievements. The three sit a little further left,
-  evenly apart; a passenger's name too long for the room before them is made smaller, then cut short.
-* New cosmetic: the **Pain Sash**, after the game's sashes in the passport, for reaching the peak on ascent 25 with all
-  modifiers on for the whole climb (not in custom runs). A dark sash soaked in blood, its stains and brightest spots slowly drifting. Whoever wears it
-  leaves bloody boot prints at every step on the ground (not while climbing or in water), seen by every player with
-  the mod; each print fades away within 10 s. Like the mod's other cosmetics it is kept in the mod's save, not in
-  Steam; players without the mod see the game's last sash in its place.
-* New cosmetic: the **Burnt Skin**, after the game's skins in the passport, for reaching the peak on ascent 23 or
-  higher with all modifiers on for the whole climb (not in custom runs). A charred maroon skin in the Pain Sash's
-  colours, the arms, legs and body spotted with char and small glowing embers; the face stays clean. Kept in the
-  mod's save, not in Steam; players without the mod see the game's last skin in its place.
-* The VR Headset and the Orange Spacesuit and Helmet also unlock when the climb is won in the Nadir. Before, only a
-  win at the peak counted, so from ascent 8 (where the game's ascent 8 rule makes the Nadir the only way to win) they
-  could not be earned unless the Ascent 8 switch was off.
-* Stone: it knocks down another scout or a zombie, and stuns a snake, only when it shatters on them (thrown at
-  more than 18 m/s); a stone that stays whole does nothing to them (before, 10 m/s was enough). A stone flying that
-  fast into a snake now shatters on it. A whole stone still knocks down the scout who threw it when it comes back
-  down on them (thrown straight up), at 10 m/s or more.
-* New config option **Map Biomes** (Boarding Pass, off by default): the map picker shows each map's biomes after
-  its number, by the first letters of their names, e.g. **MAP 90 (STMC)** for Shore, Tropics, Mesa and Caldera
-  (R: Roots, A: Alpine, G: the Gloom); today's map shows its number only.
-* Ascent 20: a neglected Bing Bong's crab comes with a red screen instead of the game's status effects (its glow over
-  the scout every half second, with the injury flash and shake). From the crab's first step on your bar your screen
-  turns red, from a faint tint to a dark red that closes in from the edges over nearly all of it in 10 s, under the
-  HUD, on every scout's screen; it clears within a second once someone holds Bing Bong.
-* Auto-Parachute: it never knocks like metal. It kept the Jetpack's metal knocks (it is built from the Jetpack),
-  heard when one landed or when you jumped with it in your hands; now it sounds like the Backpack.
-* Auto-Parachute: held in the hands, the scout holds the pack by its sides. The hands gripped where the Jetpack's
-  sides are while the pack sat half a metre in front of them.
-* Fixes for the game's own bugs, on every ascent:
-  * Warp Fungus: warped onto a jumping mushroom in the middle of a fall, you bounced as if you had fallen all the
-    way onto it (up to 7.5 times as high); now you bounce as from a standstill. A warp could put you inside the rock,
-    or past it out of the map, at a corner; it now goes only where there is room for you (moving off the surface, or
-    up, to find it) and fizzles if there is none. An explosion threw a Warp Fungus far too hard (once for each of its
-    colliders, and the harder the lighter it is); it is now thrown once, as hard as a scout there. No warp goes
-    through the Nadir's black wall while it stands (it got you past the freeing of the Scoutmaster's soul); the
-    Teleportation Compass keeps to that wall too.
-  * A dropped or thrown item could end up inside the rock: held in a corner, dropped out of another slot (the
-    item-dropping rules, passing out) or the backpack, or the backpack you drop to carry someone. It now lands there
-    only if nothing solid lies between you and there, otherwise just short of it.
-  * Jetpack: knocked limp by an explosion or pulled by a Rescue Claw, its push shot you sky high (a limp scout has
-    no air drag). It now gives nothing while you are knocked down, and as much as you have your body back after.
-    Its push also grew with the frame rate (2.4 times as strong at 144 fps); it now pushes as at 60 fps at any.
-  * The fog walls between the segments could be climbed and stood on: you held the rock behind the fog, and two of
-    them lie flat enough to stand on and get stamina back. Now they are neither.
-  * Lava gave stamina: a lava pillar's lava has 10 stamina back for a scout it bounces off, like a mushroom. No lava
-    gives stamina now; it stays climbable.
-  * Dynamite could explode twice (its fuse and its cooking set it off separately, and a cooked stick taken out of a
-    backpack blew up anew). Each stick explodes once.
-  * A cooked Anti-Zooka's bubble with another under you lifted you enormously high: every bubble lifted you, and
-    every limb at a bubble's edge started another push up out of it. Now one bubble lifts you at a time, and you
-    leave a bubble only once your middle is out of it.
-  * Carried by a condor, you could still grab a rope (the game stopped walls) and were pulled back to it when the
-    flight ended. Now you cannot grab a rope or a vine while carried, and let go of one you still hold.
-  * A checkpoint flag brought you back with none of the statuses it keeps if you died invincible (Fortified Milk, a
-    Shroomberry, a gem, Bing Bong's shield). They now come back with you; the invincibility goes on after.
-  * Stuck on a cactus, stamina came back the whole time (20 a second), so a cactus beside a wall let you break free
-    and climb on forever. Stuck, stamina now comes back only as it would unstuck.
-  * Going limp on a jumping mushroom's bounce (the Chain Launcher's chain run out of stamina, then playing dead) kept
-    the long fall's bounce with no drag to slow you (a limp scout has no air drag). A limp scout now gets the game's own
-    limp bounce, and keeps their drag while rising from a bounce, however late they go limp.
-  * A backpack fired from the Scout Cannon went through the scout in the tube and threw them across the mountain;
-    it now flies off without them.
-  * Balloons pop when they touch lava (a lava river, a lava pillar's lava, under the lava's surface) and in an
-    explosion that reaches them.
-  * The Scoutmaster could not pull a scout off a piton, a rope or a vine: he shook them for good, with no throw and
-    no harm. Now his grab makes them let go (as a frog's tongue does), they cannot take hold again while he holds
-    them, and his throw goes as on a wall. His throw could also break off for good, every grab after it holding a
-    scout with no throw; it now ends cleanly. Looking up at a scout right above him, he no longer turns round and
-    round.
-  * Ropes: when the host left, every rope vanished on the screen of the scout who put it up (and for anyone joining
-    after); now only that scout leaving does it. A scout who left took their ropes (a Rope Shooter's, a spool's tied
-    off), anchors and Chain Launcher chains away from everyone; now these stay for those still there, a rope hanging
-    as it last was, still to climb (players who join later do not see them). The airport's training rope came back
-    no more after a run; the host now puts it up again whenever it is missing.
-  * A scout could stay tied to the scout who carried them for good (both knocked out at once: they wake, even climb,
-    and are pulled back to them). Such a scout is now set free.
-* Ascent 15: the Scout Cannon thrown with Q, like any item, goes with half the force (12.5 m/s; game: 25). A tied
-  balloon pops 30 s after it is tied however high it rises (game: after 120 s, or 100 m up).
-* Ascent 17: the Scoutmaster finds a way up to a scout he cannot reach straight. In the game he only walks and climbs
-  straight at his target, so under a scout on a ledge he could not climb to (an overhang, a rock with no wall up to
-  it) he stood turning round until, out of sight, he teleported. Now, stuck below the scout (no nearer for 6 s, or
-  right under them for 1.5 s), he takes the shortest way up: a rope tied to an anchor (the map's or one a scout put
-  up), a vine or a chain (the jungle's, a Chain Launcher's) whose low end he can reach from the ground and whose top
-  comes near the scout (he walks up to it, climbs it and reaches up onto their ledge from its top), or higher ground
-  near the scout with an open way down to them (he climbs up there and drops down to them). A way that gets him no
-  nearer for 6 s is given up for 45 s and the next one tried; with none left he goes on as in the game.
+* The wind in the Roots throws things at you now: spruce needles, sticks, branches and rocks. Needles stick in you like
+  a cactus's, sticks and branches knock you down for 4 seconds, and a rock knocks you down for 2 and gives you 20
+  injury. You can see it all coming, so step aside, take cover or hold something in front of you (ascent 18+). On ascent
+  25, the wind carries needles everywhere else too.
+* In the Roots, Spruce Branches lie on the ground now instead of Sticks. They work just the same.
+* Rain no longer drags your jumps down. Instead, it makes climbing harder: letting go to grab the wall again higher up
+  is slower than just climbing on, and you slide down vines unless you're climbing up them. Vines also cost twice the
+  stamina in the Tropics' rain and 1.5 times elsewhere (ascent 18+).
+* Ascent 25's rain, wind, snowstorms and tornadoes now follow you to the Kiln, the Citadel and the Peak. Only the Nadir
+  is spared.
+* Outside the Mesa, the sun heats you by 2 a second now (was 0.5). With sunscreen on it's 0.5 (ascent 23+).
+* The Citadel's rising gloom makes you 5 drowsy a second (was 1.17), and the Nadir's ghosts petrify you by 10 a second
+  (was 5) (ascent 18+).
+* The Scoutmaster now finds a way to you when you're on a ledge he can't climb to: up a rope, a vine or a chain, or by
+  climbing higher somewhere else and dropping down to you. Before, he just stood below you until he teleported (ascent
+  17+).
+* Fifteen zombies wait for you on the peak now (was ten), seven of them right at the top. They don't stand on narrow
+  ledges anymore either, where they used to fall off (ascent 17+).
+* Lookers are a bit rarer: they use 70% of their hiding spots instead of 90%. But looking one in the eyes really curses
+  you now, by 2.5 a second, and after 5 seconds of that in total the Scoutmaster comes after you for 70 seconds (ascent
+  17+).
+* The clown chest's fly trap trick brings a real one now: the Gloom's plant springs up under you and holds you until you
+  break free. On maps without the Gloom, the trick paralyses you for 12 seconds instead (ascent 21+).
+* Leave Bing Bong alone for too long and everyone's screen turns a darker and darker red until someone holds him again
+  (ascent 20+).
+* There are fewer snakes: 25 on the ground (was 30) and 9 in the trees (was 10). They give up once you're 15 m away (was
+  20 m), and tree snakes hiss for 2 seconds before they strike. Ground snakes are a bit slower now, and yellow.
+* Mountain goats walk around a lot more instead of grazing in one spot.
+* Crabs leave you alone while you're down and for 5 seconds after you get up.
+* A Stone only shatters now if you throw it really hard, and only then does it hurt or knock down anyone else. And a
+  Stone lying on the ground no longer knocks you down when you land on it.
+* You'll find Lanterns in the suitcases of the Shore, the Tropics, the Roots, the Alps and the Mesa on every ascent now
+  (was from ascent 9), but no longer in the Caldera or the Gloom. Torches turn up in the same places.
+* The Energy Drink and the Toxic Drink no longer add up. Have one while the other still works and the first one ends
+  right away, with the drowsiness or poison that comes after it.
+* The Toxic Drink makes you climb 3.5 times as fast (was 3) (ascent 15+).
+* Food restores 75% of its hunger now (was half). Whatever is too little to show on the bar counts towards your next
+  meal instead of being lost (ascent 15+).
+* Cactus balls and the Scout Cannon don't fly as far when you throw them, and a balloon you've tied to yourself pops
+  after 30 seconds instead of 120 (ascent 15+).
+* The Citadel's ladders are 1.5 times as fast as climbing rock now (was 1.2) and cost 75% of the stamina (was 90%)
+  (ascent 17+).
+* The Gloom ghost's explosion doesn't throw you as far: 1.5 times as hard as in the game instead of 3–4 times (ascent
+  17+).
+* Mimic gas gives you 2.5 poison and 2.5 spores every half second (was 5 each) (ascent 17+).
+* A teammate who leaves the lobby no longer curses everyone as if they'd died. But every death counts now, even after a
+  revive, and so does turning into a zombie (ascent 11+).
+* Two new cosmetics for reaching the peak with all modifiers on: the Burnt Skin from ascent 23, and the Pain Sash on
+  ascent 25. With the sash on, you leave bloody footprints. Custom runs don't count.
+* Winning in the Nadir now unlocks the VR Headset and the Orange Spacesuit too. Before, you couldn't get them at all
+  from ascent 8 on.
+* The boarding pass now counts your attempts and completions for each ascent.
+* New setting: Map Biomes adds each map's biomes to the map picker, by their first letters, like MAP 90 (STMC). It's off
+  by default.
+* More Wild Food in Multiplayer only counts if there's more than one of you when the run starts. Before, a lobby with
+  just the host in it was enough.
+* New optional download for True Final Ascent: 300 maps made with its Builder, laid out like the normal mountain. With
+  the pack installed, you'll find them after the normal maps in the map picker. Only the host needs the pack, but
+  everyone needs True Final Ascent.
+* True Final Ascent 3.0: every block of its Builder now plays by the rules of its own biome, wherever it stands and
+  however often it repeats. Before, the mod went by the order of the normal mountain, so the sun, storms, creatures,
+  lava and fog were often wrong. Its rest stops now protect you from the mod's storms and sun too. And in Builder climbs
+  that are too short for achievements, you can't unlock the mod's cosmetics either.
+* Fixed: snakes and mountain goats only existed on the host's screen. Now everyone sees them and has to watch out for
+  them.
+* Fixed: you couldn't see the green beam of the Citadel's arrow traps (ascent 17+).
+* Fixed: arrow traps stuck inside a platform shot right through it at whoever stood on top.
+* Fixed: players who joined could start without the starting curse.
+* Fixed: a revive statue could still leave you with 25% of your ailments (ascent 15+).
+* Fixed: slots 4 and 6 were swapped in the Six-Slot Backpack's wheel.
+* Fixed: the Auto-Parachute clanked like metal.
+* Fixed: on the boarding pass, the map picker covered the ascent's reward and the notice about players who don't have
+  this version of the mod.
+* Fixed: the Scoutmaster couldn't pull you off a piton, a rope or a vine. He just kept shaking you, without ever
+  throwing you.
+* Fixed: a player who left took all their ropes and chains with them, and ropes could also vanish when the host left.
+* Fixed: balloons didn't pop in lava or explosions.
+* Fixed: the Warp Fungus could put you inside a rock, outside the map or past the Nadir's black wall. Warping onto a
+  jumping mushroom in the middle of a fall also shot you far too high.
+* Fixed: things you dropped in a tight corner could end up inside the rock.
+* Fixed: the Jetpack pushed harder the higher your frame rate was, and shot you sky high if you got knocked down.
+* Fixed: you could climb the fog walls between biomes and rest on them.
+* Fixed: you got stamina back from bouncing off a lava pillar, and from being stuck on a cactus.
+* Fixed: dynamite could explode twice.
+* Fixed: a second bubble from a cooked Anti-Zooka lifted you way too high, and so did going limp on a jumping mushroom.
+* Fixed: you could grab a rope while a condor carried you, and got pulled back to it afterwards.
+* Fixed: if you died while invincible, a checkpoint flag brought you back without the ailments it's supposed to keep.
+* Fixed: firing a backpack from the Scout Cannon also threw the scout inside across the mountain.
+* Fixed: after one scout had carried another, the two could stay tied together for good.
 
 ## 1.6.3
 
-* Ascent 20 in a custom run's **Mini Run**: one that starts past the beach (in the Tropics, the Alpine or the Caldera,
-  far from the game's Bing Bong at the crash site) hands the host a Bing Bong to hold, 3 s after they are up on the
-  ground (as the game hands out Grapple Mode's claw). A Mini Run on the beach keeps the game's Bing Bong at the crash
-  site; a resumed campfire save keeps the one it saved.
+* If a Mini Run starts past the beach, the host now gets a Bing Bong to hold, since the one at the crash site is too far
+  away (ascent 20+).
 
 ## 1.6.2
 
-* Snakes: 30 ground snakes (was 21) and 10 tree snakes (a third as many, was 7). A ground snake lives only where a
-  scout can stand (room to stand there, no steeper than before), on the map's ground or one of its rocks (halfway up
-  the Tropics' climb the ledges are rocks; never a tree, its crown or a vine), with plants near (a bush, weed,
-  monstera, ivy, palm or small tree within 6 m) or among the game's grass blades; every surface down each look
-  counts, so ledges under the rock above them are found too. Ground snakes crawl up and down cliffs and rocks (not
-  vines or trees): going somewhere higher (they wander within 10 m above or below their spot) or after a scout up on
-  the rock, one gets onto the face and winds up it at most 1.5 m/s, and going somewhere lower it crawls over the edge
-  and down, holding on; it strikes only once off the rock, and a hit knocks it off. Before, a cliff or a high edge
-  stopped them.
-* On the climb itself the new mobs are spread all the way up it, by height (from its foot through halfway up to its
-  top), not along the way, which bunched them near the top by the campfire. A ledge or rock on a cliff counts as the
-  climb (the cliff's face is beside it, the ground far below), so the ledges halfway up are found too. A new mob found
-  under the map is put back at its spot only when it is under the map's own ground or walls, not in the open under a
-  rock or a tree's crown.
-* Mountain goats: up to 15 (was 12).
-* Ascent 17's bee ambushes: the check comes as the day begins and as the night begins (was the middle of each); every
-  scout's 50% ambush comes at a moment of their own picked at random within that day or night, at least 30 s from
-  anyone else's, so two scouts are never set upon at once. A scout not in the Tropics when their moment comes is left
-  alone.
-* Config: **Hot Campfires** (first in the [Ascents] list, the host's): off, campfires, lava and explosions no longer
-  char what they cook, whatever the ascent; the rest of ascent 17 stays.
-* During a climb a line under the ascent at the top right says whether all modifiers this ascent takes in are on in
-  the config (**ALL MODIFIERS ON**) or which are off (**MODIFIERS OFF: 14, COLD NIGHTS**).
-* Map picker: a die after the arrows picks a map at random.
-* Custom runs: an **Ascent** setting, last of the Custom Run screen's gameplay settings (off by default; a click goes
-  to the next ascent, a right click back, up to the highest unlocked). With an ascent picked, the gameplay settings
-  above it are ignored and the run plays by that ascent's modifiers, the game's and this mod's, with the host's
-  config switches; the screen's threats and items still decide what is there (a threat switched off stays away,
-  ascent 17's and 25's own bees, zombies, crows, mimics and tornadoes included). It still counts for nothing. The
-  boarding pass and the ascent at the top right during the climb name the picked ascent.
-* Custom Run screen: an **Eruptions** threat switch (after The Lava Rises, on by default). Off, the volcano never
-  erupts in that custom run: neither the game's eruptions in the Caldera nor ascent 17's on its last stretch and in
-  the Kiln. The Kiln's hot ash (18) keeps following The Lava Rises.
+* Custom runs have a new setting, Ascent. Pick one you've unlocked and the run plays by its modifiers, while the threats
+  and items you chose still count. It's off by default.
+* New among a custom run's threats: Eruptions. Turn it off and the volcano never erupts.
+* There's a die next to the map picker's arrows now. It picks a random map.
+* During a climb, a line under the ascent tells you whether all its modifiers are on, or which ones are off.
+* New setting: Hot Campfires. Turn it off and campfires, lava and explosions no longer char what they cook (ascent 17+).
+* There are more snakes: 30 on the ground (was 21) and 10 in the trees (was 7). Ground snakes stay near plants, and they
+  can crawl up and down cliffs now, so a ledge won't save you.
+* Crabs, snakes and goats are spread evenly over the whole climb now. Before, they crowded near the campfire at the top.
+* There are up to 15 mountain goats now (was 12).
+* Bee ambushes: your 50% chance of one now comes at a random moment of the day or night, at least 30 seconds from anyone
+  else's, so two of you are never ambushed at once (ascent 17+).
 
 ## 1.6.1
 
-* Snakes: 21 ground snakes and 7 tree snakes (a third as many) in the Tropics, whatever the map. Before, their number
-  came from the map's scorpion spawners, which hold none (the Mesa's scorpions are laid out in the map), so every map
-  had 9 (3 in trees). Ground snakes live on the ground only: never on a giant tree, its crown or anything else more
-  than 2 m up off the ground; they wander within 40 m of their spot (was 20 m).
-* The new mobs live mostly on the climb itself: seven in ten of the crabs, the ground snakes and the goats are on the
-  cliffs up to the campfire, the rest on the way to it (the beach's sand, the jungle floor, the Alps' snowfield). The
-  tree snakes still live in the giant trees.
-* Mountain goats roam up to 150 m from their spot (was 25 m) and come down cliffs as well as climb them: where to go
-  next is picked on every ledge along the way down, not only the highest, and so are the footholds they leap to. They
-  leap up to 8 m forward (was 4.5 m), across gaps between ledges. Part way down a face too steep to rest on with no
-  way on, a goat goes back up to firm ground instead of losing its footing and falling.
-* Ascent 15: the Energy Drink's boost lasts 6 s, cooked 8 s, counted from the moment you drink it (the game: 8 s,
-  cooked 12 s, its clock held for the first 3 s unless you climb).
-* The new mobs never live under the map: a spot under its surface (a ray looking for ground can fall through a gap
-  between the map's pieces) is passed over when they spawn, goats never roam or leap to one, and a crab, snake or goat
-  that gets under the map anyway is put back at its spot.
-* Shelter from wind storms covers items too: an item lying on the ground (a backpack, food, anything) is pushed only as
-  hard as a scout would be where it lies; the game blew every one away at full strength, sheltered or not.
+* Every map with the Tropics now has 21 ground snakes and 7 tree snakes (was 6 and 3). Ground snakes really stay on the
+  ground now, and they wander up to 40 m from their spot (was 20 m).
+* Most crabs, ground snakes and goats now live on the climb itself instead of on the way to it.
+* Mountain goats roam up to 150 m from their spot (was 25 m), climb down cliffs too, and leap up to 8 m (was 4.5 m).
+* The Energy Drink's boost lasts 6 seconds from the moment you drink it, or 8 if you cook it first. In the game it's 8
+  and 12 (ascent 15+).
+* Shelter from the wind works for items too now. Before, a storm blew everything away, no matter where it lay.
+* Fixed: crabs, snakes and goats could end up under the map.
 
 ## 1.6.0
 
-* Ascents 14 and 15 swapped: ascent 14 is now **Ailments apply more** (cold and drowsiness ×1.3, heat ×1.5, spores
-  ×1.65, poison ×1.75) and ascent 15 **Items are worse**. From ascent 15 every number is as before (both rules run
-  there). Amounts that were lower below ascent 15 (without its boost) are now lower below 14, so ascent 14 itself gets
-  the full amounts (e.g. ascent 12's fall drowsiness: 60 from 14, 46.2 below). The "Ascent 14" and "Ascent 15" config
-  switches follow the numbers.
-* Six-Slot Backpack: after its wheel had been opened, every other wheel (Backpack, Jetpack, Auto-Parachute...)
-  showed two extra empty slices.
-* Map picker: on a custom run it covered the boarding pass's Custom Options button; there it now sits at the card's
-  bottom left.
-* Joining a climb under way (from ascent 9): you arrive alive at the current base camp (when it is safe) with the
-  starting curse and nothing else; from ascent 19 joiners arrived dead. Your arrival no longer curses everyone through
-  ascent 11's rule (two joiners had added 16–18 curse).
-* Starting curse (every ascent, a game bug): a scout on a plane seat that does not start passed out began without
-  it; now they get it.
-* Revive statues revive as in the game: every status cleared, then the game's revive curse and hunger. Keeping 25%
-  of your statuses is for the other revives (and the flag puts back its own).
-* Ascent 15: a revive statue no longer takes petrification off (the game: 75), and a checkpoint flag's save leaves
-  you the petrification you have (the game sets it back to what you had when you planted the flag).
-* The Scoutmaster: on every ascent he gives up when another scout is within 35 m of his target (the game: 15 m);
-  ascent 11's hunt starts only on a scout with nobody within 35 m and stops when someone comes that near.
-* Bee ambushes (17): every scout in the Tropics is ambushed with a 50% chance at the middle of each day and night
-  (was 30%); the swarm appears 2–3 m from the scout and chases them for at least 20 s however far they run, then up
-  to 120 m from where it appeared.
-* Thorns (17): thorns in the face pop out at the game's times (30 s alone, 120 s with others); thorns on the body
-  never pop out by themselves, solo too (before: 120 s alone, never with others, wherever they were).
-* Tumbleweeds (17): they steer for scouts within a cone of 10–240° (the game: 50–180°) and hit 1.5 times as hard
-  (was twice).
-* Scouts warm each other once nothing has made them cold for 2 s (the game: 3 s), on every ascent.
-* Waterfalls (every ascent): the falling water knocks you down when it hits you (0.5 s) and washes you out of it
-  at a steady pace, sideways where there is room, else down the stream (still in it when you get up, it knocks you
-  down again); the game knocked you
-  down again and braked you every moment you were in it, and shoved each part of you on its own, so you were held
-  fast or flung. The splash at the foot throws you only where the water lands (within 3 m) and half as hard; the
-  game threw anyone stepping anywhere into its 11 m.
-* Sun roasting (18, 23): a burned item held up to the sun still shields you, but smokes and crumbles away after 5 s
-  (7.5 s for a parasol, 2.5 s in the Mesa's sun): it goes up with the sound of burning and turns to ash, the Kiln's
-  flakes and smoke; before, it shielded for good. An item that explodes when
-  overcooked (a Lantern, a Faerie Lantern) explodes when the sun burns it, as before, but now only once (the sun's
-  burning goes through every cooking step at once and could set it off at each).
-* New creatures on every ascent: the crabs, snakes and mountain goats below live in regular runs on every ascent, with
-  the config's new *New Mobs* switch (on by default; off, none of them appears); custom runs have a switch for each among
-  the Custom Run screen's threats, in its biome's group (on by default; half as strong there). Below ascent 17
-  all they do is half as strong (half the injury, poison and knockback, knocked down or paralysed half as long), and
-  snakes chase a third slower (2.4 m/s on the ground, 2.1 m/s from the trees). The numbers below are ascent 17's.
-* Config: *Effect Icons* (on by default); off, the icons above the stamina bar for the Climbing Chalk's effect and a
-  tree snake's paralysis do not show (the effects still work). Each player's own.
-* Pitons (15): a piton you placed turned into the Alps' old piton; it now keeps the yellow look of the piton in your
-  hand (it still cracks and breaks as the Alps' do).
-* Snakes in the Tropics, as many as the map has scorpions. A third are tree snakes (about 3.6 m long and 28 cm
-  thick): they sleep curled up in a ball on a branch of the giant trees (on a map without them they live on the
-  ground); when a scout comes within 5 m they uncoil, raising the head towards them, strike, and chase until the scout
-  is 20 m away, then crawl back to the foot of their tree and climb it as snakes do, winding round the trunk and up
-  the branches; a bite deals 30 injury, then for 2 minutes the scout collapses for 4 s every 15–30 s (another bite
-  starts the 2 minutes over, it does not stack; a poison drop above the stamina bar drains as that time runs out; a
-  First Aid Kit, Cure-All, Blowgun dart, Napberry, Medicinal Root or Remedy Fungus cloud ends it). The rest are
-  ground snakes (about 1.4 m long, 11 cm thick): they never sleep, slither slowly around (0.5 m/s) and chase a scout
-  they see, as scorpions do (3.6 m/s, tree snakes 3.2 m/s; a sprinting scout makes 5.2 m/s); a bite deals 10 injury,
-  then 40 poison over 10 s. Before a strike a snake rears up into an S, then jumps at the scout with its mouth wide
-  open and its fangs out; for 3 s after a bite it slithers round the scout 3.5 m out, then goes for another scout
-  nearby if there is one (as near as it would notice them), or the same scout again. Once it goes for a scout it
-  keeps after them for at least 10 s, however far they run in the Tropics: snakes never leave the Tropics, stopping
-  where their ground ends and giving up a scout who goes beyond it. Like the game's creatures they
-  leave scouts who are out cold alone. They cannot be picked up; a Stick (4 s), a Torch (2 s), a thrown Stone (2 s) or
-  a kick (1 s) knocks one back 1.5 m, and it curls up for that long, then goes for the scout who stunned it (the first,
-  if more did) when they are that near. They slither through the grass and rattle while they hunt (recordings styled
-  after PEAK's own creature sounds), and fall silent while stunned; a bite lands with the game's hit sound, and so
-  does a hit on a snake.
-* Mountain goats in the Alps: up to 12, alone or in pairs, along the whole way up the Alps (from where they begin
-  to the top of their climb). Shaped like PEAK's own creatures and fluffy (locks of off-white hair over almost all of
-  them, longer grey hair hanging below), with long thick grey banded horns curving back, a beard and dark hooves, and
-  solid: scouts bump into them. They graze, look about and roam the mountainside within 25 m of their spot, never
-  leaving the Alps (they stop where the Alps' ground ends, and do not charge a scout beyond it), surer on it than the
-  Roots' beetles: they walk slopes up to 80° (climbing, a goat's whole body lies along the cliff, its hooves on
-  the rock) and leap from foothold to foothold (up to 3.5 m up, 6 m down, 4.5 m across). Once a scout is within 20 m and in
-  sight, a goat decides whether to charge them, and again every 20 s while one is: three times in four it goes on
-  grazing; the fourth it bleats, lowers its head, paws the ground for a second and charges (7 m/s; a sprinting scout
-  makes 5.2 m/s), turning after the scout but running straight on in its last 5 m, so stepping aside then makes it
-  miss (it skids on and shakes its head); it never runs off an edge. Its ram knocks the scout down for 2 s and throws
-  them 6–8 m, with 20 injury. Goats bleat now and then (every 25–70 s), their hooves are heard while they move, and a
-  ram lands with the Roots' beetles' hit, heavier and louder.
-* Crabs on the beach: 25 small red crabs, about a scorpion's size, spread along the beach from where the scouts wake
-  up to its campfire (they are not replaced once taken). They crawl around the beach at 1 m/s from spot to spot,
-  resting a moment at each, scuttling sideways, and never leave it. A scout who comes within 2 m is chased (one at
-  random, if more are that near) at the same 1 m/s (a walking scout makes 2.5 m/s), for at least 6 s, then for as long
-  as they stay within 2 m. Near the scout a crab turns to face them and pinches: its big claw rises and opens, then
-  snaps shut, with the scorpion's glint and sparks, and a moment after the snap a pinch that lands deals 10 injury and
-  knocks whatever the scout holds out of their hands. Crabs can be picked up like scorpions, into the hands only (put
-  away, a crab is dropped), and a held crab pinches its holder and falls out of their hands. Cooked, a crab turns into
-  a cooked crab leg (its own model, darker than the live crab, and its own icon), food like any other that goes in a
-  pocket or a backpack: 10 hunger and 10 extra stamina (5 and 5 from ascent 15). From ascent 17 the campfires burn it,
-  and burnt it can still be eaten, as burnt food can: no hunger or stamina, only 35 poison (the game's 20 for food
-  burnt that far, with ascent 14's boost). A crab's pinch (one snap) and its claw clicks (now and then, while someone
-  is about) are made from the game's own scorpion clicks; its scuttle from a claw-click recording, made natural (every
-  click varied, its ring tamed).
-* Verbose Logging now also writes, each time you take out or put away an item, your stamina, the most stamina the
-  bar allows, the statuses and what your weight is made of (to track down a stamina drop seen while holding items).
-* A Stick's swing knocks down for 4 s (was 3 s), zombies too: the game stood every knocked-down zombie up again
-  after 3 s.
-* Config: Cold Nights and Ascent 8 now come first in the [Ascents] list.
-* PlayersInfo shows ∞ for thorns that never pop out (it showed -2147483648:-2147483648).
-* New config entries: Ascents > **Ascent 8** (on; off, the flares at the peak call the helicopter again from ascent
-  8) and Items > **More Wild Food in Multiplayer** (off; on, bushes, palms, vines and mushroom patches grow half as
-  much food again in multiplayer). Your config is otherwise untouched.
+* New creatures, on every ascent: crabs on the beach, snakes in the Tropics and mountain goats in the Alps. Below ascent
+  17 they're only half as strong. You can turn them off in the settings (New Mobs), or one by one in a custom run.
+* 25 crabs crawl around the beach. Come within 2 m of one and it comes after you and pinches: 10 injury, and you drop
+  whatever you're holding. You can pick a crab up, but it pinches you for that too. Cook it and it fills 10 hunger and
+  gives you 10 extra stamina.
+* Ground snakes chase you as soon as they see you. A bite deals 10 injury, then 40 poison over 10 seconds.
+* Tree snakes sleep curled up in the giant trees until you come within 5 m. Their bite deals 30 injury, and for the next
+  2 minutes you collapse for 4 seconds every 15–30 seconds. A First Aid Kit, a Cure-All or a Medicinal Root puts an end
+  to that.
+* Snakes never leave the Tropics, and they give up once you're 20 m away. A Stick, a Torch, a Stone or a kick stuns them
+  for a moment.
+* Up to 12 mountain goats roam the Alps. Come within 20 m of one and it may lower its head and charge: 20 injury, and it
+  throws you 6–8 m. Step aside at the last moment and it misses.
+* Ascents 14 and 15 swapped places: stronger ailments now come at 14, worse items at 15. From ascent 15 on nothing
+  changes, since you have both. Their switches in the settings swapped too.
+* If you join a climb that's already under way, you arrive alive at the current campfire with nothing but the starting
+  curse. From ascent 19 you used to arrive dead, and your arrival cursed everyone else (ascent 9+).
+* The Scoutmaster gives up once another scout is within 35 m of his target (was 15 m), and he only starts hunting
+  someone who's that far from everybody else.
+* Bee ambushes are more likely: everyone in the Tropics has a 50% chance of one each day and each night (was 30%). The
+  swarm appears 2–3 m from you and stays on you for at least 20 seconds (ascent 17+).
+* Thorns in your face fall out by themselves again, after 30 seconds alone or 120 with others. All the others stay until
+  someone pulls them out (ascent 17+).
+* Tumbleweeds hit you 1.5 times as hard as in the game now, not twice. Most of them roll straight on, but a few come
+  after you from any direction (ascent 17+).
+* Holding something up against the sun no longer protects you forever. Once it's burned, it smokes and crumbles after 5
+  seconds, a parasol after 7.5 (ascent 18+ in the Mesa, where it only takes 2.5, and 23+ everywhere else).
+* Waterfalls knock you down for a moment and then wash you out. Before, they held you in place or flung you away.
+* Scouts warm each other up sooner: 2 seconds after the last cold instead of 3.
+* A Stick knocks you down for 4 seconds now (was 3), and zombies too.
+* Revive statues and checkpoint flags no longer take off any petrification (ascent 15+).
+* New setting: turn Ascent 8 off and the flares on the peak call the helicopter again from ascent 8 on.
+* New setting: More Wild Food in Multiplayer grows half as much food again on bushes, palms, vines and mushroom patches.
+  It's off by default.
+* New setting: turn Effect Icons off to hide the icons above the stamina bar for the Climbing Chalk and a tree snake's
+  bite.
+* Fixed: some scouts started without the starting curse, depending on their seat in the plane.
+* Fixed: a revive statue left you with 25% of your ailments. Now it clears them all, as in the game (ascent 15+).
+* Fixed: a piton you'd placed turned into one of the Alps' old ones. It keeps its yellow look now (ascent 15+).
+* Fixed: after you'd opened the Six-Slot Backpack, the wheels of all other backpacks had two empty slots too many.
+* Fixed: in custom runs, the map picker covered the Custom Options button.
+* Fixed: PlayersInfo showed a huge negative number for thorns that never fall out. Now it shows ∞.
 
 ## 1.5.6
 

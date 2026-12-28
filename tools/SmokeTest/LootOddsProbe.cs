@@ -15,7 +15,7 @@ internal sealed partial class Runner
     /// <summary>The items asked about: the First Aid Kit (the Medkit), the Portable Stove, the Lantern, the Heat Pack, the Fortified Milk, the Faerie Lantern, the Cure-All and the Torch.</summary>
     private static readonly string[] OddsAsked = { "FirstAidKit", "PortableStovetopItem", "Lantern", "Heat Pack", "FortifiedMilk", "Lantern_Faerie", "Cure-All", "Torch" };
 
-    private const int OddsFills = 20000;
+    private const int OddsFills = 40000;
 
     /// <summary>
     /// Every pool the Alpine's spawners draw from (each item's weight and share of a pick), then each kind of spawner there:
@@ -124,6 +124,10 @@ internal sealed partial class Runner
             bool light = A10_LightLuggage.Lightens(spawner);
             for (int fill = 0; fill < OddsFills; fill++)
             {
+                if (fill % 10000 == 9999)
+                {
+                    yield return null;
+                }
                 List<Transform> spots = spawner.GetSpawnSpots();
                 int spotCount = spots != null ? spots.Count : 0;
                 if (light && spotCount >= 2 && Random.Range(0, 2) == 0)
@@ -163,8 +167,8 @@ internal sealed partial class Runner
         foreach ((string prefab, float wanted) in AlpineLoot.Targets)
         {
             int i = asked.FindIndex(a => a.gameObject.name == prefab);
-            Check($"the whole Alpine holds {wanted:0} of {prefab} on average, every suitcase opened, from many fills as the game fills them",
-                i >= 0 && Mathf.Abs(expected[i] - wanted) <= wanted * 0.04f,
+            Check($"the whole Alpine holds {wanted:0.##} of {prefab} on average, every suitcase opened, from many fills as the game fills them",
+                i >= 0 && Mathf.Abs(expected[i] - wanted) <= wanted * 0.05f,
                 $"{(i >= 0 ? expected[i].ToString("0.00") : "not found")} (worked out {(AlpineLoot.Expected.TryGetValue(prefab, out float e) ? e.ToString("0.00") : "-")}, weight {(AlpineLoot.Weights.TryGetValue(prefab, out int w) ? w.ToString() : "-")} of the Alpine's table x100)");
         }
         Dictionary<ushort, int> gameClimber = LootData.AllSpawnWeightData.TryGetValue(SpawnPool.LuggageClimber, out Dictionary<ushort, int> gc) ? gc : new Dictionary<ushort, int>();

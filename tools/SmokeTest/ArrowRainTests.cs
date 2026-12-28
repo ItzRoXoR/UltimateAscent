@@ -94,10 +94,17 @@ internal sealed partial class Runner
         internal Vector3 At;
         internal Vector3 To;
 
+        /// <summary>How many degrees high the view is, if not as the game has it.</summary>
+        internal float High;
+
         private void LateUpdate()
         {
             if (MainCamera.instance != null)
             {
+                if (High > 0f)
+                {
+                    MainCamera.instance.cam.fieldOfView = High;
+                }
                 // (Never quite still, as in play: what follows the camera moves in every frame.)
                 MainCamera.instance.transform.SetPositionAndRotation(At + Vector3.up * (0.004f * Mathf.Sin(Time.time * 5f)), Quaternion.LookRotation(To - At));
             }
@@ -119,13 +126,78 @@ internal sealed partial class Runner
         internal bool climbing;
     }
 
+    /// <summary>"-Only rainevery" (18, a map with the Citadel): the first rain, and how long after it the next one is announced, in real time.</summary>
+    private IEnumerator ArrowRainEvery()
+    {
+        bool there = false;
+        yield return ToTheCitadel(t => there = t);
+        LavaRising fog = LavaRising.ALL_LAVA.FirstOrDefault(l => l != null && l.risingFieldType == LavaRising.RisingFieldType.Gloom && l.requiredSegment == Map.CurrentSegment);
+        if (!there || fog == null || !Rules.Enabled(Lvl.ExtremeWeather))
+        {
+            Info("how often it rains arrows is skipped", $"Citadel {there}, fog {fog != null}, ascent {Rules.Level}");
+            yield break;
+        }
+        Protect(true);
+        List<Vector3> open = new List<Vector3>();
+        yield return OpenSpots(OwnTrees.Above(fog.transform).Find("Central Tower Exit").position, 1, 8f, open);
+        if (open.Count == 0)
+        {
+            Fail("a spot in the open for the arrow rain", "none found");
+            yield break;
+        }
+        bool holding = true;
+        IEnumerator Hold()
+        {
+            while (holding && fog != null)
+            {
+                // The fog stays at the bottom, and no arrow in the scout: they add up.
+                fog.timeTraveled = Mathf.Min(fog.timeTraveled, 1f);
+                Local.refs.afflictions.RemoveAllThorns();
+                yield return null;
+            }
+        }
+        StartCoroutine(Hold());
+        try
+        {
+            RainTold.Times = 0;
+            RainLaunches.All.Clear();
+            yield return WarpOnto(open[0] + Vector3.up * 1.2f);
+            float[] told = new float[2], first = new float[2], last = new float[2];
+            for (int i = 0; i < 2; i++)
+            {
+                for (float until = Time.time + (i == 0 ? 90f : 100f); Time.time < until && RainTold.Times <= i;)
+                {
+                    yield return null;
+                }
+                told[i] = RainTold.At;
+                if (RainTold.Times <= i)
+                {
+                    Fail("the rain of arrows comes", $"number {i + 1} is not announced");
+                    yield break;
+                }
+                RainLaunches.All.Clear();
+                yield return new WaitForSeconds(ArrowRain.Warning + ArrowRain.Seconds + 2f);
+                first[i] = RainLaunches.All.Count > 0 ? RainLaunches.All.Min(one => one.sets) - told[i] : float.NaN;
+                // (Those that miss the ledge fall on, up to 40 m under the scout.)
+                last[i] = RainLaunches.All.Count > 0 ? RainLaunches.All.Max(one => one.sets + Mathf.Min(one.down, ArrowRain.Highest) / ArrowRain.Speed) - told[i] : float.NaN;
+            }
+            Check("it rains arrows every 55 s, from one announcement to the next; 3 s after each the first arrow sets off, by 11 s the last is down to where the scout is (18)",
+                Mathf.Abs(told[1] - told[0] - 55f) < 0.15f && first.All(s => s > 2.8f && s < 3.4f) && last.All(s => s > 8f && s < 11.3f),
+                $"the second {told[1] - told[0]:0.00} s after the first; first arrows after {first[0]:0.00} and {first[1]:0.00} s, the last down after {last[0]:0.00} and {last[1]:0.00} s, so {told[1] - told[0] - last[0]:0.0} s between a rain's end and the next announcement");
+        }
+        finally
+        {
+            holding = false;
+        }
+    }
+
     /// <summary>
     /// "-Only arrowrain" (18, a map with the Citadel): in the ring round the tower the fog begins to rise; 30-45 s later the first rain is
     /// announced in the arrows' colour with trumpets, and 3 s after that it falls, for 8 s, and is gone without a trace. How it
     /// falls: in 14 waves, no section in two that follow one another, out of the air 50 m over the head, through nothing solid, and never
     /// inside the tower. What it does to a scout: standing in the ring, hanging on a wall there, under a rock or a floor high over them.
     /// How many places are open to it. What it costs, by turns with and without. That it is over once the scout is in the top room.
-    /// With "fanfare" asked for too only its announcement: as loud, as it comes out of the game, as that of the fog before it.
+    /// With "fanfare" asked for too only its announcement: 1.5 times as loud, as it comes out of the game, as that of the fog before it.
     /// </summary>
     private IEnumerator ArrowRainCheck()
     {
@@ -392,7 +464,7 @@ internal sealed partial class Runner
                 yield return new WaitForSeconds(2.8f);
                 recorder.End(LoudnessFile("played-arrows-rain-down"));
                 Heard trumpets = Heard.Of(LoudnessFile("played-arrows-rain-down"));
-                Check("in play its trumpets are as loud to the ear as the announcement of the gloom (18)", gloomHeard != null && gloomHeard.Loudest > -60f && Mathf.Abs(trumpets.Loudest - gloomHeard.Loudest) < AsLoud,
+                Check("in play its trumpets are 1.5 times as loud to the ear as the announcement of the gloom (18)", gloomHeard != null && gloomHeard.Loudest > -60f && Mathf.Abs(trumpets.Loudest - gloomHeard.Loudest - Louder) < AsLoud,
                     $"the gloom's {gloomHeard}; the trumpets {trumpets}, volume {(own != null ? own.volume : 0f):0.000}");
                 Check("and the arrows still fall 3 s after it (18)", RainLaunches.All.Count > 0, $"{RainLaunches.All.Count} have set off {Time.time - rainAt:0.0} s after it");
                 yield break;

@@ -24,6 +24,17 @@ On every ascent (and below 9), the mod fixes these bugs and exploits of the game
 * In the Gloom a **Portable Stove** keeps the fog and the ghosts off the scouts within 7 m of it while it burns, and only
   then; the fog closes round it again when it goes out. The game had it the wrong way round: a burning stove did nothing
   for those who were there when it was set up, and once it had burned out it protected everyone, for good.
+* The Gloom's fog **closes round a Portable Stove that has gone out**. The game keeps one clear patch in that fog, 7 m to
+  each side of the burning bell tower, stove or campfire nearest to you. (It shows once any bell tower has been lit since
+  the game was started, in an earlier climb too; lamps have none.) When the last of them went out, the game left the patch
+  where it had been, for good, though nobody was protected there any more. Now it closes within a second. Every player's
+  game draws its own fog, so each player needs the mod for it.
+* In the **Citadel's rising gloom** you see as in the Gloom's fog: far beside a burning light (all the way within 4 m of
+  it, no farther than without one from 12 m on; a lamp in your hand counts too), and not far in the dark. The game stopped
+  looking after that a few seconds after the last campfire was lit. So you saw all the way up as if you still stood beside
+  it: about 80% of something 10 m off showed through, now it's about 25% without a light. In a Mini Run from the last
+  campfire no light helped, not even that campfire. It's about what you see only: the gloom makes you as drowsy as before.
+  This, too, each player needs the mod for.
 * **Dropped items** (from the hands, any slot, the backpack, the backpack dropped to carry someone) land only where
   nothing solid lies between you and there, never inside the rock. What you drop all at once (knocked out, dying)
   stays beside you: the game's own often flew metres off, shot out of your body.
@@ -60,12 +71,30 @@ On every ascent (and below 9), the mod fixes these bugs and exploits of the game
   climbed or stood on within 35 m always has its finest one. Measured, that costs nothing in the Roots, the Tropics and
   the Alps; in the Mesa's wide views it takes 3–5% of the frames a second while you climb.
 * **Fog walls** between the segments cannot be climbed or stood on.
+* **Rock the lava has heated** burns you only on it or right above it. The game burns every scout less than 10 m above a
+  lava's level, whatever lies between: high up on an Anti-Rope planted on such a rock you burned nearly as much as on the
+  rock itself. Now its heat fades from where a jump takes you (your chest 2 m above the rock) and is gone at 3 m. Standing
+  on it and climbing it burn as before, and so does the air over open lava, as high up as in the game. It's the same in
+  the Kiln. Every player's game works out its own scout's heat, so each player needs the mod for it.
+* **Water** lets go of you once you're out of it. The Gloom's swamp and the water in the Roots halve your speed and your
+  jumps and take two thirds of your speed in the air, the sea a little of it, and the game ended that only when you stood
+  on dry ground again. So up a rope, or thrown into the air by Scout's Initiative, you still moved as if you stood in the
+  swamp. Now it ends when you hold on to something outside the water, or are more than 1 m above it. A plain jump out of
+  the water stays as slow as it was. This, too, each player needs the mod for.
+* **Fly traps** let go of you once you're out of their reach above them. In the game you could be caught, climb up a rope
+  beside the plant, and it still held you and poisoned you every second, 10 m up and more. Now it lets go once your chest
+  is more than 2.5 m above its mouth, about 3 m off the ground. Struggling doesn't lift you that high, so on the ground it
+  holds you as before. The clown chest's fly trap (ascent 21) lets go the same way.
 * **Lava** gives no stamina (a lava pillar's had 10 for a scout it bounced off); it stays climbable.
 * **Dynamite** explodes once. **Balloons** pop on lava and in an explosion that reaches them.
 * A cooked **Anti-Zooka**'s bubble over another lifts you once, not enormously high.
 * Carried by a **condor**, you cannot grab a rope or a vine (and let go of one you hold).
 * A **scout statue** revives only the dead: used while someone is knocked out, the death timer still running, it gives its
   item instead of reviving them.
+* A **gem on a statue** goes to one scout. When two took it at the same moment, the slower one got one too: a gem in their
+  slots that they could not hold, while on their own game it stood on the statue again. They could go on taking it as
+  often as they liked, and the next ones were real. The same went for whatever else the map holds ready to be picked up,
+  like Napberries and piles of snow, and a cactus ball two scouts touched at once came back for everyone.
 * A **skeleton** (the Book of Bones) is knocked out like anyone when their stamina runs out, instead of dying on the
   spot (even picking up an item could kill one). Knocked out, their death timer runs twice as fast. If health damage is
   what ran their stamina out, they still die at once.

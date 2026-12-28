@@ -32,8 +32,9 @@ internal sealed partial class Runner
     /// Holds the cards up before the eye, reads them off one picture, and takes them away; without fog first
     /// (<paramref name="clear"/>), to compare with.
     /// </summary>
-    private IEnumerator ReadCards(bool clear, string picture = null)
+    private IEnumerator ReadCards(bool clear, string picture = null, float[] distances = null)
     {
+        distances = distances ?? CardsAt;
         Transform eye = MainCamera.instance.transform;
         Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
         Material white = new Material(unlit), black = new Material(unlit);
@@ -55,10 +56,10 @@ internal sealed partial class Runner
             card.transform.localScale = new Vector3(wide, wide * 1.6f, 1f);
             return card.transform;
         }
-        for (int i = 0; i < CardsAt.Length; i++)
+        for (int i = 0; i < distances.Length; i++)
         {
             float yaw = (i % 6 - 2.5f) * 9f, pitch = (1 - i / 6) * 9f + 4f;
-            cards.Add((CardsAt[i], Card(CardsAt[i], yaw - 1.6f, pitch, white), Card(CardsAt[i], yaw + 1.6f, pitch, black)));
+            cards.Add((distances[i], Card(distances[i], yaw - 1.6f, pitch, white), Card(distances[i], yaw + 1.6f, pitch, black)));
         }
         yield return null;
         yield return null;
@@ -105,7 +106,7 @@ internal sealed partial class Runner
         Destroy(black);
     }
 
-    private string CardsText() => string.Join(", ", CardsAt.Select(at => $"{at:0.#} m {(float.IsNaN(cardsSeen[at]) ? "hidden" : (cardsSeen[at] * 100f).ToString("0"))}"));
+    private string CardsText() => string.Join(", ", cardsSeen.OrderBy(c => c.Key).Select(c => $"{c.Key:0.#} m {(float.IsNaN(c.Value) ? "hidden" : (c.Value * 100f).ToString("0"))}"));
 
     /// <summary>Whether the cards' share left is within these bounds at every distance in question (at least <paramref name="least"/> of them read).</summary>
     private bool CardsBetween(float nearest, float farthest, float low, float high, int least)

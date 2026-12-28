@@ -77,6 +77,26 @@ internal sealed partial class Runner
             { (byte)0, view.ViewID }, { (byte)2, PhotonNetwork.ServerTimestamp }, { (byte)3, method }, { (byte)4, args },
         }));
 
+        /// <summary>The other player's game asks something of this one: as it comes from Photon.</summary>
+        internal static void Asks(PhotonView view, string method, params object[] args) => Bring(200, (254, Actor), (245, new Hashtable
+        {
+            { (byte)0, view.ViewID }, { (byte)2, PhotonNetwork.ServerTimestamp }, { (byte)3, method }, { (byte)4, args },
+        }));
+
+        /// <summary>The other player's own things (their scout, their slots), made on this game as Photon does when they join.</summary>
+        internal static GameObject Brings(string prefab, Vector3 at, int number)
+        {
+            int[] ids = Enumerable.Range(Actor * PhotonNetwork.MAX_VIEW_IDS + number, Resources.Load<GameObject>(prefab).GetComponentsInChildren<PhotonView>(true).Length).ToArray();
+            Hashtable thing = new Hashtable { { (byte)0, prefab }, { (byte)1, at }, { (byte)2, Quaternion.identity }, { (byte)6, PhotonNetwork.ServerTimestamp }, { (byte)7, ids[0] } };
+            if (ids.Length > 1)
+            {
+                thing.Add((byte)4, ids);
+            }
+            Bring(202, (254, Actor), (245, thing));
+            PhotonView made = PhotonView.Find(ids[0]);
+            return made != null ? made.gameObject : null;
+        }
+
         /// <summary>Anything at all from them: a sign of life (no game knows this event).</summary>
         internal static void Lives() => Bring(199, (254, now));
 

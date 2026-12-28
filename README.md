@@ -1,11 +1,11 @@
 # Ultimate Ascent
 
 Adds seventeen new insanely hard ascents to **PEAK**, up to 25: new brutal hazards, harsher weather, worse items and much more. Originally inspired by [**13 Downright Dastardly Ascents**](https://thunderstore.io/c/peak/p/pooblives/13_Downright_Dastardly_Ascents/) and [**More Ascents**](https://thunderstore.io/c/peak/p/asdfmovie402/MoreAscents/), but also adds lots of our own original challenges.
-The mod also adds new items, new creatures, some QoL additions and bug fixes. (Everything can be turned off in the config)
+The mod also adds new items, new creatures, some QoL additions, optimizations and bug fixes. (Everything can be turned off in the config)
 
 ## Ascents list
 
-* 9 Ascent - fog moves twice as fast, starts almost immediately.
+* 9 Ascent - fog moves twice as fast, starts almost immediately. (Also lava in kiln and gloom in citadel)
 * 10 Ascent - big luggage now have a chance to only contain one item.
 * 11 Ascent - rule zero is stricter: Scoutmaster spawns more aggressively - if  you are 150m ahead of everyone and have no other scout 35m around you, he will spawn. You also gain curse when another scout dies, and eating scout poisons you. 
 * 12 Ascent - falling or pulling someone by hand makes you drowsy.
@@ -43,6 +43,9 @@ Also, there are now two additional challenge options to complete, with new cosme
 * Warp Compass - Relic, spawns in statues or cursed chests. Can be used once to teleport to other random scout.
 * Toxic Drink - Relic, spawns in statues or cursed chests. When drank, boosts your run and climb speed **four** times for 6 seconds. The buff is insane! But then it poisons you.
 * Six-slot Backpack - only spawns in singleplayer, instead of the normal backpack. Has 6 slots. (you can turn it off, or even turn it on for multiplayer if you really want to)
+* Wonderberry - very rarely replaces crispberries on the bushes, gives 10 seconds of lollipop effect.
+* Green Clusterberry - spawns on thorny vines, removes 30 poison.
+* Weird Shroom - new mushroom type, makes you glow if you eat it.
 
 Adds a few new cosmetic items - one for blind and one for hot mode challenges, one for completing 23 difficulty, and one, the most difficult one, for completing 25 difficulty. I dare you try earning it! I never did.
 
@@ -52,9 +55,11 @@ Adds a few new cosmetic items - one for blind and one for hot mode challenges, o
 * You can now choose any ascent in custom runs.
 * Alpine looks a little better now. It has falling snow!
 * Fixes ***most*** of the vanilla bugs and game abuses (no more throwing yourself around the whole map with cannon or cactus).
+* Lots of optimizations - with the mod installed and optimizations enabled, stutters and freezes are significantly more rare, game loads faster and average fps should at least double.
 
 ## Fully compatible with:
-* [True Final Ascent](https://thunderstore.io/c/peak/p/CptPICHU/TrueFinalAscent/) - you can use its new mode with new ascents, you can also play it with Apocalypse Mode if you're masochist.
+* [True Final Ascent](https://thunderstore.io/c/peak/p/CptPICHU/TrueFinalAscent/) - you can use its new mode with new ascents, you can also play it with Apocalypse Mode if you're masochist. 
+**Builder compatibility added in 1.7.0! You can now play with extended or flat versions of vanilla biomes, and all ascent effects will work.**
 * [Item Stats](https://thunderstore.io/c/peak/p/boxofbiscuits97/ItemStats/) - show nerfed item stats when on high enough ascent. Also fixes lag it makes by checking everything every frame.
 * [Effect Preview](https://thunderstore.io/c/peak/p/OnlyCook/Effect_Preview/) - show nerfed item effect preview when on high enough ascent.
-
+* [Peak Optimized](https://thunderstore.io/c/peak/p/reis637/PeakOptimizer/) - the mod wasnt working since PEAK 3.2, now it does! Game now works even better when both the mods are turned on.

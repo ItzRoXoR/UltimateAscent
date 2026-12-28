@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
+using Peak.Afflictions;
 using UltimateAscent.Core;
 using UnityEngine;
 using Zorro.Core;
+using StatusFieldBounds = global::Peak.StatusFieldBounds;
+using StatusFieldGloom = global::Peak.StatusFieldGloom;
 
 namespace UltimateAscent.Features;
 
@@ -12,14 +15,15 @@ namespace UltimateAscent.Features;
 /// sleepy fog, as high as the mountain goes. It starts right at the sleepy fog's surface and never reaches below it: in the
 /// sleepy fog all stays as it was, with the upper fog closing it off from above. It does nothing to a scout but hide the
 /// world: one sees 4 m around oneself, and 9 m with a lit lamp (Lantern, Faerie Lantern, Torch, Candle; in the hand, in a
-/// backpack or lying there) or a burning Portable Stove (or campfire) close by, which clear it as far as the game's
-/// lanterns clear the rising fog: in full within 7.5 m of them, less and less up to 12.5 m.
+/// backpack or lying there), a burning Portable Stove (or campfire) or a scout glowing after a Weird Shroom (the user,
+/// 2026-12-28) close by, which clear it as far as the game's lanterns clear the rising fog: in full within 7.5 m of them,
+/// less and less up to 12.5 m.
 /// Every player gets it at the same moment (the room's clock) and sees it around the scout they see through. It comes with the
 /// sound the game's own fog clears with ahead of the next location, once a campfire is lit (the user, 2026-12-25). For a scout who
 /// has reached the stairs up to the Citadel it is gone until they come into the sleepy fog again (<see cref="GloomStairs"/>).
 /// While True Final Ascent's Flash Freeze keeps the sleepy fog away, there is none either.
-/// <para>Ascent 25: the same fog everywhere else (the user's, 2026-12-26), a quarter less often: 25 s of every 80. With no
-/// sleepy fog there it covers all, from the ground up; in the Citadel, whose rising gloom is the Gloom's fog, it starts above
+/// <para>Ascent 25: the same fog everywhere else (the user's, 2026-12-26), a quarter less often and (2026-12-28) 40 % shorter:
+/// 15 s of every 80. With no sleepy fog there it covers all, from the ground up; in the Citadel, whose rising gloom is the Gloom's fog, it starts above
 /// that. In the Gloom there is only the Gloom's own, but from the stairs to the Citadel on this one takes over. It waits for
 /// the first 30 s of a climb to pass, stays out of the Nadir, and leaves True Final Ascent's weathers alone.</para>
 /// <para>How it is drawn: <see cref="DenseFog"/>. The sleepy fog covers its underside as it covers everything seen through it.</para>
@@ -29,8 +33,9 @@ internal static class GloomUpperFog
     internal const float Period = 60f;
     internal const float Seconds = 25f;
 
-    /// <summary>Ascent 25's, outside the Gloom: a quarter less often.</summary>
+    /// <summary>Ascent 25's, outside the Gloom: a quarter less often, and 40 % shorter.</summary>
     internal const float PeriodElsewhere = Period / 0.75f;
+    internal const float SecondsElsewhere = 15f;
 
     /// <summary>It closes in, and clears again, within this long.</summary>
     internal const float FadeSeconds = 2.5f;
@@ -101,11 +106,53 @@ internal static class GloomUpperFog
     /// <summary>The height of its surface, also while there is no fog (True Final Ascent's Flash Freeze clears it for a while).</summary>
     internal static float SleepyFogSurface => Shader.GetGlobalFloat(FogHeight);
 
+    /// <summary>The game's own fields of it, known as they wake with their Gloom (looking through the whole map for them takes 15-30 ms).</summary>
+    private static readonly List<StatusFieldGloom> fields = new List<StatusFieldGloom>();
+
+    /// <summary>
+    /// Whether a place is in the sleepy fog: under its surface, and where the game has it. The beach and most of the mountain
+    /// lie lower than its surface as well, and in a Mini Run from the Gloom on the host is still on the beach for a moment
+    /// when the map is there already (the user, 2026-12-28: a spirit came right after spawning).
+    /// </summary>
+    internal static bool InSleepyFog(Vector3 at)
+    {
+        if (at.y >= SleepyFogTop)
+        {
+            return false;
+        }
+        foreach (StatusFieldGloom field in fields)
+        {
+            if (field == null || !field.isActiveAndEnabled)
+            {
+                continue;
+            }
+            Vector3 off = at - field.transform.position;
+            if (Mathf.Abs(off.x) <= field.size.x / 2f && Mathf.Abs(off.z) <= field.size.z / 2f)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    [HarmonyPatch(typeof(StatusFieldBounds), nameof(StatusFieldBounds.Awake))]
+    private static class FieldWakes
+    {
+        private static void Postfix(StatusFieldBounds __instance)
+        {
+            if (__instance is StatusFieldGloom field)
+            {
+                fields.RemoveAll(one => one == null);
+                fields.Add(field);
+            }
+        }
+    }
+
     /// <summary>The fog is up: the first 25 s of every minute of the clock the room shares.</summary>
     internal static bool Up => ForTests ?? (On && Net.Clock % Period < Seconds && !Compat.Tfa.FreezeClearsFog);
 
-    /// <summary>Ascent 25's is up for this scout: the first 25 s of every 80, not in the Gloom before its stairs.</summary>
-    internal static bool UpElsewhere(Character scout) => ElsewhereForTests ?? (Rules.Enabled(Lvl.AllWeather) && Net.Clock % PeriodElsewhere < Seconds && ReachesTo(scout));
+    /// <summary>Ascent 25's is up for this scout: the first 15 s of every 80, not in the Gloom before its stairs.</summary>
+    internal static bool UpElsewhere(Character scout) => ElsewhereForTests ?? (Rules.Enabled(Lvl.AllWeather) && Net.Clock % PeriodElsewhere < SecondsElsewhere && ReachesTo(scout));
 
     private static bool ReachesTo(Character scout)
     {
@@ -119,7 +166,7 @@ internal static class GloomUpperFog
     }
 
     /// <summary>There is another fog here that it starts above: the Gloom's sleepy fog, which rises through the Citadel (and may stand below the Peak).</summary>
-    private static bool AboveAnother
+    internal static bool AboveAnother
     {
         get
         {
@@ -194,7 +241,7 @@ internal static class GloomUpperFog
 
     private static bool HasSound(FogSphere sphere) => sphere != null && sphere.fogReveal != null && Array.Exists(sphere.fogReveal, sound => sound != null);
 
-    /// <summary>How much a lit lamp or a burning fire near a point clears the fog there, 0 to 1.</summary>
+    /// <summary>How much a lit lamp, a burning fire or a glowing scout near a point clears the fog there, 0 to 1.</summary>
     internal static float Light(Vector3 point)
     {
         float most = 0f;
@@ -215,6 +262,14 @@ internal static class GloomUpperFog
             if (fire != null && fire.Lit)
             {
                 most = Mathf.Max(most, Light(fire.transform.position, point));
+            }
+        }
+        // The Weird Shroom's glow lasts 60 s from eating it, and the game tells every player of it. (One nobody has eaten gives no light.)
+        foreach (Character scout in Character.AllCharacters)
+        {
+            if (scout != null && scout.refs.afflictions != null && scout.refs.afflictions.HasAfflictionType(Affliction.AfflictionType.Glowing, out _))
+            {
+                most = Mathf.Max(most, Light(scout.Center, point));
             }
         }
         return most;

@@ -12,8 +12,8 @@ namespace UltimateAscent.Features;
 /// The Alpine's loot (the user's), on every ascent, custom runs and True Final Ascent's FINAL ASCENT too (not TFA's supply
 /// drops, which are its own):
 /// <list type="bullet">
-/// <item>On average the whole Alpine (every suitcase opened) holds 4 Portable Stoves, 2 Lanterns, 7 Heat Packs, 4
-/// Fortified Milks and 3 Torches, whatever the map: their weights in the Alpine's suitcases are worked out from that
+/// <item>On average the whole Alpine (every suitcase opened) holds 3 Portable Stoves, 1.5 Lanterns, 7 Heat Packs, 3
+/// Fortified Milks and 2.25 Torches, whatever the map: their weights in the Alpine's suitcases are worked out from that
 /// map's own Alpine suitcases (how many, how many items each holds, ascent 10's lighter ones, no item twice in one
 /// suitcase), with what the Explorer's suitcases there bring counted in. In a climb of True Final Ascent's Builder every
 /// Alpine block brings as much, a larger one as many times more as it has more suitcases (see <see cref="Times"/>).</item>
@@ -35,11 +35,11 @@ internal static class AlpineLoot
     /// <summary>The average count of each in the whole Alpine (the user's).</summary>
     internal static readonly (string prefab, float count)[] Targets =
     {
-        (StovePrefab, 4f),
-        (MoreLanterns.LanternPrefab, 2f),
+        (StovePrefab, 3f),
+        (MoreLanterns.LanternPrefab, 1.5f),
         (HeatPackPrefab, 7f),
-        (MilkPrefab, 4f),
-        (TorchItem.PrefabName, 3f),
+        (MilkPrefab, 3f),
+        (TorchItem.PrefabName, 2.25f),
     };
 
     /// <summary>What the Explorer's suitcases in the Alpine hold besides the game's, at their rarity's weight (the user's four).</summary>

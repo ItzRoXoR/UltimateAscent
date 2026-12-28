@@ -61,7 +61,7 @@ internal static class BeeFixes
         }
         if (now.scout == null || !now.scout.data.fullyConscious || Lost(swarm, now.scout))
         {
-            now.scout = Nearest(swarm);
+            now.scout = CalmBees.Nearest(swarm);
         }
         return now.scout != null;
     }
@@ -74,26 +74,6 @@ internal static class BeeFixes
         }
         Vector3 home = swarm.beehive != null ? swarm.beehive.transform.position : swarm.lastSawBeehivePosition;
         return (!swarm.hiveDestroyed && Vector3.Distance(home, swarm.transform.position) > swarm.maxHiveDistance)
-            || Vector3.Distance(scout.Center, swarm.transform.position) > (swarm.beesAngry ? swarm.hiveAggroDistance : swarm.deAggroDistance);
-    }
-
-    private static Character Nearest(BeeSwarm swarm)
-    {
-        float nearest = swarm.beesAngry ? swarm.hiveAggroDistance : swarm.defaultAggroDistance;
-        Character found = null;
-        foreach (Character scout in Character.AllCharacters)
-        {
-            if (scout == null || !scout.data.fullyConscious)
-            {
-                continue;
-            }
-            float away = Vector3.Distance(scout.Center, swarm.transform.position);
-            if (away < nearest)
-            {
-                nearest = away;
-                found = scout;
-            }
-        }
-        return found;
+            || Vector3.Distance(scout.Center, swarm.transform.position) > (swarm.beesAngry ? swarm.hiveAggroDistance : swarm.deAggroDistance) + TorchBees.Further(swarm, scout);
     }
 }

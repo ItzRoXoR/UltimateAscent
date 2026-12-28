@@ -18,6 +18,7 @@ namespace UltimateAscent.Features;
 /// each point of anything, 10 to 30).</item>
 /// <item>Scout's Generosity (green): cloning costs 35 petrification (25), 60 for a mystical item (45).</item>
 /// </list>
+/// On every ascent Scout's Tenacity and Scout's Generosity weigh 2.5 (<see cref="LightGems"/>).
 /// </summary>
 internal static class A14_Gems
 {
@@ -58,6 +59,28 @@ internal static class A14_Gems
         foreach (Action_CloneSelectedItem clone in item.GetComponents<Action_CloneSelectedItem>())
         {
             TuneGenerosity(clone);
+        }
+    }
+
+    /// <summary>The weight of the two light gems, in the game's steps of 2.5.</summary>
+    internal const int LightGemWeight = 1;
+
+    private static bool IsLightGem(Item item) => (item.itemTags & Item.ItemTags.ScoutAmulet) != 0
+        && (item.TryGetComponent<Action_HealingGem>(out _) || item.TryGetComponent<Action_CloneSelectedItem>(out _));
+
+    /// <summary>
+    /// Scout's Tenacity and Scout's Generosity weigh 2.5 on every ascent (the user's, 2026-12-28): what a gem weighs in the
+    /// game before ascent 3, from where on it adds 2.5 to every item. Nothing in a custom run whose items weigh nothing.
+    /// </summary>
+    [HarmonyPatch(typeof(Item), "get_" + nameof(Item.CarryWeight))]
+    private static class LightGems
+    {
+        private static void Postfix(Item __instance, ref int __result)
+        {
+            if (__result > LightGemWeight && IsLightGem(__instance))
+            {
+                __result = LightGemWeight;
+            }
         }
     }
 

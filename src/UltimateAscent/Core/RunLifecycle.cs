@@ -35,7 +35,7 @@ internal static class RunLifecycle
         BurnedItems.Reset,
         A17_BeeAmbush.Reset,
         A17_Hazards.Reset,
-        A17_ClimbingHazards.Reset,
+        A17_HotRock.Reset,
         A17_BananaDarkness.Reset,
         A17_Looker.Reset,
         A17_ScoutmasterRoutes.Reset,

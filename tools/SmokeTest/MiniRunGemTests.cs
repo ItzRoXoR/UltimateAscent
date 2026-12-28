@@ -16,7 +16,7 @@ internal sealed partial class Runner
     private const string MiniGems = "minigems";
 
     /// <summary>The part the test's Mini Run starts in, as the game's setting numbers them.</summary>
-    private int MiniRunPart => MiniFiveAsked ? MiniRunFifthPlace.Value : only.Any(w => w.Equals(MiniGems, StringComparison.OrdinalIgnoreCase) || w.Equals(SpiritSwitch, StringComparison.OrdinalIgnoreCase)) ? 3 : MesaWakeAsked ? 2 : 1;
+    private int MiniRunPart => MiniFiveAsked ? MiniRunFifthPlace.Value : only.Any(w => w.Equals(MiniGems, StringComparison.OrdinalIgnoreCase) || w.Equals(SpiritSwitch, StringComparison.OrdinalIgnoreCase) || w.Equals(SpiritStart, StringComparison.OrdinalIgnoreCase)) ? 3 : MesaWakeAsked ? 2 : 1;
 
     private static bool IsGem(Item item) => item != null && (item.itemTags & Item.ItemTags.ScoutAmulet) != 0;
 

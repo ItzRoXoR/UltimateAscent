@@ -8,6 +8,7 @@ using Photon.Pun;
 using UltimateAscent.Core;
 using UltimateAscent.Features;
 using UnityEngine;
+using Zorro.Core;
 using Status = CharacterAfflictions.STATUSTYPE;
 
 namespace UltimateAscent.SmokeTest;
@@ -15,7 +16,8 @@ namespace UltimateAscent.SmokeTest;
 /// <summary>
 /// A zombie that jumps at the scout and misses bursts as it hits the ground, every time, like the Shroomberry that bursts (zombieburst, 17): when
 /// and where, what it does to the scout (thrown back and knocked down as by the berry's, no spores) and to the zombies beside them (nothing), that
-/// a bite brings none, nor a miss with ascent 17 switched off, and what the first one costs in a frame.
+/// a bite brings none, nor a miss with ascent 17 switched off, and what the first one costs in a frame. And that the peak's zombies do not burst
+/// (peakburst).
 /// </summary>
 internal sealed partial class Runner
 {
@@ -362,5 +364,158 @@ internal sealed partial class Runner
             Protect(true);
         }
         yield return Back(home);
+    }
+
+    /// <summary>One of the peak's zombies, as its jumps are followed.</summary>
+    private sealed class PeakJumper
+    {
+        internal MushroomZombieBiteCollider Teeth;
+        internal bool Jumping, Down = true;
+        internal float Bite, OverAt = -1f;
+    }
+
+    /// <summary>
+    /// "-Only peakburst" (17, any map): the scout on top of the peak with its zombies awake and after them, as in play, but every jump is a miss (they go
+    /// through the scout): none of them bursts when it hits the ground, and the scout stays on their feet. A zombie that is none of the
+    /// peak's, put among them, does burst, once, in the same place.
+    /// </summary>
+    private IEnumerator PeakBurstCheck()
+    {
+        if (!Rules.Enabled(Lvl.Hazards))
+        {
+            Info("the peak's zombies' jumps are not checked", $"testing ascent {target}");
+            yield break;
+        }
+        Character local = Local;
+        Transform summit = PeakHill.Summit();
+        if (summit == null)
+        {
+            Fail("the summit (the game's flare boxes at the peak)");
+            yield break;
+        }
+        Protect(true);
+        HeldWeather.Hold(true);
+        if (Singleton<MapHandler>.Instance.GetCurrentSegment() < Segment.TheKiln)
+        {
+            MapHandler.JumpToSegment(Segment.TheKiln);
+            yield return new WaitForSeconds(8f);
+        }
+        Vector3 onTop = summit.position + Vector3.up * 3f;
+        if (Physics.Raycast(summit.position + Vector3.up * 80f, Vector3.down, out RaycastHit top, 200f, HelperFunctions.terrainMapMask))
+        {
+            onTop = top.point + Vector3.up * 1.5f;
+        }
+        Dictionary<MushroomZombie, PeakJumper> pack = new Dictionary<MushroomZombie, PeakJumper>();
+        int jumps = 0, missed = 0, bites = 0, pictures = 0;
+        float knockedDown = 0f, lay = 0f;
+        bool following = true, counting = true;
+        GameObject camera = null;
+        MushroomZombie other = null;
+        // Every zombie of the peak's: awake, through the scout, and each of its jumps followed to the ground.
+        IEnumerator Follow()
+        {
+            while (following)
+            {
+                foreach (MushroomZombie zombie in ZombieManager.Instance.zombies.ToList())
+                {
+                    if (zombie == null || !PeakZombies.IsPeakZombie(zombie, out _))
+                    {
+                        continue;
+                    }
+                    if (!pack.TryGetValue(zombie, out PeakJumper him))
+                    {
+                        pack[zombie] = him = new PeakJumper { Teeth = zombie.GetComponentInChildren<MushroomZombieBiteCollider>(true) };
+                        PassThrough(zombie, local, true);
+                    }
+                    if (zombie.currentState == MushroomZombie.State.Sleeping && zombie.visible)
+                    {
+                        zombie.WakeUpFromSleep();
+                    }
+                    bool jumping = zombie.currentState == MushroomZombie.State.Lunging;
+                    if (jumping && !him.Jumping)
+                    {
+                        jumps++;
+                        him.Bite = him.Teeth.lastBitLocalCharacter;
+                    }
+                    if (!jumping && him.Jumping)
+                    {
+                        him.OverAt = Time.time;
+                        him.Down = false;
+                    }
+                    him.Jumping = jumping;
+                    if (!him.Down && Time.time - him.OverAt >= ZombieBursts.DropsFor && AboveTheGround(zombie.character.Center) < ZombieBursts.LiesWithin)
+                    {
+                        // On the ground: here the others burst.
+                        him.Down = true;
+                        bool bit = him.Teeth.lastBitLocalCharacter > him.Bite;
+                        bites += bit ? 1 : 0;
+                        missed += bit ? 0 : 1;
+                        lay = Mathf.Max(lay, zombie.character.data.fallSeconds);
+                        if (!bit && camera == null && pictures == 0)
+                        {
+                            Vector3 at = zombie.character.Center, side = Vector3.Cross(Vector3.up, at - local.Center);
+                            side = side.sqrMagnitude > 0.1f ? side.normalized : Vector3.right;
+                            camera = WatchFrom((at + local.Center) / 2f + side * 9f + Vector3.up * 3f, (at + local.Center) / 2f);
+                            StartCoroutine(PicturesOnce(() => true, "peakburst-none", 3, 1f));
+                            pictures++;
+                        }
+                    }
+                }
+                if (counting)
+                {
+                    knockedDown = Mathf.Max(knockedDown, local.data.fallSeconds);
+                }
+                yield return null;
+            }
+        }
+        try
+        {
+            yield return WarpOnto(onTop);
+            Vector3 home = GroundUnder(local.Center);
+            int bursts = ZombieBursts.Bursts, shown = ZombieBursts.Shown, noted = ZombieBursts.Jumps;
+            knockedDown = 0f;
+            StartCoroutine(Follow());
+            for (float until = Time.time + 75f; Time.time < until && missed < 12;)
+            {
+                yield return null;
+            }
+            // (Time for a burst after the last one too.)
+            yield return new WaitForSeconds(2.5f);
+            counting = false;
+            Check("the peak's zombies miss their jumps and do not burst (17)", missed >= 6 && ZombieBursts.Bursts == bursts && ZombieBursts.Shown == shown && ZombieBursts.Jumps == noted,
+                $"{pack.Count(p => p.Key != null)} zombies of the peak's after the scout, {jumps} jumps, {missed} of them missed and on the ground again, {bites} bites; {ZombieBursts.Bursts - bursts} burst(s), {ZombieBursts.Shown - shown} shown");
+            Check("nothing throws the scout over there, and a zombie that missed lies there as in the game (17)", knockedDown < 0.05f && lay > 0.5f,
+                $"the scout knocked down for {knockedDown:0.00} s at most; a zombie on the ground for up to {lay:0.0} s more");
+            Destroy(camera);
+
+            // One that is none of the peak's, among them.
+            yield return WarpOnto(home + Vector3.up);
+            float open = OpenWay(home, 14f, out Vector3 way);
+            other = ZombieAt(home + way * Mathf.Clamp(open - 1f, 4f, 10f), home);
+            PassThrough(other, local, true);
+            yield return new WaitForSeconds(2.5f);
+            A17_Hazards.ZombieRules(other);
+            other.WakeUpFromSleep();
+            bursts = ZombieBursts.Bursts;
+            shown = ZombieBursts.Shown;
+            int before = missed;
+            JumpSeen seen = new JumpSeen();
+            yield return NextJump(other, other.GetComponentInChildren<MushroomZombieBiteCollider>(true), seen, "peakburst-other");
+            Check("another zombie up there still bursts, and only that one (17)", seen.Burst >= 0f && ZombieBursts.Bursts == bursts + 1 && ZombieBursts.Shown == shown + 1,
+                $"{seen}; {ZombieBursts.Bursts - bursts} burst(s) while the peak's missed {missed - before} more jump(s)");
+        }
+        finally
+        {
+            following = false;
+            if (camera != null)
+            {
+                Destroy(camera);
+            }
+            foreach (MushroomZombie zombie in pack.Keys.Append(other).Where(z => z != null && z.photonView != null).ToList())
+            {
+                PhotonNetwork.Destroy(zombie.gameObject);
+            }
+            Protect(true);
+        }
     }
 }

@@ -10,12 +10,13 @@ namespace UltimateAscent.Features;
 
 /// <summary>
 /// Ascent 17 (the user's, 2026-12-23): the small spirits of the Gloom's sleepy fog, only decoration in the game, come for
-/// the scouts in it to make them dizzy. While the big ghost is not about, there is a 50% chance every 15-20 s that one appears
-/// beside a scout. It circles them for 3-4 s, one way round or the other, and chills them by 2.5 for every second of that. It spins the
+/// the scouts in it to make them dizzy. While the big ghost is not about, there is a 65% chance every 20-25 s that one appears
+/// beside a scout; after one the time starts anew once it has disappeared (the user, 2026-12-28).
+/// It circles them for 3-4 s, one way round or the other, and chills them by 2.5 for every second of that. It spins the
 /// scout round along with it, look and body, and flings them from side to side through the air (<see cref="SpiritFlight"/>),
 /// so that they can tell neither which way they face at the end nor where they are. White fog closes in on them from halfway
 /// on: until 6 s after the spirit is gone, their player sees no farther than 2 m, or 4 m with a light close by.
-/// The first check comes at a random moment of the first minute a scout spends in the sleepy fog, so the spirits do not come
+/// The first check comes at a random moment of the first 30 s a scout spends in the sleepy fog, so the spirits do not come
 /// for everyone at once. From then on they find that scout out of the fog too, anywhere in this Gloom (the user, 2026-12-25).
 /// Where a lit bell tower, Faerie Lantern or stove protects them, the time stands still. Whoever has reached the stairs up to
 /// the Citadel is left alone until they come into the fog again (<see cref="GloomStairs"/>).
@@ -24,13 +25,16 @@ namespace UltimateAscent.Features;
 /// </summary>
 internal static class GloomSpirits
 {
-    /// <summary>The first check comes within this much time in the fog, each next one this long after the one before, in it or not (seconds).</summary>
-    internal const float FirstWithin = 60f;
-    internal const float LeastWait = 15f;
-    internal const float MostWait = 20f;
+    /// <summary>
+    /// The first check comes within this much time in the fog, each next one this long after the one before or, if that brought
+    /// a spirit, after it has disappeared, in the fog or not (seconds; the user, 2026-12-28: 60 and 15-20 before).
+    /// </summary>
+    internal const float FirstWithin = 30f;
+    internal const float LeastWait = 20f;
+    internal const float MostWait = 25f;
 
-    /// <summary>How likely a check brings one (the user, 2026-12-26; 35% before); for the tests, every one of them can.</summary>
-    internal const float Chance = 0.5f;
+    /// <summary>How likely a check brings one (the user, 2026-12-28; 35% at first, 50% from 2026-12-26 on); for the tests, every one of them can.</summary>
+    internal const float Chance = 0.65f;
     internal static bool Sure;
 
     /// <summary>
@@ -52,7 +56,7 @@ internal static class GloomSpirits
     internal const float BlindSeconds = 6f;
     internal const float BlindSight = 2f;
 
-    /// <summary>And so far with a lit lamp or a burning fire close by, the same ones and as close as in the upper fog (the user, 2026-12-25).</summary>
+    /// <summary>And so far with a lit lamp, a burning fire or a glowing scout close by, the same ones and as close as in the upper fog (the user, 2026-12-25).</summary>
     internal const float LampSight = 4f;
 
     /// <summary>How quickly the sight widens and narrows with it (metres a second).</summary>
@@ -182,6 +186,19 @@ internal static class GloomSpirits
         return view != null && view.OwnerActorNr == Net.Sender && view.TryGetComponent(out Character scout) ? scout : null;
     }
 
+    /// <summary>Whether one is with this scout right now, until it has faded away.</summary>
+    private static bool With(Character scout)
+    {
+        for (int i = 0; i < Around.Count; i++)
+        {
+            if (Around[i].Scout == scout)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /// <summary>Whether a spirit has this scout in the air right now.</summary>
     internal static bool Carries(Character scout)
     {
@@ -209,7 +226,7 @@ internal static class GloomSpirits
         Prepare();
         object gloom = GloomStairs.Gloom(scout);
         bool due = InTheFog(scout) || (known != null && known == gloom && Exposed(scout));
-        if (!due || GloomStairs.Reached(scout))
+        if (!due || GloomStairs.Reached(scout) || With(scout))
         {
             return;
         }
@@ -267,7 +284,7 @@ internal static class GloomSpirits
     }
 
     /// <summary>Awake and in the sleepy fog, with nothing keeping it off.</summary>
-    internal static bool InTheFog(Character scout) => Exposed(scout) && scout.Center.y < GloomUpperFog.SleepyFogTop;
+    internal static bool InTheFog(Character scout) => Exposed(scout) && GloomUpperFog.InSleepyFog(scout.Center);
 
     /// <summary>A spirit comes for a scout of this player's, seen by everyone.</summary>
     internal static void Call(Character scout)

@@ -27,7 +27,8 @@ namespace UltimateAscent.Features;
 /// </list>
 /// No sash and no medal, and none of the game's zombie mushrooms growing on them (they would hide the hats). Every
 /// player's game dresses them (the look comes with the zombie); a player who has the game's zombie phobia setting on
-/// sees the game's mushroom men instead. Otherwise they are the game's zombies, with ascent 17's zombie rules.
+/// sees the game's mushroom men instead. Otherwise they are the game's zombies, with ascent 17's zombie rules but one: they do
+/// not burst after a missed jump (<see cref="ZombieBursts"/>).
 /// </summary>
 internal static class PeakZombies
 {
