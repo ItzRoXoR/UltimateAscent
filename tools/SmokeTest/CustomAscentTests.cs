@@ -162,8 +162,14 @@ internal sealed partial class Runner
         int savedCrabs = RunSettings.GetValue(NewMobs.CrabsThreat, forceGetCustomValue: true);
         int savedMiniRun = RunSettings.GetValue(RunSettings.SETTINGTYPE.MiniRun, forceGetCustomValue: true);
         int savedEruptions = RunSettings.GetValue(UltimateAscent.Features.CustomRunThreats.Eruptions, forceGetCustomValue: true);
+        int savedRain = RunSettings.GetValue(RunSettings.SETTINGTYPE.Hazard_Rain, forceGetCustomValue: true);
+        int savedStorm = RunSettings.GetValue(RunSettings.SETTINGTYPE.Hazard_Storm, forceGetCustomValue: true);
+        int savedWind = RunSettings.GetValue(RunSettings.SETTINGTYPE.Hazard_Wind, forceGetCustomValue: true);
         customAscentRestore = () =>
         {
+            RunSettings.SetValue(RunSettings.SETTINGTYPE.Hazard_Rain, savedRain);
+            RunSettings.SetValue(RunSettings.SETTINGTYPE.Hazard_Storm, savedStorm);
+            RunSettings.SetValue(RunSettings.SETTINGTYPE.Hazard_Wind, savedWind);
             RunSettings.SetValue(RunSettings.SETTINGTYPE.MiniRun, savedMiniRun);
             RunSettings.SetValue(UltimateAscent.Features.CustomRunThreats.Eruptions, savedEruptions);
             for (int i = 0; i < Gameplay.Length; i++)
@@ -283,8 +289,11 @@ internal sealed partial class Runner
         customClimb = CustomClimbAsked(only);
         if (customClimb)
         {
-            Step("for the climb: a full expedition, the custom run's gameplay settings set against the ascent, its crabs and eruptions off (in memory)", () =>
+            Step("for the climb: a full expedition, the custom run's gameplay settings set against the ascent, its crabs, eruptions, rain and snowstorm off (in memory)", () =>
             {
+                RunSettings.SetValue(RunSettings.SETTINGTYPE.Hazard_Rain, 0);
+                RunSettings.SetValue(RunSettings.SETTINGTYPE.Hazard_Storm, 0);
+                RunSettings.SetValue(RunSettings.SETTINGTYPE.Hazard_Wind, 1);
                 foreach ((RunSettings.SETTINGTYPE setting, int against) in Gameplay)
                 {
                     RunSettings.SetValue(setting, against);
@@ -443,6 +452,13 @@ internal sealed partial class Runner
         for (float until = Time.time + 5f; Time.time < until && BeachCrabs().Count == 0;)
         {
             yield return null;
+        }
+        if (Rules.Enabled(Lvl.AllWeather))
+        {
+            // (It sees to its storms once a second: one that was switched off was woken again.)
+            string[] about = FindObjectsByType<WindChillZone>(FindObjectsSortMode.None).Where(z => z.isActiveAndEnabled && WeatherPhases.IsStorm(z)).Select(z => z.name).OrderBy(n => n).ToArray();
+            Check("the rain and the snowstorm switched off on the Custom Run screen stay away on ascent 25, the wind is there (25)", about.SequenceEqual(new[] { "WindStorm" }),
+                $"storms about: {string.Join(", ", about)}; on the screen: rain {RunSettings.GetValue(RunSettings.SETTINGTYPE.Hazard_Rain)}, storm {RunSettings.GetValue(RunSettings.SETTINGTYPE.Hazard_Storm)}, wind {RunSettings.GetValue(RunSettings.SETTINGTYPE.Hazard_Wind)}");
         }
         Check("on the beach, the crabs switched off on the Custom Run screen stay away on this ascent; the snakes, switched on, are allowed",
             Map.CurrentPlace == Place.Shore && !Crabs.On && BeachCrabs().Count == 0 && Crabs.Spawned == 0 && Snakes.On,

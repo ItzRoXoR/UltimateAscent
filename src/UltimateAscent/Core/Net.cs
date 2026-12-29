@@ -98,6 +98,13 @@ internal static class Net
         return Math.Max(0.0, elapsed);
     }
 
+    /// <summary>Seconds since a moment on the <see cref="Clock"/>, negative before it (it starts anew every 50 days).</summary>
+    internal static double Since(double then)
+    {
+        double since = Clock - then;
+        return since < -2147483.648 ? since + 4294967.296 : since > 2147483.648 ? since - 4294967.296 : since;
+    }
+
     internal static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
 
     private static Guid run = Guid.Empty;

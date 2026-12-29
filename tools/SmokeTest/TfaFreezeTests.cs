@@ -799,7 +799,8 @@ internal sealed partial class Runner
                 yield return null;
                 frames++;
                 upper += GloomUpperFog.Up ? 1 : 0;
-                wouldBe += Net.Clock % 60.0 < 25.0 ? 1 : 0;
+                // (At 25 it does not come by this clock, but by turns.)
+                wouldBe += Net.Clock % 60.0 < 25.0 && !Rules.Enabled(Lvl.AllWeather) ? 1 : 0;
             }
             drowsy.Stop();
             Protect(true);
@@ -826,7 +827,7 @@ internal sealed partial class Runner
         yield return Watch(16f, text);
         Screenshot("freeze-gloom");
         Check("while TFA's Flash Freeze clears the Gloom's sleepy fog: no drowsiness, no spirits, no upper fog, and shots fly free (15, 17, 18)",
-            Tfa.FreezeHolds && Tfa.FreezeClearsFog && was && gloomDrowsy <= 0f && gloomWaited < 0.1f && gloomUpper == 0 && gloomUpperTime > 0 && float.IsInfinity(SleepyFogShots.WayOut(local.Center, Vector3.up)) && !GloomSpirits.InTheFog(local),
+            Tfa.FreezeHolds && Tfa.FreezeClearsFog && was && gloomDrowsy <= 0f && gloomWaited < 0.1f && gloomUpper == 0 && (gloomUpperTime > 0 || Rules.Enabled(Lvl.AllWeather)) && float.IsInfinity(SleepyFogShots.WayOut(local.Center, Vector3.up)) && !GloomSpirits.InTheFog(local),
             $"holds {Tfa.FreezeHolds}, clears the fog {Tfa.FreezeClearsFog}; before: {text[0]}; in it: {text[1]}");
         tfa.Stop();
         yield return new WaitForSeconds(5f);

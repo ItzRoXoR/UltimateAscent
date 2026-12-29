@@ -965,6 +965,8 @@ internal sealed partial class Runner : MonoBehaviour
             ("a crab's claws are heard only when it tries to pinch (crabclaws, 17)", CrabQuietCheck),
             ("Item Stats on a live crab and a cooked leg (crabstats, 17)", CrabItemStatsCheck),
             ("lit lanterns put in a backpack burn on, a guest's too (litstash, 17)", LitStashCheck),
+            ("lit lamps in a guest's backpack burn their charge down, a guest's candle burns on in there (packlamp, only when asked, every ascent)", () => OnlyWhenAsked("packlamp", PackLampCheck)),
+            ("a guest's lit dynamite in a backpack, and the host's candle that burned out (guestfuse, only when asked, every ascent)", () => OnlyWhenAsked("guestfuse", GuestFuseCheck)),
             ("skeletons are knocked out, unless an injury did it (skelko, 17)", SkeletonKnockOutCheck),
             ("the chalk's dust made while a Stone shatters is no Sunscreen spray (chalkdust, 9)", ChalkDustChecks),
             ("a close look at the crabs (crabview, only when asked)", () => OnlyWhenAsked("crabview", CrabPreview)),
@@ -1037,6 +1039,7 @@ internal sealed partial class Runner : MonoBehaviour
             ("Stones and Sticks (9, 17)", StonesAndSticks),
             ("the chalk's dust on the host's game when the host throws no Stone (hoststone, only when asked)", () => OnlyWhenAsked("hoststone", HostStoneCheck)),
             ("a coconut nobody has touched breaks into its two halves (coconut)", CoconutCheck),
+            ("the pieces of coconuts smashed on the ground stay above it (smashed, only when asked, every ascent)", () => OnlyWhenAsked("smashed", CoconutHalvesCheck)),
             ("the zombies' bodies, worked out more cheaply (zombiebodies)", ZombieBodiesCheck),
             ("zombie bite (17)", ZombieBiteCheck),
             ("Ritual Dagger on zombies (9, 15)", DaggerOnZombies),
@@ -1076,7 +1079,7 @@ internal sealed partial class Runner : MonoBehaviour
             ("the climb counts as an attempt on its ascent (passlayout)", RunCountsCheck),
             ("the Pain Sash's bloody footprints and its unlock (painsash)", PainSashFootprints),
             ("fog (9, 18)", Fog),
-            ("weather (25)", () => Weather(wake)),
+            ("the weather's turns have begun and are shared (25)", () => Weather(wake)),
             ("bee ambush (beeambush, 17)", BeeAmbush),
             ("how an ambush swarm appears, chases and ends, and who hears bees (beereach, beesound, 17)", BeeReachCheck),
             ("bee moments (17)", BeeMoments),
@@ -1119,6 +1122,7 @@ internal sealed partial class Runner : MonoBehaviour
             ("how long the Gloom ghost can be stopped by getting away from it (ghostwindow, only when asked, 17)", () => OnlyWhenAsked("ghostwindow", GhostWindowCheck)),
             ("how far the Gloom ghost's burst reaches, on every ascent (ghostreach, only when asked)", () => OnlyWhenAsked("ghostreach", GhostReachCheck)),
             ("a Portable Stove in the Gloom protects while it burns and not after (stovegloom, only when asked, every ascent)", () => OnlyWhenAsked("stovegloom", StoveGloomCheck)),
+            ("a teammate's lit candle in the Gloom protects everyone near it (matescandle, only when asked, every ascent)", () => OnlyWhenAsked("matescandle", MatesCandleCheck)),
             ("the fog closes round a Portable Stove, or a lamp, that has gone out (stovefog, only when asked, every ascent)", () => OnlyWhenAsked("stovefog", StoveFogCheck)),
             ("out of the water nothing of it is left (outofwater, only when asked, every ascent)", () => OnlyWhenAsked("outofwater", OutOfWaterCheck)),
             ("a fly trap and a scout who gets up off the ground in its hold (traphold, only when asked, every ascent)", () => OnlyWhenAsked("traphold", TrapHoldCheck)),
@@ -1139,6 +1143,7 @@ internal sealed partial class Runner : MonoBehaviour
             ("a Weird Shroom's glow in the Gloom's fogs (shroomglow, only when asked, 17, 18)", () => OnlyWhenAsked("shroomglow", ShroomGlow)),
             ("the stairs up to the Citadel end the small spirits and the upper fog (gloomstairs, only when asked, 17, 18)", () => OnlyWhenAsked("gloomstairs", StairsCheck)),
             ("the blues of ascent 25's eruptions by night (straycolours, only when asked, 25)", () => OnlyWhenAsked("straycolours", StrayColours)),
+            ("the weather takes turns, hundreds of hours of it (turns, only when asked, 25)", () => OnlyWhenAsked("turns", TurnsCheck)),
             ("the upper fog and the eruptions in every place (strays, only when asked, 25)", () => OnlyWhenAsked("strays", StrayWeatherCheck)),
             ("ascent 25's fog in every place, and the Gloom's own (strayfog, only when asked, 25)", () => OnlyWhenAsked("strayfog", StrayFogCheck)),
             ("ascent 25's eruptions inside the Citadel (strayinside, only when asked, 25)", () => OnlyWhenAsked("strayinside", StrayInside)),
@@ -10342,21 +10347,9 @@ internal sealed partial class Runner : MonoBehaviour
     private void CheckWeatherPhases()
     {
         Check("the 30 s weather grace is over", !UltimateAscent.Features.Weather.WeatherGrace.Blocking);
-        List<string> missing = new List<string>();
-        List<string> states = new List<string>();
-        foreach (string channel in new[] { "rain", "wind", "snow" })
-        {
-            object value = Net.GetRoom(Net.Prefix + "wx." + channel);
-            if (value is object[] data && data.Length == 5)
-            {
-                states.Add($"{channel}: {((bool)data[3] ? "storm" : "calm")} for {(float)data[2]:F0} s");
-            }
-            else
-            {
-                missing.Add(channel);
-            }
-        }
-        Check("rain, wind and snow share their storm phases", missing.Count == 0, missing.Count == 0 ? string.Join(", ", states) : "missing: " + string.Join(", ", missing));
+        bool shared = Net.GetRoom(Net.Prefix + "wx.turns") is object[] data && data.Length == 8;
+        Check("the weather's turns have begun and are shared (25)", shared && TurnNames.Any(name => Turns().lasts[Array.IndexOf(TurnNames, name)] > 0f),
+            $"shared {shared}; {string.Join(", ", TurnNames.Select((name, i) => $"{name} {(Turns().lasts[i] > 0f ? $"came {Net.Since(Turns().began[i]):0} s ago for {Turns().lasts[i]:0} s" : "not yet")}"))}");
         WindChillZone[] zones = Singleton<MapHandler>.Instance.GetComponentsInChildren<WindChillZone>(includeInactive: false);
         Info("storm states", string.Join(", ", zones.Where(A18_ExtremeWeather.IsStorm).Select(z => $"{z.name} {(z.windActive ? "active" : "calm")} ({z.untilSwitch:F0} s left)")));
     }

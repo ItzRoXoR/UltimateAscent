@@ -25,7 +25,7 @@ public sealed class Plugin : BaseUnityPlugin
 {
     public const string Guid = "UltimateAscent";
     public const string Name = "Ultimate Ascent";
-    public const string Version = "1.7.3";
+    public const string Version = "1.7.4";
 
     internal static ManualLogSource Log;
     internal static Plugin Instance;

@@ -16,16 +16,16 @@ namespace UltimateAscent.Features;
 /// <item>Every run has rain, wind and snowstorms, whichever biome variants the map rolled. Each daily
 /// map only contains the storms of its own variants (Tropics: rain, Roots: wind, Alpine: snow), which
 /// is why 13DDA only ever had one of rain or wind. Storms a map has are woken up and moved out of
-/// their biome so they run everywhere; storms a map lacks are rebuilt (see <see cref="StormFactory"/>).</item>
-/// <item>Every storm covers the whole mountain and makes the ground slippery; wind and snow pause
-/// 30-90 s between storms. Outside the Alpine the snowstorm is gentler (see A18_ExtremeWeather's storms,
+/// their biome so they run everywhere; storms a map lacks are rebuilt (see <see cref="StormFactory"/>). In a custom run
+/// those switched off on its screen stay away.</item>
+/// <item>The storms and the fog take turns, one or two at a time (see <see cref="WeatherRotation"/>).</item>
+/// <item>Every storm covers the whole mountain and makes the ground slippery. Outside the Alpine the snowstorm is gentler (see A18_ExtremeWeather's storms,
 /// which apply it with or without ascent 18), and by day, when it scorches, a sandstorm to look at (see
 /// <see cref="Sandstorm"/>). One storm of each kind blows: where True Final Ascent's Builder repeats a biome, its copies'
 /// own storms stay calm.</item>
 /// <item>Extra tornadoes roam near the scouts (see <see cref="ExtraTornadoes"/>).</item>
-/// <item>The Gloom's upper fog comes everywhere, a quarter less often than there (see <see cref="GloomUpperFog"/>), and the
-/// Caldera's eruptions break out everywhere, blue and cold by night (see <see cref="StrayEruptions"/>); each of the two places
-/// keeps to its own.</item>
+/// <item>The Gloom's upper fog comes everywhere (see <see cref="GloomUpperFog"/>), and the Caldera's eruptions break out
+/// everywhere but there, blue and cold by night (see <see cref="StrayEruptions"/>).</item>
 /// <item>From the Caldera and the Gloom up to the Peak (the Kiln and the Citadel too) the storms bring neither cold nor
 /// heat, and the wind and the snowstorm never blow together; only the Nadir keeps its normal weather.</item>
 /// <item>In the Kiln and the Citadel the storms blow inside too (see <see cref="StormsInside"/>).</item>
@@ -148,12 +148,6 @@ internal static class A25_AllWeather
         bounds.size = Vector3.Max(bounds.size + Vector3.one * 3000f, Vector3.one * ZoneSize);
         Overrides.Set(zone, nameof(WindChillZone.windZoneBounds), bounds);
         Overrides.Set(zone, nameof(WindChillZone.setSlippy), true);
-        if (zone.name == "WindStorm" || zone.name == "SnowStorm")
-        {
-            // Pauses of at most 30-90 s; a storm that already paused less (the Alpine's snow: 20-90 s) keeps that.
-            Vector2 pause = zone.windTimeRangeOff;
-            Overrides.Set(zone, nameof(WindChillZone.windTimeRangeOff), new Vector2(Mathf.Min(pause.x, 30f), Mathf.Min(pause.y, 90f)));
-        }
         Plugin.Log.LogInfo("Ascent 25: " + zone.name + " now covers the whole mountain.");
     }
 
@@ -211,6 +205,11 @@ internal static class A25_AllWeather
         WindChillZone[] zones = map.GetComponentsInChildren<WindChillZone>(includeInactive: true);
         foreach (StormKind kind in Kinds)
         {
+            if (!Rules.Hazard(StormFactory.Threat(kind)))
+            {
+                // Switched off in this custom run: the map's own is left to the game, which puts it out, and none is added.
+                continue;
+            }
             string name = StormFactory.ZoneName(kind);
             WindChillZone native = Array.Find(zones, z => z != null && z.name == name);
             if (native != null)

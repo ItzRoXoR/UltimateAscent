@@ -1,7 +1,7 @@
 # Threats at ascent 24
 
 Every value below is from PEAK 3.0.0 (read from the game code and the game data) and from
-Ultimate Ascent 1.7.3's rules. Status amounts use the stamina bar's scale: **100 = the whole bar**. A rule
+Ultimate Ascent 1.7.4's rules. Status amounts use the stamina bar's scale: **100 = the whole bar**. A rule
 marked *(17)* comes from that ascent; ascent 24 contains every ascent up to 24. Ultimate Ascent's
 numbers are what lands on the bar, ascent 14's boost included; below ascent 14 the same rules land
 them without that boost, so they are always lower there. Distances are the game's own units,
@@ -314,20 +314,20 @@ well, one to six at a time and three quarters as hard, with cold instead of heat
 ### The big ghost
 | | Game | Ultimate Ascent at 24 |
 |---|---|---|
-| Spawn | every 60–180 s (counted while no ghost is out) near a scout who is alone (nobody within 15 m), 30 m ahead (±10) | **every 30 s**, for the leading scout **alone or in a group** |
+| Spawn | every 60–180 s (counted while no ghost is out) near a scout who is alone (nobody within 15 m), 30 m ahead (±10) | **45 s** after the last one has gone, for the leading scout **alone or in a group** |
 | Attack | rolls toward the nearest scout; arms within 7 m of its middle (about 3.5 m from its body), then stops chasing and explodes 2.1 s later (everyone over 9.1 m away within 1.5 s stops it, and the countdown starts over); lives 30 s | explodes **1.5 s** after arming (no way back after **0.9 s**); lives **50 s** |
-| Defence | lit bell towers (11 m) repel it and burn it (3 s); a lit Faerie Lantern (7 m) the same; the Lantern and the Torch do nothing | lit bell towers and Faerie Lanterns push it back until it is out of blast range of the scouts they protect (their reach + 10 m), and **do not burn it**; it cannot arm while pushed. A **burning Torch** in a scout's hands does the same within 4.5 m of it *(9)* |
+| Defence | lit bell towers (11 m) repel it and burn it (3 s); a lit Faerie Lantern or Candle (7 m) the same; the Lantern and the Torch do nothing | lit bell towers, Faerie Lanterns, Candles and burning Portable Stoves (7 m) push it back until it is out of blast range of the scouts they protect (their reach + 10 m), and **do not burn it**; it cannot arm while pushed. A **burning Torch** in a scout's hands does the same within 4.5 m of it *(9)* |
 | Explosion | within 10 m: **blind 20 s**, cold 35, knockback 1600 (tilted up), knocked down 4 s, landing damage capped at 7.5 for 8 s | within **9 m** (below 17: **8 m**): **blind 50 s**, **60 cold**, knockback **×1.5**, knocked down 12 s **and drowsiness up to passing out** → **fatal** *(24)* |
 
 ### Small spirits
 | | Game | Ultimate Ascent at 24 |
 |---|---|---|
-| What they do | decoration: they drift through the sleep fog | while the big ghost is away, each scout has a **65%** chance every **20–25 s** *(17)* that one comes for them; after a spirit the time starts anew once it has disappeared. For the first time at a random moment of their first **30 s** in the fog, from then on above the fog too, anywhere in the Gloom; pink, yellow, green, blue or violet, seen by everyone and heard up to 80 m off |
+| What they do | decoration: they drift through the sleep fog | each scout has a **65%** chance every **25–30 s** *(17)* that one comes for them, but not while the big ghost is about, nor in the first **10 s** after it has gone; after a spirit the time starts anew once it has disappeared. For the first time at a random moment of their first **30 s** in the fog, from then on above the fog too, anywhere in the Gloom; pink, yellow, green, blue or violet, seen by everyone and heard up to 80 m off |
 | Cold | — | it circles the scout for 3–4 s: **2.5 cold** a second |
 | Dizziness | — | meanwhile it spins the scout round the way it flies, by 275–415° a second: **2–4½ full turns**, any angle between (your mouse still works) |
 | Flight | — | and flings them about: a couple of metres up, from side to side as fast as it flies itself (11–17 m/s), never more than **10 m** from where they were, and down again somewhere else, 5 m or more away wherever there is a place for that. No fall damage, also if it has to let go of them on the way (passed out, knocked down by something else, or torn away by firing their own Rescue Claw). They can use what they hold meanwhile; only the rope cannons and the Chain Launcher want firm ground. Only circles and spins where there is no room, or while a fly trap, a web or the Scoutmaster has hold of them |
 | White fog | — | closes in from halfway through its circles and stays until **6 s** after it is gone (about 9 s in all): you see only **2 m**, or **4 m** within 7.5 m of a lit lamp, a burning Portable Stove, a campfire or a scout glowing from a Weird Shroom (less and less up to 12.5 m), in dense white fog that nobody else sees, not even someone watching you |
-| Defence | — | where a lit bell tower (11 m), a lit Faerie Lantern (7 m) or a burning Portable Stove protects you, none come (one that is already there stays with you to its end); nor once you have reached the stairs up to the Citadel, until you go into the fog again. In a custom run the **Small Spirits** switch keeps them away |
+| Defence | — | where a lit bell tower (11 m), a lit Faerie Lantern or Candle or a burning Portable Stove (7 m each) protects you, none come (one that is already there stays with you to its end); nor once you have reached the stairs up to the Citadel, until you go into the fog again. In a custom run the **Small Spirits** switch keeps them away |
 
 ### Carnivorous plants (Venus fly traps)
 | | Game | Ultimate Ascent at 24 |
@@ -342,7 +342,7 @@ well, one to six at a time and three quarters as hard, with cold instead of heat
 | | Game | Ultimate Ascent at 24 |
 |---|---|---|
 | Gloom fog | 0.9 drowsiness/s (lit bell towers protect, and so does a lit Portable Stove within 7 m — but because of a game bug, for the scouts present when it was placed only after it burned out, and then for good) | **2.5 drowsiness/s** *(18)* (×1.3 *(14)* below 18); drowsiness heals at 1 a second in the Gloom (game: 2.5) *(16)*, at night too (there is no night here); the stove bug is fixed, on every ascent: a stove protects while it burns, **30 s** *(15)*, and not after, nor does the fog stay clear round it |
-| Upper fog | — | once a minute for **25 s** a light-blue fog too dense to see through fills everything above the sleep fog *(18)*, with the sound the game's fog clears with once a campfire is lit: no damage, but you see only **4 m**, or **9 m** within 7.5 m of a lit lamp, a burning Portable Stove, a campfire or a scout glowing from a Weird Shroom (less and less up to 12.5 m); gone for a scout who has reached the stairs up to the Citadel, until they go into the sleep fog again (at ascent 25 its other fog, 15 s of every 80 s, takes over there) |
+| Upper fog | — | once a minute for **25 s** a light-blue fog too dense to see through fills everything above the sleep fog *(18)*, with the sound the game's fog clears with once a campfire is lit: no damage, but you see only **4 m**, or **9 m** within 7.5 m of a lit lamp, a burning Portable Stove, a campfire or a scout glowing from a Weird Shroom (less and less up to 12.5 m); gone for a scout who has reached the stairs up to the Citadel, until they go into the sleep fog again (at ascent 25 the fog takes turns with the storms instead, and on those stairs it comes too, for 15 s) |
 | Shooting your way out | the Rescue Claw, the rope cannons and the Chain Launcher reach out of the fog from inside it | nothing you shoot in the fog gets past its surface *(15)*: the Rescue Claw can't be fired at anything above it and its pull can't swing you out, ropes and chains end at least 1 m below it, the Anti-Zooka's bubble and the Blowgun's dart stay in the fog; a teammate above the fog can still pull you out with the claw |
 | Early Worm (eaten) | removes 100 drowsiness, 5 hunger | removes **50** *(15)*, 2.5 hunger *(15)* |
 | Early Worm (lying about) | stays where it lies | seen lying close by (within 15 m, in view), it brings a **raven** three times in four: it flies in, lands beside it and eats it *(17)* |

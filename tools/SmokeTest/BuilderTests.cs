@@ -463,20 +463,6 @@ internal sealed partial class Runner
         Character local = Local;
         WindChillZone snow = FindObjectsByType<WindChillZone>(FindObjectsSortMode.None).FirstOrDefault(z => z.name == "SnowStorm" && !A25_AllWeather.SuppressZone(z));
         MethodInfo apply = AccessTools.Method(typeof(WindChillZone), "ApplyStatus");
-        Type phases = typeof(Features.Weather.WeatherPhases);
-        Type phaseType = AccessTools.Inner(phases, "Phase");
-        object Calm()
-        {
-            object phase = AccessTools.CreateInstance(phaseType);
-            Traverse t = Traverse.Create(phase);
-            t.Field("run").SetValue(Net.RunKey);
-            t.Field("clock").SetValue(Net.Clock - 100.0);
-            t.Field("duration").SetValue(10f);
-            t.Field("active").SetValue(false);
-            t.Field("direction").SetValue(1);
-            return phase;
-        }
-        Traverse snowState = Traverse.Create(phases).Field("snow").Field("state");
         // Storms, tornadoes and the weather clock as they are; the scout's bar locked.
         HeldWeather.Hold(false);
         ExtraTornadoes.untilNext = 0f;
@@ -501,22 +487,16 @@ internal sealed partial class Runner
                 }
                 yield return null;
             }
-            if (snow != null)
-            {
-                object calm = Calm();
-                snowState.SetValue(calm);
-                Features.Weather.WeatherPhases.Apply(snow);
-                clockHeld = ReferenceEquals(snowState.GetValue(), calm);
-            }
+            clockHeld = NextWaits();
         }
         finally
         {
             ExtraTornadoes.untilNext = 100000f;
         }
         int tornadoesResting = Tornadoes() - tornadoesBefore;
-        Check($"{name}: while the scouts rest at its rest stop, no storm reaches them, no extra tornado comes and a calm lasts (25)",
+        Check($"{name}: while the scouts rest at its rest stop, no storm reaches them, no extra tornado comes and no weather begins (25)",
             paused && snow != null && factor <= 0f && !slipped && tornadoesResting == 0 && clockHeld,
-            $"resting {paused}; the snowstorm's reach {factor:0.00}, slippery {slipped}; extra tornadoes come {tornadoesResting}; the calm lasts {clockHeld}");
+            $"resting {paused}; the snowstorm's reach {factor:0.00}, slippery {slipped}; extra tornadoes come {tornadoesResting}; the next weather waits {clockHeld}");
 
         // Away from the rest stop: at the campfire the block began at.
         Campfire start = stage.Before != null ? stage.Before.GetComponentInChildren<Campfire>(true) : null;
@@ -534,14 +514,7 @@ internal sealed partial class Runner
                 yield return new WaitForSeconds(0.25f);
             }
             int came = Tornadoes() - before;
-            bool clockRuns = false;
-            if (snow != null)
-            {
-                object calm = Calm();
-                snowState.SetValue(calm);
-                Features.Weather.WeatherPhases.Apply(snow);
-                clockRuns = !ReferenceEquals(snowState.GetValue(), calm);
-            }
+            bool clockRuns = !NextWaits();
             Check($"{name}: away from the rest stop, the extra tornadoes come and the weather moves on again (25)", !Tfa.RestPaused && came > 0 && clockRuns,
                 $"resting {Tfa.RestPaused}; extra tornadoes came {came}; the weather moved on {clockRuns}");
         }
@@ -550,7 +523,7 @@ internal sealed partial class Runner
             Photon.Pun.PhotonNetwork.Destroy(tornado.gameObject);
         }
         ExtraTornadoes.untilNext = 100000f;
-        Features.Weather.WeatherPhases.Reset();
+        TurnsGoOn();
         HeldWeather.Hold(true);
     }
 

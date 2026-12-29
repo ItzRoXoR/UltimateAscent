@@ -70,7 +70,7 @@ internal sealed partial class Runner
         if (who)
         {
             PerfMeter.Whole.Clear();
-            PerfMeter.Whole.AddRange(new[] { typeof(UltimateAscent.Features.Weather.WeatherPhases), typeof(UltimateAscent.Features.Weather.WeatherGrace), typeof(A25_AllWeather), typeof(Net), typeof(Photon.Realtime.Room) });
+            PerfMeter.Whole.AddRange(new[] { typeof(UltimateAscent.Features.Weather.WeatherPhases), typeof(UltimateAscent.Features.Weather.WeatherRotation), typeof(UltimateAscent.Features.Weather.WeatherGrace), typeof(A25_AllWeather), typeof(Net), typeof(Photon.Realtime.Room) });
             PerfMeter.Install(typeof(Plugin).Assembly, out int timed, out int not, typeof(MapHandler), typeof(Campfire));
             Info("timers", $"on {timed} methods ({not} can't be timed)");
         }

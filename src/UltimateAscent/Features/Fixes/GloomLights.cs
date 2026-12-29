@@ -11,8 +11,13 @@ namespace UltimateAscent.Features.Fixes;
 /// of any kind (all the way within 4 m of it, no farther than without one from 12 m on), and it leaves one clear patch, 7 m to
 /// each side of the burning bell tower, stove or campfire nearest to the scout one plays. (Lanterns and Candles count as
 /// candles and have none. There is a patch only once a bell tower has been lit since the game was started, in an earlier climb
-/// too: that is what gives it its strength.) Two things went wrong with that:
+/// too: that is what gives it its strength.) Three things went wrong with that:
 /// <list type="bullet">
+/// <item>Whether a light keeps the gloom and its ghosts off a scout was asked of the nearest one alone. A plain Lantern keeps
+/// them off nobody: a lit one in the hand or on the back was always the nearest, and took away what a bell tower beside the
+/// scout does for them. So did a Candle 8 m off: it guards within 7 m, a bell tower or a campfire within 11 m. Now whatever
+/// light reaches a scout guards them. (Found on 2026-12-29, as the Candle in a teammate's hand was made a light for everyone,
+/// see <see cref="ItemFixes"/>: it would have taken more scouts' bell towers away.)</item>
 /// <item>The patch was only ever moved to another light that burns. With the last one out it stayed where that had been, for
 /// good (the user's, 2026-12-28: a burned-out Portable Stove protected nobody any more, but the fog stayed away from it). Now
 /// it closes within a second, as quickly as it opens round a bell tower. The next one that burns has it again, as ever.</item>
@@ -55,6 +60,28 @@ internal static class GloomLights
     internal static bool Off;
 
     private static bool Asleep => Time.frameCount - kept > 1;
+
+    /// <summary>Who asks for safety's sake gets the nearest light of those that reach the spot, or else, as in the game, the nearest of all.</summary>
+    [HarmonyPatch(typeof(GloomSafeZone), nameof(GloomSafeZone.TryGetClosestSafeZone))]
+    private static class WhateverReaches
+    {
+        private static void Postfix(Vector3 position, ref GloomSafeZone closestZone, ref float closestDistance, bool forSafety)
+        {
+            if (!forSafety || Off || closestZone == null || closestDistance <= closestZone.statusProtectionRadius)
+            {
+                return;
+            }
+            float nearest = float.MaxValue;
+            foreach (GloomSafeZone each in GloomSafeZone.ALL_GLOOM_SAFE_ZONES)
+            {
+                if (each.PointInProtectionRadius(position) && Vector3.Distance(each.transform.position, position) < nearest)
+                {
+                    nearest = closestDistance = Vector3.Distance(each.transform.position, position);
+                    closestZone = each;
+                }
+            }
+        }
+    }
 
     [HarmonyPatch(typeof(FogSafeZoneManager), nameof(FogSafeZoneManager.Update))]
     private static class InTheGloom

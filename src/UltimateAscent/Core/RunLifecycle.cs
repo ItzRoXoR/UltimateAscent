@@ -73,6 +73,7 @@ internal static class RunLifecycle
         ArrowRain.Reset,
         AlpineSnowfall.Reset,
         ChallengeModes.Reset,
+        WeatherRotation.Reset,
         WeatherPhases.Reset,
         WeatherGrace.Reset,
         Sandstorm.Reset,

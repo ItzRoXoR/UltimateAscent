@@ -254,27 +254,6 @@ internal sealed partial class Runner
         yield return new WaitForSeconds(2.5f);
     }
 
-    /// <summary>One of ascent 25's storms blowing for so long, or calm, from now on.</summary>
-    private static void Blow(string which, bool blows, float seconds)
-    {
-        object channel = AccessTools.Field(typeof(WeatherPhases), which).GetValue(null);
-        FieldInfo state = AccessTools.Field(channel.GetType(), "state");
-        object phase = Activator.CreateInstance(state.FieldType, true);
-        foreach ((string name, object value) in new (string, object)[] { ("run", Net.RunKey), ("clock", Net.Clock), ("duration", seconds), ("active", blows), ("direction", 1) })
-        {
-            AccessTools.Field(state.FieldType, name).SetValue(phase, value);
-        }
-        state.SetValue(channel, phase);
-    }
-
-    private static void AllCalm()
-    {
-        foreach (string storm in new[] { "wind", "snow", "rain" })
-        {
-            Blow(storm, false, 100000f);
-        }
-    }
-
     /// <summary>The Alps' snowfall as it was: each flake asks what it meets for as long as it falls.</summary>
     private static ParticleSystem OldSnowfall()
     {

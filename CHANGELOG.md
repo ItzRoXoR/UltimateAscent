@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.7.4
+
+* The Gloom's big ghost takes 45 seconds to come back now instead of 30 (ascent 17+).
+* The Gloom's little spirits come a bit less often: the countdown to the next one is 25–30 seconds now instead of 20–25,
+  and none come in the first 10 seconds after the big ghost is gone (ascent 17+).
+* Rain, storms, wind and fog take turns on ascent 25 now, and there are never more than two of them at once. Each time one
+  comes, it gets a little less likely and the others more likely, and after every third time it stays away for longer. The
+  Gloom's fog takes its turn there too instead of coming every minute. Tornadoes, eruptions, the rain of arrows and the
+  Kiln's ash have no part in this.
+* Outside the Caldera, eruptions come up to 100 m from you now, not 150 m (ascent 25).
+* Fixed: in a Custom Run on ascent 25, storms you had switched off came anyway.
+* Fixed: when you smashed a coconut on the ground, one of its halves sometimes fell through it.
+* Fixed: if you weren't the host, a lit lamp in your backpack got its old charge back when you took the backpack off, and a
+  lit Candle went out in there.
+* Fixed: a lit Candle in a teammate's hand didn't clear the Gloom's fog for you or keep the ghosts off you. If you weren't
+  the host, even your own didn't keep the big ghost off you. It protects everyone within 7 m now.
+* Fixed: with a lit Lantern in your hand or on your back, the Gloom's ghosts came for you even beside a lit bell tower.
+* Fixed: if you weren't the host, a Candle that had burned out on the ground still kept the gloom off you.
+* Fixed: if you weren't the host, the fuse of a lit stick of dynamite jumped back when you put it in a backpack or took the
+  backpack off.
+
 ## 1.7.3
 
 * It rains arrows in the Citadel every 55 seconds now instead of every 80, and the fanfare before it is 1.5 times louder

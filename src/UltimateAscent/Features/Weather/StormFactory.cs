@@ -62,6 +62,20 @@ internal static class StormFactory
         }
     }
 
+    /// <summary>The switch a storm has among the Custom Run screen's threats.</summary>
+    internal static RunSettings.SETTINGTYPE Threat(StormKind kind)
+    {
+        switch (kind)
+        {
+            case StormKind.Rain:
+                return RunSettings.SETTINGTYPE.Hazard_Rain;
+            case StormKind.Wind:
+                return RunSettings.SETTINGTYPE.Hazard_Wind;
+            default:
+                return RunSettings.SETTINGTYPE.Hazard_Storm;
+        }
+    }
+
     /// <summary>Creates the storm inactive under <paramref name="parent"/>; returns null if the visuals are unavailable.</summary>
     internal static WindChillZone Create(StormKind kind, Transform parent)
     {
@@ -88,6 +102,7 @@ internal static class StormFactory
                     break;
             }
             zone.windZoneBounds = new Bounds(root.transform.position, Vector3.one * A25_AllWeather.ZoneSize);
+            zone.disableIfSettingDisabled = Threat(kind);
             return zone;
         }
         catch
@@ -119,7 +134,6 @@ internal static class StormFactory
         zone.ragdolledWindForceMult = 0.5f;
         zone.windMovesItems = false;
         zone.windIntensityCurve = AnimationCurve.Linear(0f, 1f, 1f, 1f);
-        zone.disableIfSettingDisabled = RunSettings.SETTINGTYPE.Hazard_Storm;
 
         WindHeightEffect height = root.AddComponent<WindHeightEffect>();
         height.from = 0.13f;
@@ -150,7 +164,6 @@ internal static class StormFactory
         zone.ragdolledWindForceMult = 0.5f;
         zone.windMovesItems = false;
         zone.windIntensityCurve = new AnimationCurve();
-        zone.disableIfSettingDisabled = RunSettings.SETTINGTYPE.Hazard_Rain;
 
         GameObject sphere = NewChild(root, "WindSphere", "Rain");
         ParticleSystem particles = Particles(sphere, new Vector3(0f, -52f, 13.9f), new Quaternion(0.60876f, 0f, 0f, 0.79335f), 3f);
@@ -194,7 +207,6 @@ internal static class StormFactory
         zone.useRaycast = true;
         zone.maxRaycastDistance = 5f;
         zone.minRaycastDistance = 4f;
-        zone.disableIfSettingDisabled = RunSettings.SETTINGTYPE.Hazard_Wind;
 
         ParticleSystemForceField forceField = root.AddComponent<ParticleSystemForceField>();
         forceField.shape = ParticleSystemForceFieldShape.Box;

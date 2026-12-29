@@ -129,7 +129,9 @@ internal sealed partial class Runner
         WindChillZone zone = FindObjectsByType<WindChillZone>(FindObjectsSortMode.None).FirstOrDefault(z => WeatherPhases.Handles(z) && !A25_AllWeather.SuppressZone(z));
         if (zone != null)
         {
+            Blow(zone.name == "RainStorm" ? "rain" : zone.name == "WindStorm" ? "wind" : "snow", true, 30f);
             WeatherPhases.Apply(zone);
+            TurnsGoOn();
             float along = zone.currentWindDirection.z;
             Check($"{name}: the storms blow a little up its way (25)", form.Down ? along < -0.05f : along > 0.05f, $"{form}: the {zone.name}'s wind {zone.currentWindDirection:F2}");
         }
@@ -645,23 +647,6 @@ internal sealed partial class Runner
         }
     }
 
-    /// <summary>A calm that is over goes on as long as the scouts rest (the snowstorm's clock is asked).</summary>
-    private static bool CalmLasts(WindChillZone snow)
-    {
-        Type phaseType = AccessTools.Inner(typeof(WeatherPhases), "Phase");
-        object calm = AccessTools.CreateInstance(phaseType);
-        Traverse t = Traverse.Create(calm);
-        t.Field("run").SetValue(Net.RunKey);
-        t.Field("clock").SetValue(Net.Clock - 100.0);
-        t.Field("duration").SetValue(10f);
-        t.Field("active").SetValue(false);
-        t.Field("direction").SetValue(1);
-        Traverse state = Traverse.Create(typeof(WeatherPhases)).Field("snow").Field("state");
-        state.SetValue(calm);
-        WeatherPhases.Apply(snow);
-        return ReferenceEquals(state.GetValue(), calm);
-    }
-
     /// <summary>
     /// True Final Ascent's extreme weathers (3.4 on), started one after another as its weather menu does: what they spawn
     /// keeps TFA's numbers while the game's own get ascent 17's, and its Crimson Hunt's Scoutmaster is TFA's. Then the first
@@ -902,7 +887,6 @@ internal sealed partial class Runner
             }
         }
         int Tornadoes() => FindObjectsByType<Tornado>(FindObjectsSortMode.None).Count(ExtraTornadoes.IsCustom);
-        WindChillZone Snow() => FindObjectsByType<WindChillZone>(FindObjectsSortMode.None).FirstOrDefault(z => z.name == "SnowStorm" && WeatherPhases.Handles(z));
         Vector3 stand = fire.transform.position + Vector3.back * 1.8f + Vector3.up * 1.2f;
         yield return WarpOnto(stand);
         bool before = Tfa.RestPaused;
@@ -918,10 +902,9 @@ internal sealed partial class Runner
         int had = Tornadoes();
         yield return Clear(3f);
         int came = Tornadoes() - had;
-        WindChillZone snow = Snow();
-        bool held = snow != null && CalmLasts(snow);
-        Check("in the break a lit campfire brings in TFA's Apocalypse, a calm lasts and no extra tornado comes (25)", !before && paused && came == 0 && held,
-            $"a break before it was lit {before}, after {paused}; extra tornadoes come {came}; the calm lasts {held} ({(snow != null ? snow.name : "no snowstorm")})");
+        bool held = NextWaits();
+        Check("in the break a lit campfire brings in TFA's Apocalypse, no weather begins and no extra tornado comes (25)", !before && paused && came == 0 && held,
+            $"a break before it was lit {before}, after {paused}; extra tornadoes come {came}; the next weather waits {held}");
         yield return WarpOnto(stand + Vector3.back * 45f + Vector3.up * 6f);
         for (float until = Time.time + 8f; Time.time < until && Tfa.RestPaused;)
         {
@@ -929,12 +912,11 @@ internal sealed partial class Runner
         }
         yield return Clear(2f);
         bool over = !Tfa.RestPaused;
-        snow = Snow();
-        bool moves = snow != null && !CalmLasts(snow);
+        bool moves = !NextWaits();
         Check("once the scout leaves the fire, the weather moves on again (25)", over && moves,
             $"the break over {over}, {Vector3.Distance(fire.transform.position, local.Center):0} m from the fire (it reaches {fire.moraleBoostRadius:0} m); the weather moves on {moves}");
         ExtraTornadoes.untilNext = 100000f;
-        WeatherPhases.Reset();
+        TurnsGoOn();
         HeldWeather.Hold(true);
     }
 

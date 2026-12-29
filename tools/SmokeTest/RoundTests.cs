@@ -1586,28 +1586,15 @@ internal sealed partial class Runner
         }
 
         // Both set blowing, the wind 5 s first: the snowstorm waits, the wind keeps blowing.
-        Type phases = typeof(UltimateAscent.Features.Weather.WeatherPhases);
-        Type phaseType = AccessTools.Inner(phases, "Phase");
-        object Phase(double startedAgo)
-        {
-            object phase = AccessTools.CreateInstance(phaseType);
-            Traverse t = Traverse.Create(phase);
-            t.Field("run").SetValue(Net.RunKey);
-            t.Field("clock").SetValue(Net.Clock - startedAgo);
-            t.Field("duration").SetValue(60f);
-            t.Field("active").SetValue(true);
-            t.Field("direction").SetValue(1);
-            return phase;
-        }
-        Traverse.Create(phases).Field("wind").Field("state").SetValue(Phase(5.0));
-        Traverse.Create(phases).Field("snow").Field("state").SetValue(Phase(0.0));
+        Blow("wind", true, 60f, 5f);
+        Blow("snow", true, 60f);
         UltimateAscent.Features.Weather.WeatherPhases.Apply(wind);
         UltimateAscent.Features.Weather.WeatherPhases.Apply(snow);
         bool windBlows = wind.windActive;
         bool snowBlows = snow.windActive;
         Check("ascent 25: in the Caldera and the Gloom the wind and the snowstorm never blow together; the later one waits (25)", windBlows && !snowBlows,
             $"wind (began 5 s ago) blowing {windBlows}, snowstorm (began now) blowing {snowBlows}");
-        UltimateAscent.Features.Weather.WeatherPhases.Reset();
+        TurnsGoOn();
         yield return new WaitForSeconds(1f);
     }
 

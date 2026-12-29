@@ -9,7 +9,7 @@ using GloomSafeZone = global::Peak.GloomSafeZone;
 namespace UltimateAscent.Features;
 
 /// <summary>
-/// Ascent 17: the Gloom's big ghost. It comes every 30 s (the game: 60-180 s) for the scout who
+/// Ascent 17: the Gloom's big ghost. It comes 45 s after the last one has gone (the user, 2026-12-29; the game: 60-180 s) for the scout who
 /// leads, alone or in a group (the game: only someone alone), lives 50 s (the game: 30 s) and
 /// explodes 1.5 s after it arms (the game: 2.1 s); getting away from it stops that only in the first
 /// 0.9 s (the game: 1.5 s). Its burst chills for 60 and blinds for 50 s (see <see cref="A17_Hazards"/>).
@@ -23,7 +23,7 @@ internal static class A17_GloomGhost
     /// <summary>On for this ghost: not one of True Final Ascent's weathers (its Wisp Swarm's, its Crimson Hunt's).</summary>
     private static bool OnFor(GhostBall ghost) => On && !Compat.Tfa.Tagged(ghost.photonView);
 
-    private const float SpawnSeconds = 30f;
+    private const float SpawnSeconds = 45f;
     private const float Lifetime = 50f;
     private const float ArmSeconds = 1.5f;
 
@@ -54,7 +54,7 @@ internal static class A17_GloomGhost
     }
 
     [HarmonyPatch(typeof(GhostBallSpawner), nameof(GhostBallSpawner.UpdateSpawning))]
-    private static class EveryFiftySeconds
+    private static class MoreOften
     {
         private static void Prefix(GhostBallSpawner __instance)
         {
@@ -70,17 +70,17 @@ internal static class A17_GloomGhost
         }
     }
 
-    private static int aboutIn = -10;
+    private static float aboutAt = float.NegativeInfinity;
 
-    /// <summary>The big ghost is about somewhere in the Gloom (it was, this frame or the last).</summary>
-    internal static bool About => Time.frameCount - aboutIn <= 1;
+    /// <summary>For how long no big ghost has been about anywhere in the Gloom (seconds; next to nothing while there is one).</summary>
+    internal static float GoneFor => Time.time - aboutAt;
 
     [HarmonyPatch(typeof(GhostBall), nameof(GhostBall.Update))]
     private static class Timing
     {
         private static void Prefix(GhostBall __instance)
         {
-            aboutIn = Time.frameCount;
+            aboutAt = Time.time;
             if (!OnFor(__instance))
             {
                 return;

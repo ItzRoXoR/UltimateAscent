@@ -12,16 +12,41 @@ using StatusFieldGloom = global::Peak.StatusFieldGloom;
 namespace UltimateAscent.SmokeTest;
 
 /// <summary>
-/// "-Only strayfog" (25): ascent 25's fog alone, in every place: 15 s of every 80 by the room's clock; and the Gloom's own, as from
-/// 18 on: 25 s of every 60, and one sees 4 m in it.
+/// "-Only strayfog" (25): ascent 25's fog alone, in every place: as its turn comes it lasts 25 s in the Gloom, 15 s elsewhere and from the stairs to
+/// the Citadel on, and one sees 4 m in it; below 25 the Gloom's still comes by the room's clock, 25 s of every 60.
 /// </summary>
 internal sealed partial class Runner
 {
-    /// <summary>The room's clock put to this second of 240 (both fogs begin anew at 240).</summary>
+    /// <summary>The room's clock put to this second of 240 (the Gloom's fog begins anew at 240).</summary>
     private static void ClockAt(double wanted)
     {
         ClockShift.By = 0.0;
         ClockShift.By = (wanted - Net.Clock % 240.0 + 240.0) % 240.0 + 240.0;
+    }
+
+    /// <summary>The fog's turn, by the mod's own draw: when it comes, is whole, begins to clear and is gone.</summary>
+    private IEnumerator FogTurn(string what, float seconds)
+    {
+        AllCalm();
+        yield return new WaitForSeconds(GloomUpperFog.FadeSeconds + 0.7f);
+        float comes = float.NaN, whole = float.NaN, clears = float.NaN, gone = float.NaN, before = GloomUpperFog.Drawn, began = before;
+        FogIsNext();
+        double zero = Net.Clock;
+        while (Net.Clock - zero < seconds + GloomUpperFog.FadeSeconds + 2.0)
+        {
+            yield return null;
+            // (No other after it.)
+            WeatherRotation.Held |= Turns().lasts[3] > 0f;
+            float now = GloomUpperFog.Drawn, at = (float)(Net.Clock - zero);
+            comes = float.IsNaN(comes) && now > 0f ? at : comes;
+            whole = float.IsNaN(whole) && now >= 1f ? at : whole;
+            clears = float.IsNaN(clears) && before >= 1f && now < 1f ? at : clears;
+            gone = float.IsNaN(gone) && before > 0f && now <= 0f ? at : gone;
+            before = now;
+        }
+        bool Near(float at, float wanted) => at > wanted - 0.1f && at < wanted + 0.4f;
+        Check($"{what}: as its turn comes it is there for {seconds:0} s (25)", began <= 0f && Near(comes, 0f) && Near(whole, GloomUpperFog.FadeSeconds) && Near(clears, seconds) && Near(gone, seconds + GloomUpperFog.FadeSeconds),
+            $"{Map.CurrentPlace}: comes at {comes:0.0} s, is whole at {whole:0.0}, begins to clear at {clears:0.0}, is gone at {gone:0.0}");
     }
 
     /// <summary>A whole round of the fog that comes here, by the room's clock alone.</summary>
@@ -47,7 +72,7 @@ internal sealed partial class Runner
             before = now;
         }
         bool Near(float at, float wanted) => at > wanted - 0.1f && at < wanted + 0.4f;
-        Check($"{what}: {seconds:0} s of every {period:0} s (25)", began <= 0f && Near(comes, 0f) && Near(whole, GloomUpperFog.FadeSeconds) && Near(clears, seconds) && Near(gone, seconds + GloomUpperFog.FadeSeconds) && Near(again, period),
+        Check($"{what}: {seconds:0} s of every {period:0} s", began <= 0f && Near(comes, 0f) && Near(whole, GloomUpperFog.FadeSeconds) && Near(clears, seconds) && Near(gone, seconds + GloomUpperFog.FadeSeconds) && Near(again, period),
             $"{Map.CurrentPlace}: comes at {comes:0.0} s, is whole at {whole:0.0}, begins to clear at {clears:0.0}, is gone at {gone:0.0}, comes again at {again:0.0}");
     }
 
@@ -72,7 +97,7 @@ internal sealed partial class Runner
             {
                 yield return null;
             }
-            yield return FogRound("ascent 25's fog on the Shore", 80f, 15f);
+            yield return FogTurn("ascent 25's fog on the Shore", 15f);
             foreach (Segment? segment in new Segment?[] { Segment.Beach, Segment.Tropics, Segment.Alpine, Segment.Caldera, Segment.TheKiln, null })
             {
                 if (segment == null)
@@ -94,7 +119,7 @@ internal sealed partial class Runner
                 }
                 if (Map.CurrentPlace != Place.Gloom)
                 {
-                    yield return FogsHere(segment == null ? "on the Peak" : "in the " + Map.CurrentPlace, false, true, Map.CurrentPlace == Place.Citadel);
+                    yield return FogsHere(segment == null ? "on the Peak" : "in the " + Map.CurrentPlace, 15f, Map.CurrentPlace == Place.Citadel);
                     continue;
                 }
                 float surface = GloomUpperFog.SleepyFogTop;
@@ -107,8 +132,21 @@ internal sealed partial class Runner
                 }
                 GloomSpirits.Wait = 600f;
                 yield return WarpOnto(swamp.Value);
-                yield return FogsHere("in the Gloom before the stairs", true, false, true);
-                yield return FogRound("the Gloom's own fog, as from 18 on", 60f, 25f);
+                yield return FogsHere("in the Gloom before the stairs", 25f, true);
+                yield return FogTurn("ascent 25's fog in the Gloom", 25f);
+                int climbed = Ascents._currentAscent;
+                try
+                {
+                    Ascents._currentAscent = Lvl.AllWeather - 1;
+                    HostOptions.Invalidate();
+                    yield return FogRound("the Gloom's own fog on 24, as from 18 on", 60f, 25f);
+                }
+                finally
+                {
+                    Ascents._currentAscent = climbed;
+                    HostOptions.Invalidate();
+                    ClockShift.By = 0.0;
+                }
 
                 // How far one sees in it: open air over the swamp, on a platform of one's own.
                 Vector3 start = Vector3.zero, way = Vector3.forward;
@@ -121,16 +159,15 @@ internal sealed partial class Runner
                     stage = TestBlock("high stage", high + Vector3.down * 0.25f, new Vector3(14f, 0.5f, 14f), way);
                     yield return WarpOnto(high + Vector3.up * 1.1f);
                     local.data.lookValues = new Vector2(Quaternion.LookRotation(way).eulerAngles.y, 0f);
-                    ClockAt(48.0);
+                    AllCalm();
                     yield return new WaitForSeconds(3.5f);
                     float none = GloomUpperFog.Drawn;
                     yield return ReadCards(true);
-                    // (The Gloom's only: 8 s into its minute, 68 of the other one's 80.)
-                    ClockAt(68.0);
+                    Blow("fog", true, 25f, 8f);
                     yield return new WaitForSeconds(3.5f);
                     float all = GloomUpperFog.Drawn, light = GloomUpperFog.Light(local.Center);
                     yield return ReadCards(false, "strayfog-gloom-sight");
-                    Check("one sees 4 m in the Gloom's own fog at 25, too", none <= 0f && all >= 1f && light <= 0f && CardsBetween(1.5f, 3f, 0.8f, 1.1f, 4) && CardsBetween(3.3f, 3.3f, 0.6f, 1f, 1) && CardsBetween(4f, 15f, -0.08f, 0.08f, 11),
+                    Check("one sees 4 m in the Gloom's fog at 25, too", none <= 0f && all >= 1f && light <= 0f && CardsBetween(1.5f, 3f, 0.8f, 1.1f, 4) && CardsBetween(3.3f, 3.3f, 0.6f, 1f, 1) && CardsBetween(4f, 15f, -0.08f, 0.08f, 11),
                         $"of it {none:0.0} and {all:0.0}, light {light:0.00}; left of the difference between white and black, in %: {CardsText()}");
                 }
                 else
@@ -138,13 +175,15 @@ internal sealed partial class Runner
                     Fail("open ground in the sleepy fog");
                 }
                 yield return WarpOnto(over.Value);
-                yield return FogsHere("on the stairs to the Citadel", false, true, true);
+                yield return FogsHere("on the stairs to the Citadel", 15f, true);
+                yield return FogTurn("ascent 25's fog on the stairs to the Citadel", 15f);
             }
         }
         finally
         {
             ClockShift.By = 0.0;
             clock.UnpatchSelf();
+            TurnsGoOn();
             StrayEruptions.Held = true;
             GloomUpperFog.ElsewhereForTests = false;
             if (stage != null)

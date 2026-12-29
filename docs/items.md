@@ -103,8 +103,8 @@ so a full Torch gives 10 swings, 40 s of light or a mix; unlit it cannot swing. 
 Lantern: 2.5 cold a second off the scouts within 4.5 m (2 from ascent 15). Lit in your hands it keeps the
 Gloom's ghost away like a lit bell tower: a ghost hunting you or anyone within 4.5 m of it is pushed back out
 of blast range and cannot arm (below ascent 17 the push also burns it, as the bell towers do). The Lantern
-does not keep ghosts away; the Faerie Lantern does, within 7 m (the game's own). It keeps **bees** off you too, on
-every ascent: as long as you hold it lit, no bee comes closer to you than **5 m**, whether it's from a hive, an
+does not keep ghosts away; the Faerie Lantern and the Candle do, within 7 m (the game's own). The Torch keeps **bees** off
+you too, on every ascent: as long as you hold it lit, no bee comes closer to you than **5 m**, whether it's from a hive, an
 ambush or the swarms on the peak, and nobody within 4 m of you gets stung. Angry bees still come after you, follow you
 and wait at that distance, and they attack once the Torch is out or put away (climbing puts it away as well). Calm ones
 notice you with a lit Torch too (from 6 m away on every ascent; the game's from 5 m) and then follow you like that. In a

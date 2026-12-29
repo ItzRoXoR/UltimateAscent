@@ -11,7 +11,7 @@ namespace UltimateAscent.Features;
 
 /// <summary>
 /// Ascent 25: the Caldera's eruptions break out all over the mountain (the user's, 2026-12-26), each on random ground within
-/// 150 m of a random scout. One to six of them burn at any time, each as long as in the Caldera (35 s, in full from the 20th
+/// 100 m of a random scout (150 m until 2026-12-29). One to six of them burn at any time, each as long as in the Caldera (35 s, in full from the 20th
 /// on); before the last one is out, the next has come. By day they burn three quarters as hard as in the Caldera. While the
 /// sky is dark (the Alps' long nights and the nights on the Peak included) their flames are blue, and they chill as much as
 /// they burn by day.
@@ -27,7 +27,7 @@ namespace UltimateAscent.Features;
 internal static class StrayEruptions
 {
     /// <summary>No farther from the scout than this, in a straight line.</summary>
-    internal const float Reach = 150f;
+    internal const float Reach = 100f;
 
     internal const int Most = 6;
 

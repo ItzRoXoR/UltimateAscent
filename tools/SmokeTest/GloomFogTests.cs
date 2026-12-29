@@ -370,6 +370,11 @@ internal sealed partial class Runner
             Info("the upper fog's checks are skipped", $"testing ascent {target} (the fog comes from 18)");
             yield break;
         }
+        if (Rules.Enabled(Lvl.AllWeather))
+        {
+            Info("the upper fog's checks are skipped", $"testing ascent {target} (from 25 on it takes turns with the storms: turns, strayfog)");
+            yield break;
+        }
         yield return ToTheGloom();
         if (!Map.InGloom)
         {

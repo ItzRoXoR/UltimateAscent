@@ -10,8 +10,8 @@ namespace UltimateAscent.Features;
 
 /// <summary>
 /// Ascent 17 (the user's, 2026-12-23): the small spirits of the Gloom's sleepy fog, only decoration in the game, come for
-/// the scouts in it to make them dizzy. While the big ghost is not about, there is a 65% chance every 20-25 s that one appears
-/// beside a scout; after one the time starts anew once it has disappeared (the user, 2026-12-28).
+/// the scouts in it to make them dizzy. While the big ghost is not about, and has been gone for 10 s, there is a 65% chance every
+/// 25-30 s that one appears beside a scout; after one the time starts anew once it has disappeared (the user, 2026-12-28 and 29).
 /// It circles them for 3-4 s, one way round or the other, and chills them by 2.5 for every second of that. It spins the
 /// scout round along with it, look and body, and flings them from side to side through the air (<see cref="SpiritFlight"/>),
 /// so that they can tell neither which way they face at the end nor where they are. White fog closes in on them from halfway
@@ -27,11 +27,15 @@ internal static class GloomSpirits
 {
     /// <summary>
     /// The first check comes within this much time in the fog, each next one this long after the one before or, if that brought
-    /// a spirit, after it has disappeared, in the fog or not (seconds; the user, 2026-12-28: 60 and 15-20 before).
+    /// a spirit, after it has disappeared, in the fog or not (seconds; the user, 2026-12-28 and 29: 60 and 15-20 before, in
+    /// 1.7.3 30 and 20-25).
     /// </summary>
     internal const float FirstWithin = 30f;
-    internal const float LeastWait = 20f;
-    internal const float MostWait = 25f;
+    internal const float LeastWait = 25f;
+    internal const float MostWait = 30f;
+
+    /// <summary>A check brings none while the big ghost is about, nor within this long after it has gone (seconds; the user, 2026-12-29).</summary>
+    internal const float AfterGhost = 10f;
 
     /// <summary>How likely a check brings one (the user, 2026-12-28; 35% at first, 50% from 2026-12-26 on); for the tests, every one of them can.</summary>
     internal const float Chance = 0.65f;
@@ -237,7 +241,7 @@ internal static class GloomSpirits
         }
         Wait = Random.Range(LeastWait, MostWait);
         known = gloom;
-        if ((Sure || Random.value < Chance) && !A17_GloomGhost.About && Look() != null)
+        if ((Sure || Random.value < Chance) && A17_GloomGhost.GoneFor >= AfterGhost && Look() != null)
         {
             Call(scout);
         }

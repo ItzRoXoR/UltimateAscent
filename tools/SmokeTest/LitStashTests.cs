@@ -6,11 +6,11 @@ using UnityEngine;
 
 namespace UltimateAscent.SmokeTest;
 
-/// <summary>A lit lantern put in a backpack burns on there, a guest's too (see <see cref="ItemFixes"/>).</summary>
+/// <summary>A lit lantern or candle put in a backpack burns on there, a guest's too (see <see cref="ItemFixes"/>).</summary>
 internal sealed partial class Runner
 {
     /// <summary>
-    /// For the Lantern, the Faerie Lantern and the Torch, each into a backpack on the ground: the host's own lit one
+    /// For the Lantern, the Faerie Lantern, the Torch and the Candle, each into a backpack on the ground: the host's own lit one
     /// (it burns on in the backpack); a guest's lit one as the host's game had it before the fix (lit in the hand, its
     /// data still unlit: in the backpack it is out, the user's bug); and a guest's once the guest's game has sent its
     /// data ahead of the stash (received here as the host's game receives it: by the item's id, then the game's own
@@ -25,13 +25,13 @@ internal sealed partial class Runner
             Fail("lit lanterns in a backpack", "no Backpack in the item database");
             yield break;
         }
-        int sentBefore = ItemFixes.LanternsSentAhead;
-        foreach (string prefabName in new[] { "Lantern", "Lantern_Faerie", "Torch" })
+        int sentBefore = ItemFixes.LampsSentAhead;
+        foreach (string prefabName in new[] { "Lantern", "Lantern_Faerie", "Torch", "Candle" })
         {
             Item prefab = ItemByName(prefabName);
-            if (prefab == null || prefab.GetComponent<Lantern>() == null)
+            if (prefab == null || prefab.GetComponent<Lantern>() == null && prefab.GetComponent<Candle>() == null)
             {
-                Fail($"a lit {prefabName} in a backpack", "no such item with a Lantern part");
+                Fail($"a lit {prefabName} in a backpack", "no such item with a Lantern or Candle part");
                 continue;
             }
             GameObject packObject = SpawnInFront(packPrefab, 1.2f);
@@ -50,15 +50,21 @@ internal sealed partial class Runner
             {
                 yield return SpawnIntoHand(prefab);
                 Item item = held;
-                Lantern lantern = item != null ? item.GetComponent<Lantern>() : null;
-                if (lantern == null)
+                if (item == null)
                 {
                     details.Add($"slot {slot}: nothing in the hand");
                     continue;
                 }
-                lantern.ToggleLantern();
+                if (item.TryGetComponent(out Lantern lantern))
+                {
+                    lantern.ToggleLantern();
+                }
+                else
+                {
+                    item.GetComponent<Candle>().ToggleCandle();
+                }
                 yield return new WaitForSeconds(0.6f);
-                bool litInHand = lantern.lit && item.GetData<BoolItemData>(DataEntryKey.FlareActive).Value;
+                bool litInHand = LampLit(item) && item.GetData<BoolItemData>(DataEntryKey.FlareActive).Value;
                 if (slot >= 1)
                 {
                     // The guest's copy (lit, its fuel), as it would leave their game.
@@ -79,8 +85,7 @@ internal sealed partial class Runner
                 ItemSlot inside = data != null && data.itemSlots != null && data.itemSlots.Length > slot ? data.itemSlots[slot] : null;
                 bool stashed = inside != null && !inside.IsEmpty() && inside.prefab != null && inside.prefab.itemID == prefab.itemID;
                 bool dataLit = stashed && inside.data.TryGetDataEntry(DataEntryKey.FlareActive, out BoolItemData flare) && flare.Value;
-                Lantern shown = reference.GetVisuals() != null && reference.GetVisuals().TryGetSpawnedItem(slot, out Item shownItem) ? shownItem.GetComponent<Lantern>() : null;
-                bool shownLit = shown != null && shown.lit && shown.lanternLight != null && shown.lanternLight.gameObject.activeSelf;
+                bool shownLit = reference.GetVisuals() != null && reference.GetVisuals().TryGetSpawnedItem(slot, out Item shown) && LampShines(shown);
                 bool lit = stashed && dataLit && shownLit;
                 string who = slot == 0 ? "the host's own" : slot == 1 ? "a guest's, as the host had it" : "a guest's, its data sent ahead";
                 details.Add($"{who}: lit in the hand {litInHand}, in the backpack {stashed}, its data lit {dataLit}, shown burning {shownLit}");
@@ -90,6 +95,9 @@ internal sealed partial class Runner
             }
             if (prefabName == "Lantern")
             {
+                global::Peak.GloomSafeZone zone = reference.GetVisuals() != null && reference.GetVisuals().TryGetSpawnedItem(0, out Item inThere) ? inThere.GetComponent<global::Peak.GloomSafeZone>() : null;
+                bool counts = zone != null && zone.isLit && global::Peak.GloomSafeZone.ALL_GLOOM_SAFE_ZONES.Contains(zone);
+                Info("a lit Lantern in a backpack is one of the Gloom's lights as in the hand", $"{counts} (it protects within {(zone != null ? zone.statusProtectionRadius : -1f):0.#} m)");
                 LookAtPoint(local, backpack.transform.position + Vector3.up * 0.2f);
                 yield return new WaitForSeconds(0.4f);
                 Screenshot("lit-lanterns-in-backpack");
@@ -100,6 +108,6 @@ internal sealed partial class Runner
             PhotonNetwork.Destroy(backpack.gameObject);
             yield return new WaitForSeconds(0.5f);
         }
-        Info("lanterns sent ahead by this game (the host's: none)", $"{ItemFixes.LanternsSentAhead - sentBefore}");
+        Info("lanterns sent ahead by this game (the host's: none)", $"{ItemFixes.LampsSentAhead - sentBefore}");
     }
 }

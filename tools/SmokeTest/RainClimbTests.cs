@@ -127,26 +127,11 @@ internal sealed partial class Runner
         climbKeys = true;
         holdUp = holdGrab = heldGrab = pressJump = false;
         // At ascent 25 its weather drives every storm (the test's rain and the map's own too) by phases shared by kind:
-        // the rain's phase follows the test's rain, the wind's and the snow's stay calm, and no extra tornado comes.
+        // the rain's turn follows the test's rain, the wind and the snow stay calm, and no extra tornado comes.
         bool phased = Rules.Enabled(Lvl.AllWeather) && A25_AllWeather.DrivesVanillaWeather;
-        Type phases = typeof(WeatherPhases);
-        Type phaseType = AccessTools.Inner(phases, "Phase");
-        void Phase(string channel, bool active)
-        {
-            object phase = AccessTools.CreateInstance(phaseType);
-            Traverse t = Traverse.Create(phase);
-            t.Field("run").SetValue(Net.RunKey);
-            t.Field("clock").SetValue(Net.Clock);
-            t.Field("duration").SetValue(100000f);
-            t.Field("active").SetValue(active);
-            t.Field("direction").SetValue(1);
-            Traverse.Create(phases).Field(channel).Field("state").SetValue(phase);
-        }
         if (phased)
         {
-            Phase("wind", false);
-            Phase("snow", false);
-            Phase("rain", false);
+            AllCalm();
             ExtraTornadoes.untilNext = 100000f;
         }
         try
@@ -158,9 +143,7 @@ internal sealed partial class Runner
                 rain.RPCA_ToggleWind(on, Vector3.forward, 100000f);
                 if (phased)
                 {
-                    Phase("rain", on);
-                    Phase("wind", false);
-                    Phase("snow", false);
+                    Blow("rain", on, 100000f);
                 }
             }
             string All(List<ClimbTry> tries) => string.Join(" | ", tries.Select(t => $"{t.Pitch:0}°/{t.Grip:0.##} s {t.Speed:0.00}"));
@@ -322,7 +305,7 @@ internal sealed partial class Runner
             ReleaseMapRain(mapRain);
             if (phased)
             {
-                WeatherPhases.Reset();
+                TurnsGoOn();
             }
             local.refs.climbing.StopAnyClimbing();
             Protect(false);

@@ -17,13 +17,26 @@ On every ascent (and below 9), the mod fixes these bugs and exploits of the game
   back too. An item or a knocked-out scout beside it can still be picked up, and a scout with ticks fed or healed. A tick
   pulled off with the key mashed gives one tick, not several (from ascent 17 on it takes a hold of the key).
 * **Bees** can be heard by everyone: their buzzing was turned up only on the host's game.
-* A lit **Lantern**, **Faerie Lantern** or **Torch** put in a backpack keeps burning there for everyone, not only the
-  host: a guest's went out, as the host filled the backpack from their own copy of it, still unlit.
+* A lit **Lantern**, **Faerie Lantern**, **Torch** or **Candle** put in a backpack keeps burning there for everyone, not
+  only the host: a guest's went out, as the host filled the backpack from their own copy of it, still unlit. It burns its
+  charge down in there for everyone, too: only the host's game did so, and a guest's gave the lamp its old charge back,
+  burned out or not, as they took the backpack off.
+* A lit stick of **dynamite** goes off when its fuse is over, whoever carries it. The fuse burned down only in the game of
+  the player who had the stick. So when a guest put one in a backpack, it went back to where it had been when they picked
+  it up, and when they took the backpack off, to where it had been when they put it in.
+* A **Candle** keeps the gloom and its ghosts off everyone within 7 m of it as long as it burns, and only then. The game
+  told the other players only of its flame. So a lit one in a teammate's hand took your drowsiness away within 5 m, but it
+  didn't clear the fog for you or keep the ghosts off you. If they weren't the host, it didn't keep the big ghost off them
+  either. One that had burned out on the ground went on protecting everyone but the host.
 * A **Portable Stove** that has burned out no longer warms anyone. The game never switched its warmth off with the fire,
   so it went on taking 5 cold a second off whoever stood within 2 m of it, for good.
 * In the Gloom a **Portable Stove** keeps the fog and the ghosts off the scouts within 7 m of it while it burns, and only
   then; the fog closes round it again when it goes out. The game had it the wrong way round: a burning stove did nothing
   for those who were there when it was set up, and once it had burned out it protected everyone, for good.
+* In the Gloom **every burning light that reaches you protects you**: a bell tower or a campfire within 11 m, a Candle, a
+  Faerie Lantern or a Portable Stove within 7 m. The game asked only the light nearest to you. So with a lit Lantern in your
+  hand or on your back, which protects nobody, the ghosts came for you beside a bell tower too, and beside a Portable Stove
+  you got drowsy as well. A Candle 8 m from you did the same.
 * The Gloom's fog **closes round a Portable Stove that has gone out**. The game keeps one clear patch in that fog, 7 m to
   each side of the burning bell tower, stove or campfire nearest to you. (It shows once any bell tower has been lit since
   the game was started, in an earlier climb too; lamps have none.) When the last of them went out, the game left the patch
@@ -63,6 +76,9 @@ On every ascent (and below 9), the mod fixes these bugs and exploits of the game
   into them hard enough to burst them. An item a scout throws still does.
 * A **coconut** nobody has touched yet breaks into its two halves when something hits it hard. Only one half used to come
   out, and the coconut stayed whole and couldn't be broken until someone picked it up.
+* Both halves of a **coconut** you smash stay on the ground. The game makes them at fixed spots inside the coconut, and a
+  half is longer than the coconut is thick. If one pointed down, its middle was below the surface from the start, and it fell
+  through. That happened with about one coconut in nine.
 * **Rocks don't flicker while you climb**, and the edge you see is the one you can stand on. The game draws a rock with a
   simpler model the smaller it looks on the screen, and it widens the view while you hold on to a wall. So the rocks around
   a climber, even the one in their hands, lost their finest model, the only one with the true edges, and got it back once

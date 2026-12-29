@@ -286,21 +286,19 @@ internal sealed partial class Runner
     }
 
     /// <summary>The two clocks at every pairing of theirs: which fog is up here for the scout.</summary>
-    private IEnumerator FogsHere(string where, bool gloomsOwn, bool everywhere, bool above)
+    private IEnumerator FogsHere(string where, float seconds, bool above)
     {
         List<string> told = new List<string>();
         bool right = true;
-        // Both up; the Gloom's still, the other one (15 s, not 25) gone; only the Gloom's; only the one of the other places; neither.
-        foreach (double wanted in new[] { 8.0, 17.0, 68.0, 88.0, 48.0 })
+        // There for everybody; only for a scout in the Gloom before its stairs; for nobody any more.
+        foreach (float ago in new[] { 8f, 17f, 28f })
         {
-            ClockShift.By = 0.0;
-            // (240 s: both begin anew then.)
-            ClockShift.By = (wanted - Net.Clock % 240.0 + 240.0) % 240.0 + 240.0;
+            Blow("fog", true, Map.CurrentPlace == Place.Gloom ? 25f : 15f, ago);
             yield return new WaitForSeconds(3.2f);
-            bool gloom = Net.Clock % 60.0 < 25.0, elsewhere = Net.Clock % 80.0 < 15.0, up = gloomsOwn && gloom || everywhere && elsewhere;
+            bool up = ago + 3.2f < seconds;
             bool same = GloomUpperFog.Drawn == (up ? 1f : 0f);
             right &= same;
-            told.Add($"at {Net.Clock % 60.0:0} of 60 s and {Net.Clock % 80.0:0} of 80 s {GloomUpperFog.Drawn:0.00}{(same ? "" : " (WRONG)")}");
+            told.Add($"{ago + 3.2f:0.0} s into its turn {GloomUpperFog.Drawn:0.00}{(same ? "" : " (WRONG)")}");
             if (up && same)
             {
                 bool floor = above ? Mathf.Abs(GloomUpperFog.Floor - GloomUpperFog.SleepyFogSurface) < 0.5f : float.IsNegativeInfinity(GloomUpperFog.Floor);
@@ -314,8 +312,8 @@ internal sealed partial class Runner
                 }
             }
         }
-        ClockShift.By = 0.0;
-        Check($"the upper fog, {where}: {(gloomsOwn ? "the Gloom's own" : everywhere ? "ascent 25's" : "none")} (25)", right, $"{Map.CurrentPlace}; {string.Join("; ", told)}");
+        AllCalm();
+        Check($"the upper fog, {where}: {seconds:0} s of it (25)", right, $"{Map.CurrentPlace}; {string.Join("; ", told)}");
     }
 
     private IEnumerator StrayWeatherCheck()
@@ -326,8 +324,6 @@ internal sealed partial class Runner
             Info("ascent 25's fog and eruptions are skipped", $"testing ascent {target}");
             yield break;
         }
-        Harmony clock = new Harmony("UltimateAscent.SmokeTest.strayclock");
-        clock.CreateClassProcessor(typeof(ClockShift)).Patch();
         float savedScale = Time.timeScale, savedTime = DayNightManager.instance.timeOfDay;
         List<(float at, float real, Vector3 where, Vector3 scout)> came = new List<(float, float, Vector3, Vector3)>();
         List<(double at, bool up)> fogs = new List<(double, bool)>();
@@ -422,11 +418,17 @@ internal sealed partial class Runner
             Check("then the first eruption comes at once (25)", came.Count > before && came[before].at - opened < 2f, came.Count > before ? $"after {came[before].at - opened:0.00} s, {Vector3.Distance(came[before].where, came[before].scout):0} m away" : "none within 5 s");
             held = true;
             PlacesFrom("where the climb begins", local.Center);
+            AllCalm();
+            for (float until = Time.time + 5f; Time.time < until && GloomUpperFog.Drawn > 0f;)
+            {
+                yield return null;
+            }
             Time.timeScale = Faster;
             counting = true;
             float gameFrom = Time.time, realFrom = Time.realtimeSinceStartup;
-            // (The fog's clock is real time: a whole round of it and its next beginning.)
+            // (The fog's clock is real time.)
             double clockFrom = Net.Clock;
+            FogIsNext();
             while (Time.realtimeSinceStartup - realFrom < 108f)
             {
                 yield return null;
@@ -443,11 +445,11 @@ internal sealed partial class Runner
             Check("one to six eruptions burn at any time (25)", fewest >= 1 && most <= 6 && most >= 3, $"{fewest} to {most} at a time; none for {emptyMost:0.00} s at most");
             Check($"each within {StrayEruptions.Reach:0} m of the scout, and 20 m or more from a campfire (25)", farthest <= StrayEruptions.Reach + 0.5f && nearestFire >= 19.9f, $"the farthest {farthest:0.0} m, the nearest to a campfire {nearestFire:0.0} m");
             List<(double at, bool up)> seen = fogs.Where(f => f.at >= clockFrom).ToList();
-            string rounds = string.Join(", ", seen.Select(f => $"{(f.up ? "comes" : "is gone")} at {f.at % GloomUpperFog.PeriodElsewhere:0.0} s"));
-            // (If the 30 s after waking up end in the middle of it, it comes right then.)
-            int midway = seen.Count > 0 && seen[0].up && seen[0].at - clockFrom < 5.0 ? 1 : 0;
-            Check("the upper fog comes by itself for 15 s of every 80 s (25)", Mathf.Abs(GloomUpperFog.PeriodElsewhere - 80f) < 0.01f && seen.Count >= 2
-                && seen.Skip(midway).All(f => f.up ? f.at % 80.0 < 0.3 : f.at % 80.0 > 15.0 && f.at % 80.0 < 16.5), $"in {Net.Clock - clockFrom:0} s of the room's clock: {rounds}");
+            string rounds = string.Join(", ", seen.Select(f => $"{(f.up ? "comes" : "is gone")} at {f.at - clockFrom:0.0} s"));
+            // (It clears within 2.5 s of the game's time.)
+            Check("the upper fog comes as its turn does, for 15 s (25)", seen.Count >= 2 && seen[0].up && seen[0].at - clockFrom < 0.3 && !seen[1].up && seen[1].at - seen[0].at > 15.0 && seen[1].at - seen[0].at < 16.5,
+                $"in {Net.Clock - clockFrom:0} s of the room's clock: {rounds}");
+            AllCalm();
 
             // What one does to a scout: the Caldera's, this one by day, this one by night.
             StrayEruptions.Held = true;
@@ -591,13 +593,13 @@ internal sealed partial class Runner
                     }
                     GloomSpirits.Wait = 600f;
                     yield return WarpOnto(swamp.Value);
-                    yield return FogsHere("in the Gloom before the stairs", true, false, true);
+                    yield return FogsHere("in the Gloom before the stairs", 25f, true);
                     yield return WarpOnto(over.Value);
-                    yield return FogsHere("on the stairs to the Citadel", false, true, true);
+                    yield return FogsHere("on the stairs to the Citadel", 15f, true);
                 }
                 else
                 {
-                    yield return FogsHere(where, false, true, Map.CurrentPlace == Place.Citadel);
+                    yield return FogsHere(where, 15f, Map.CurrentPlace == Place.Citadel);
                 }
                 if (segment == Segment.Beach)
                 {
@@ -642,8 +644,7 @@ internal sealed partial class Runner
         {
             watching = false;
             StopCoroutine(watch);
-            ClockShift.By = 0.0;
-            clock.UnpatchSelf();
+            TurnsGoOn();
             Time.timeScale = savedScale;
             DayNightManager.instance.timeOfDay = savedTime;
             StrayEruptions.Held = true;

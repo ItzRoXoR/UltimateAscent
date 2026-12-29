@@ -25,6 +25,11 @@ internal sealed partial class Runner
     /// </summary>
     private IEnumerator UpperFogSound()
     {
+        if (Rules.Enabled(Lvl.AllWeather))
+        {
+            Info("the upper fog's sound is skipped", $"testing ascent {target} (from 25 on it takes turns with the storms: turns, strayfog)");
+            yield break;
+        }
         Character local = Local;
         int climbed = Ascents._currentAscent;
         float Phase() => (float)(Net.Clock % GloomUpperFog.Period);

@@ -68,6 +68,7 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
         A17_HotRock.Tick,
         AlpineSnowfall.Tick,
         WeatherGrace.Tick,
+        WeatherRotation.Tick,
         A25_AllWeather.Tick,
         StormFactory.Tick,
         Sandstorm.Tick,

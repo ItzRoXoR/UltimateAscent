@@ -22,10 +22,10 @@ namespace UltimateAscent.Features;
 /// sound the game's own fog clears with ahead of the next location, once a campfire is lit (the user, 2026-12-25). For a scout who
 /// has reached the stairs up to the Citadel it is gone until they come into the sleepy fog again (<see cref="GloomStairs"/>).
 /// While True Final Ascent's Flash Freeze keeps the sleepy fog away, there is none either.
-/// <para>Ascent 25: the same fog everywhere else (the user's, 2026-12-26), a quarter less often and (2026-12-28) 40 % shorter:
-/// 15 s of every 80. With no sleepy fog there it covers all, from the ground up; in the Citadel, whose rising gloom is the Gloom's fog, it starts above
-/// that. In the Gloom there is only the Gloom's own, but from the stairs to the Citadel on this one takes over. It waits for
-/// the first 30 s of a climb to pass, stays out of the Nadir, and leaves True Final Ascent's weathers alone.</para>
+/// <para>Ascent 25: the same fog everywhere (the user's, 2026-12-26), and no longer once a minute: it takes turns with the storms (2026-12-29, see
+/// <see cref="Weather.WeatherRotation"/>). In the Gloom it lasts its 25 s, elsewhere (2026-12-28) 15 s, and so it does from the stairs to the
+/// Citadel on. With no sleepy fog there it covers all, from the ground up; in the Citadel, whose rising gloom is the Gloom's fog, it starts above
+/// that. It waits for the first 30 s of a climb to pass, stays out of the Nadir, and leaves True Final Ascent's weathers alone.</para>
 /// <para>How it is drawn: <see cref="DenseFog"/>. The sleepy fog covers its underside as it covers everything seen through it.</para>
 /// </summary>
 internal static class GloomUpperFog
@@ -33,8 +33,7 @@ internal static class GloomUpperFog
     internal const float Period = 60f;
     internal const float Seconds = 25f;
 
-    /// <summary>Ascent 25's, outside the Gloom: a quarter less often, and 40 % shorter.</summary>
-    internal const float PeriodElsewhere = Period / 0.75f;
+    /// <summary>Ascent 25's lasts so long outside the Gloom.</summary>
     internal const float SecondsElsewhere = 15f;
 
     /// <summary>It closes in, and clears again, within this long.</summary>
@@ -85,7 +84,7 @@ internal static class GloomUpperFog
     internal static bool LayersShown => fog.LayersShown;
     internal static float Lowest => fog.Lowest;
 
-    /// <summary>For the tests: the Gloom's fog up or gone whatever the time and the ascent, and ascent 25's whatever the place too.</summary>
+    /// <summary>For the tests: the Gloom's fog up or gone whatever the time and the ascent, and ascent 25's whatever the weather and the place.</summary>
     internal static bool? ForTests;
     internal static bool? ElsewhereForTests;
 
@@ -148,22 +147,16 @@ internal static class GloomUpperFog
         }
     }
 
-    /// <summary>The fog is up: the first 25 s of every minute of the clock the room shares.</summary>
-    internal static bool Up => ForTests ?? (On && Net.Clock % Period < Seconds && !Compat.Tfa.FreezeClearsFog);
+    /// <summary>The fog is up: the first 25 s of every minute of the clock the room shares, below ascent 25.</summary>
+    internal static bool Up => ForTests ?? (On && !Rules.Enabled(Lvl.AllWeather) && Net.Clock % Period < Seconds && !Compat.Tfa.FreezeClearsFog);
 
-    /// <summary>Ascent 25's is up for this scout: the first 15 s of every 80, not in the Gloom before its stairs.</summary>
-    internal static bool UpElsewhere(Character scout) => ElsewhereForTests ?? (Rules.Enabled(Lvl.AllWeather) && Net.Clock % PeriodElsewhere < SecondsElsewhere && ReachesTo(scout));
+    /// <summary>Ascent 25's is up for this scout: its turn has come, for the Gloom's 25 s before the stairs there, for 15 s elsewhere.</summary>
+    internal static bool UpElsewhere(Character scout) => ElsewhereForTests ?? (Rules.Enabled(Lvl.AllWeather)
+        && Weather.WeatherRotation.Last(Weather.WeatherKind.Fog, out float into, out float lasts, out _)
+        && into < (Map.InGloom && !GloomStairs.Reached(scout) ? lasts : Mathf.Min(lasts, SecondsElsewhere)) && ReachesNow);
 
-    private static bool ReachesTo(Character scout)
-    {
-        if (!Map.Ready || A25_AllWeather.Excluded)
-        {
-            return false;
-        }
-        Place place = Map.CurrentPlace;
-        return place != Place.Unknown && (place != Place.Gloom || GloomStairs.Reached(scout))
-            && !Weather.WeatherGrace.Blocking && !Compat.Tfa.WeatherRunning && !Compat.Tfa.RestPaused && !Compat.Tfa.FreezeHolds;
-    }
+    private static bool ReachesNow => Map.Ready && !A25_AllWeather.Excluded && Map.CurrentPlace != Place.Unknown
+        && !Weather.WeatherGrace.Blocking && !Compat.Tfa.WeatherRunning && !Compat.Tfa.RestPaused && !Compat.Tfa.FreezeHolds;
 
     /// <summary>There is another fog here that it starts above: the Gloom's sleepy fog, which rises through the Citadel (and may stand below the Peak).</summary>
     internal static bool AboveAnother

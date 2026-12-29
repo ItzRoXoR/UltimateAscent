@@ -207,7 +207,7 @@ internal static class ArrowRain
     internal static bool Over => order != null && order.over;
 
     /// <summary>Seconds since the last announcement (negative: before the first).</summary>
-    internal static double Into => order != null ? Since(order.first) - Math.Max(0, rain) * (double)Every : double.NaN;
+    internal static double Into => order != null ? Net.Since(order.first) - Math.Max(0, rain) * (double)Every : double.NaN;
 
     private static bool On => Rules.Enabled(Lvl.ExtremeWeather) && Map.InCitadel && Rules.Hazard(RunSettings.SETTINGTYPE.Hazard_ArrowTraps);
 
@@ -426,19 +426,12 @@ internal static class ArrowRain
         return any;
     }
 
-    /// <summary>Seconds since a moment on the room's clock, negative before it (the clock starts anew every 50 days).</summary>
-    private static double Since(double then)
-    {
-        double since = Net.Clock - then;
-        return since < -2147483.648 ? since + 4294967.296 : since > 2147483.648 ? since - 4294967.296 : since;
-    }
-
     /// <summary>It rains right now, or will in the next moment (its first arrows are made a little ahead).</summary>
     internal static bool Falling
     {
         get
         {
-            double since = Settled && !order.over ? Since(order.first) : -1.0, into = since % Every;
+            double since = Settled && !order.over ? Net.Since(order.first) : -1.0, into = since % Every;
             return since >= 0.0 && into >= Warning - Ahead && into < Warning + Seconds;
         }
     }
@@ -466,7 +459,7 @@ internal static class ArrowRain
         {
             return;
         }
-        double since = Since(order.first);
+        double since = Net.Since(order.first);
         if (since < 0.0)
         {
             return;

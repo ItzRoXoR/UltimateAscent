@@ -72,16 +72,21 @@ internal sealed partial class Runner
         internal static void Says(int actor, string kind, params object[] args) => Bring(Net.EventCode, (254, actor), (245, args.Prepend(kind).ToArray()));
 
         /// <summary>The host's game calls something on every game: as it comes from Photon.</summary>
-        internal static void Calls(PhotonView view, string method, params object[] args) => Bring(200, (254, now), (245, new Hashtable
-        {
-            { (byte)0, view.ViewID }, { (byte)2, PhotonNetwork.ServerTimestamp }, { (byte)3, method }, { (byte)4, args },
-        }));
+        internal static void Calls(PhotonView view, string method, params object[] args) => Bring(200, (254, now), (245, Call(view, method, args)));
 
         /// <summary>The other player's game asks something of this one: as it comes from Photon.</summary>
-        internal static void Asks(PhotonView view, string method, params object[] args) => Bring(200, (254, Actor), (245, new Hashtable
+        internal static void Asks(PhotonView view, string method, params object[] args) => Bring(200, (254, Actor), (245, Call(view, method, args)));
+
+        /// <summary>As Photon sends it: a call with nothing to say has no entry for that.</summary>
+        private static Hashtable Call(PhotonView view, string method, object[] args)
         {
-            { (byte)0, view.ViewID }, { (byte)2, PhotonNetwork.ServerTimestamp }, { (byte)3, method }, { (byte)4, args },
-        }));
+            Hashtable call = new Hashtable { { (byte)0, view.ViewID }, { (byte)2, PhotonNetwork.ServerTimestamp }, { (byte)3, method } };
+            if (args.Length > 0)
+            {
+                call.Add((byte)4, args);
+            }
+            return call;
+        }
 
         /// <summary>The other player's own things (their scout, their slots), made on this game as Photon does when they join.</summary>
         internal static GameObject Brings(string prefab, Vector3 at, int number)
