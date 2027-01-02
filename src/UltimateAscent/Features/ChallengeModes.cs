@@ -17,7 +17,7 @@ namespace UltimateAscent.Features;
 /// it gets no darker; everything else he does stays his.</item>
 /// <item>Hot Mode: ascent 23's sun on any ascent below 23, where that ascent's sun would scorch (not in the
 /// Alpine, not from the Caldera and the Gloom on): it incinerates whatever you hold up against it just the
-/// same, and heats you at 65% of its strength (half, raised by 30%). From ascent 23 on that ascent's own sun does it all, so Hot Mode
+/// same, and heats you a good quarter as much. From ascent 23 on that ascent's own sun does it all, so Hot Mode
 /// does nothing there.</item>
 /// </list>
 /// </summary>
@@ -81,7 +81,7 @@ internal static class ChallengeModes
     /// </summary>
     internal static bool SunByAscent(int ascent) => ascent >= Lvl.HotSun && ascent <= Lvl.Last;
 
-    /// <summary>Hot Mode's sun heats this much a second (65% of what ascent 23's sun was, 0.5 a second, before it became 2).</summary>
+    /// <summary>Hot Mode's sun heats this much a second (65% of what ascent 23's sun was at first, 0.5 a second).</summary>
     internal const float HotModeHeatPerSecond = 0.005f * 0.65f;
 
     /// <summary>Hot Mode's sun shines in this climb: it is ticked, and the climb is below ascent 23 (or a custom run without a picked ascent).</summary>

@@ -68,7 +68,7 @@ internal static class CalmBees
         Character found = null;
         foreach (Character scout in Character.AllCharacters)
         {
-            if (scout == null || !scout.data.fullyConscious)
+            if (scout == null || !scout.data.fullyConscious || FastForwardHold.Hidden(scout))
             {
                 continue;
             }

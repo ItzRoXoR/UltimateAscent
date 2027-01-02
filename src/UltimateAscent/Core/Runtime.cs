@@ -14,6 +14,7 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
     {
         LatePatches.Tick,
         HostOptions.Publish,
+        FastForward.Tick,
         LongSounds.Tick,
         WarmUp.Tick,
         QuietCleanup.Tick,
@@ -41,6 +42,8 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
         A20_BingBong.Tick,
         A23_HotSun.Tick,
         BurnedItems.Tick,
+        // (After the burning: what that has taken out of a backpack stays out.)
+        Features.Fixes.StashFixes.Tick,
         A17_BeeAmbush.Tick,
         A17_Looker.Tick,
         A17_BananaDarkness.Tick,
@@ -118,6 +121,7 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
     public override void OnDisable()
     {
         base.OnDisable();
+        FastForward.GiveBack();
         QuietCleanup.GiveBack();
         SmallSavings.GiveBack();
         FarAnimations.GiveBack();
@@ -133,6 +137,7 @@ internal sealed class Runtime : MonoBehaviourPunCallbacks, IOnEventCallback
     {
         Features.Fixes.HostLossFixes.Heard(photonEvent);
         Features.Fixes.HostLossCampfires.Heard(photonEvent);
+        Features.Fixes.StashFixes.Heard(photonEvent);
         Net.Receive(photonEvent);
     }
 

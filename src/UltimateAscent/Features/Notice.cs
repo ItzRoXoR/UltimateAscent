@@ -5,8 +5,8 @@ namespace UltimateAscent.Features;
 
 /// <summary>
 /// A short line of text in the middle of the screen, in the place and lettering of the game's "THE GLOOM RISES" (a
-/// copy of it), without its sound, its swing in and its wobbling letters: it fades in, stays a moment and fades out.
-/// Shown only on this player's screen.
+/// copy of it), without its sound, its swing in and its wobbling letters: it fades in, stays a moment (or until it is taken
+/// away) and fades out. Shown only on this player's screen.
 /// </summary>
 internal static class Notice
 {
@@ -24,7 +24,20 @@ internal static class Notice
     /// <summary>The last line shown (for the tests).</summary>
     internal static string Last { get; private set; }
 
-    internal static void Show(string english, string russian)
+    internal static void Show(string english, string russian) => Show(english, russian, lasting: false);
+
+    /// <summary>One that stays until <see cref="Clear"/>, or until another takes its place.</summary>
+    internal static void Keep(string english, string russian) => Show(english, russian, lasting: true);
+
+    internal static void Clear()
+    {
+        if (shown != null)
+        {
+            fader.LetGo();
+        }
+    }
+
+    private static void Show(string english, string russian, bool lasting)
     {
         string line = LocalizedText.CURRENT_LANGUAGE == LocalizedText.Language.Russian && !string.IsNullOrEmpty(russian) ? russian : english;
         Last = line;
@@ -35,7 +48,7 @@ internal static class Notice
         }
         text.text = line;
         shown.SetActive(true);
-        fader.Restart();
+        fader.Restart(lasting);
     }
 
     private static bool Ensure()
@@ -86,16 +99,28 @@ internal static class Notice
     {
         internal CanvasGroup group;
         private float started;
+        private bool lasting;
 
-        internal void Restart()
+        internal void Restart(bool lasts)
         {
+            lasting = lasts;
             started = Time.unscaledTime;
             Update();
+        }
+
+        internal void LetGo()
+        {
+            if (lasting)
+            {
+                lasting = false;
+                started = Time.unscaledTime - FadeIn - Hold;
+            }
         }
 
         private void Update()
         {
             float t = Time.unscaledTime - started;
+            t = lasting ? Mathf.Min(t, FadeIn) : t;
             if (t >= FadeIn + Hold + FadeOut)
             {
                 gameObject.SetActive(false);

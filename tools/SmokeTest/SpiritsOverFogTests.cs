@@ -65,7 +65,7 @@ internal sealed partial class Runner
         return walls;
     }
 
-    private IEnumerator SpiritsOverTheFog()
+    private IEnumerator SpiritsOverTheFog(bool onlyDrops)
     {
         Character local = Local;
         int climbed = Ascents._currentAscent;
@@ -160,6 +160,13 @@ internal sealed partial class Runner
             }
             Vector3 over = flown.OrderBy(f => f.spot.y).First().spot, top = flown.OrderByDescending(f => f.spot.y).First().spot, between = flown.OrderBy(f => f.spot.y).ElementAt(flown.Count / 2).spot;
 
+            if (onlyDrops)
+            {
+                Protect(false);
+                yield return DroppedBySpirits(top, 12, 4);
+                yield break;
+            }
+
             // The first check waits for the fog; from it on the time runs over the fog too.
             yield return WarpOnto(over + Vector3.up * 0.6f);
             yield return Runs();
@@ -211,37 +218,15 @@ internal sealed partial class Runner
                 bool showed = spirit != null, fits = spirit?.Flight != null;
                 FlightLog log = new FlightLog();
                 yield return Follow(log, picture: "overfog-" + turn++);
-                float white = GloomSpirits.Blind;
+                float white = log.White;
                 cold = Afflictions.GetCurrentStatus(Status.Cold) - cold;
                 Check($"one comes for a scout {spot.y - surface:0} m over the sleepy fog, flings them about and sets them down on their feet, unhurt, chilled and in the white fog (17)",
-                    showed && fits && log.Took && log.Highest > 0.7f && log.Farthest < SpiritFlight.Within + 0.5f && Flat(log.Ends - to).magnitude < 1f && log.Grounded >= 0f && log.Grounded < 0.6f && log.FellMost <= 0f && log.Injured <= 0f && cold > 0.06f && white >= 1f,
+                    showed && fits && log.Took && log.Highest > 0.7f && log.Farthest < SpiritFlight.Within + 0.5f && Flat(log.Ends - to).magnitude < 1f && log.Grounded >= 0f && log.Grounded < 0.6f && log.FellMost <= 0f && log.Injured <= 0f && cold > 0.06f && white > 0.9f,
                     $"came {showed}, a way {fits}; {log.Text}; {Flat(log.Ends - to).magnitude:0.00} m from the place picked, {to.y - spot.y:+0.0;-0.0} m up; cold {cold * 100f:0.0}, white fog {white:0.00}");
             }
 
             // Knocked out of its hold high over the ground.
-            Quiet();
-            yield return WarpOnto(top + Vector3.up * 0.6f);
-            yield return Steady(local);
-            ClearStatuses(Afflictions);
-            float deepest = 0f;
-            for (int tries = 0; tries < 60 && deepest < 9f; tries++)
-            {
-                SpiritsGone();
-                GloomSpirits.Call(local);
-                if (GloomSpirits.Around.LastOrDefault()?.Flight is SpiritFlight path)
-                {
-                    deepest = Physics.Raycast(path.At(1.3f), Vector3.down, out RaycastHit ground, 90f, HelperFunctions.terrainMapMask, QueryTriggerInteraction.Ignore) ? ground.distance : 0f;
-                }
-            }
-            FlightLog dropped = new FlightLog();
-            yield return Follow(dropped, 1.3f, () => local.Fall(1.5f));
-            for (float until = Time.time + 6f; Time.time < until && !local.data.isGrounded;)
-            {
-                yield return null;
-            }
-            yield return new WaitForSeconds(0.5f);
-            float hurt = Afflictions.GetCurrentStatus(Status.Injury) * 100f;
-            Check("a scout it has to let go of over a drop comes down unhurt (17)", dropped.Took && dropped.GaveUp > 1.2f && dropped.GaveUp < 1.6f && hurt <= 0f && !local.data.dead, $"the ground {deepest:0.0} m under them there; let go after {dropped.GaveUp:0.00} s, ended {dropped.Stood.y - local.refs.hip.Rig.position.y:0.0} m lower; injury {hurt:0.0}");
+            yield return DroppedBySpirits(top, 2, 2);
 
             // Hanging on a high wall: no place to put them down within reach, or one.
             rested = true;
@@ -307,16 +292,17 @@ internal sealed partial class Runner
                 }
                 else
                 {
-                    float spun = 0f, last = local.data.lookValues.x;
+                    float spun = 0f, last = local.data.lookValues.x, white = 0f;
                     while (GloomSpirits.Around.Count > 0)
                     {
                         yield return null;
+                        white = Mathf.Max(white, GloomSpirits.Blind);
                         spun += Mathf.Abs(local.data.lookValues.x - last);
                         last = local.data.lookValues.x;
                     }
-                    yield return new WaitForSeconds(1f);
-                    Check("a scout on a high wall with nowhere to be put down is only spun round and blinded, and holds on (17)", local.data.isClimbing && spun > 600f && Vector3.Distance(local.Center, before) < 1.5f && Afflictions.GetCurrentStatus(Status.Injury) <= 0f && GloomSpirits.Blind >= 1f,
-                        $"{before.y - surface:0} m over the fog; spun {spun:0} degrees, still climbing {local.data.isClimbing}, {Vector3.Distance(local.Center, before):0.0} m from there; injury {Afflictions.GetCurrentStatus(Status.Injury) * 100f:0.0}, white fog {GloomSpirits.Blind:0.00}");
+                    yield return new WaitForSeconds(1.3f);
+                    Check("a scout on a high wall with nowhere to be put down is only spun round and blinded, and holds on (17)", local.data.isClimbing && spun > 600f && Vector3.Distance(local.Center, before) < 1.5f && Afflictions.GetCurrentStatus(Status.Injury) <= 0f && white > 0.9f && GloomSpirits.Blind <= 0f,
+                        $"{before.y - surface:0} m over the fog; spun {spun:0} degrees, still climbing {local.data.isClimbing}, {Vector3.Distance(local.Center, before):0.0} m from there; injury {Afflictions.GetCurrentStatus(Status.Injury) * 100f:0.0}, white fog {white:0.00}, 1.9 s after the circling {GloomSpirits.Blind:0.00}");
                     if (local.data.isClimbing)
                     {
                         local.refs.climbing.StopAnyClimbing();
@@ -336,11 +322,9 @@ internal sealed partial class Runner
             Screenshot("overfog-upper");
             yield return new WaitForSeconds(0.3f);
             GloomSpirits.Call(local);
-            yield return Follow(new FlightLog(), picture: "overfog-both");
-            yield return new WaitForSeconds(0.7f);
-            Screenshot("overfog-white");
-            yield return new WaitForSeconds(0.3f);
-            Info("the white fog within the upper one", $"white {GloomSpirits.Blind:0.00}, upper {GloomUpperFog.Drawn:0.00}: see the pictures overfog-upper, overfog-both and overfog-white");
+            FlightLog both = new FlightLog();
+            yield return Follow(both, (GloomSpirits.Around.LastOrDefault()?.Seconds ?? 3f) - 0.08f, () => Screenshot("overfog-white"), "overfog-both");
+            Info("the white fog within the upper one", $"white {both.White:0.00}, upper {GloomUpperFog.Drawn:0.00}: see the pictures overfog-upper, overfog-both and overfog-white");
             GloomUpperFog.ForTests = null;
             On(17);
 

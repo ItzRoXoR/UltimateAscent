@@ -66,6 +66,9 @@ $logFile = Join-Path $profileDir 'BepInEx\LogOutput.log'
 $harnessDir = Join-Path $plugins 'UltimateAscent.SmokeTest'
 $modDll = Join-Path $root 'src\UltimateAscent\bin\Release\netstandard2.1\UltimateAscent.dll'
 if (-not (Test-Path (Join-Path $sourceProfile 'BepInEx\core\BepInEx.Preloader.dll'))) { throw "BepInEx not found in profile '$Profile'." }
+# One test at a time: the one before may still be putting the saves back (it looks only every few seconds whether PEAK has closed).
+$turn = New-Object System.Threading.Mutex($false, 'UltimateAscent.SmokeTest')
+$mine = try { $turn.WaitOne(60000) } catch { $true }   # (left by one that was ended: ours now)
 if (Get-Process -Name PEAK -ErrorAction SilentlyContinue) { throw 'PEAK is already running; close it first.' }
 if ($WithTfa -and -not $Clean) { throw '-WithTfa goes with -Clean (the profile itself already has its mods).' }
 if ($Chain -and $Clean -and -not $WithTfa) { throw '-Chain needs True Final Ascent: add -WithTfa.' }
@@ -227,6 +230,7 @@ if ($errors) {
     Write-Host 'Errors and warnings logged by Ultimate Ascent:'
     $errors | ForEach-Object { $_.Line }
 }
+if ($mine) { $turn.ReleaseMutex() }
 if (-not $done) { throw 'The smoke test did not finish.' }
 if (Select-String -Path $resultFile -Pattern '^FAIL' -Quiet) { exit 1 }
 

@@ -15,7 +15,7 @@ The mod also adds new items, new creatures, some QoL additions, optimizations an
 * 16 Ascent - heat heals significantly slower in the Caldera and Kiln, drowsiness heals significantly slower in the Gloom and Citadel.
 * 17 Ascent - hazards are more dangerous: thorns damages more, bees come at you in tropics, explosions are more powerful, campfires overcook your food and so much more.
 * 18 Ascent - weather is more extreme: wind carries debris, rain is much more slippery, snowstorms and tornadoes are stronger, sun in mesa burns your items to ashes, lava in caldera rises higher, new hot events in kiln, gloom's fog applies more drowsy, nadir has higher gravity.
-* 19 Ascent - no more revive statues.
+* 19 Ascent - no more revive statues, death timer ticks twice as fast.
 * 20 Ascent - bing bong calls for your attention. You better hold him, or get cursed!
 * 21 Ascent - all suitcases inflict damage upon opening. (Clown suitcases do something more chaotic and dangerous instead)
 * 22 Ascent - ailments have unique effects: bleed from injuries, higher gravity from weight, drowsiness not heals at night, cold slows you down and if you have too much, you might pass out shivering for some time, heat makes you dizzy, spores periodically numb you, eating while poisoned may bring nausea.

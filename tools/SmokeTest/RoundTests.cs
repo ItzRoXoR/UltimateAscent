@@ -2765,10 +2765,13 @@ internal sealed partial class Runner
             yield return new WaitForSeconds(0.2f);
             Peak.Afflictions.Affliction blind = afflictions.afflictionList.FirstOrDefault(a => a.GetAfflictionType() == Peak.Afflictions.Affliction.AfflictionType.Blind);
             float before = blind != null ? blind.timeElapsed : -1f;
+            IllegalScreenEffect dark = FindAnyObjectByType<IllegalScreenEffect>();
+            float screen = dark != null ? dark.activeForSeconds : 0f;
             float started = Time.time;
             yield return new WaitForSeconds(2f);
             float worn = blind != null ? blind.timeElapsed - before : -1f;
             float passed = Time.time - started;
+            Info("the glare's own clock in the Nadir", dark == null ? "no glare" : $"{screen - dark.activeForSeconds:0.00} s of its time gone in {passed:0.00} s");
             afflictions.RemoveAffliction(Peak.Afflictions.Affliction.AfflictionType.Blind);
             Check("in the Nadir blindness wears off half as fast (17)", blind != null && Mathf.Abs(worn - passed * 0.5f) < 0.1f,
                 blind == null ? "no blindness" : $"{worn:0.00} s of its time gone in {passed:0.00} s");

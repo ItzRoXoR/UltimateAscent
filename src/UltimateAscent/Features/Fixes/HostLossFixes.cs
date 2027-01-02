@@ -405,7 +405,7 @@ internal static class HostLossFixes
         }
     }
 
-    private static bool Able(Character scout) => scout != null && !scout.data.dead && !scout.data.passedOut && !scout.data.fullyPassedOut;
+    internal static bool Able(Character scout) => scout != null && !scout.data.dead && !scout.data.passedOut && !scout.data.fullyPassedOut;
 
     private static void Keep<T>(List<T> list, T entry, Func<T, float> time)
     {

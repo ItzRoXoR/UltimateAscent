@@ -15,10 +15,11 @@ namespace UltimateAscent.Features;
 /// campfire, seven in ten on the climb itself (none come back once taken); on every ascent, their pinch half as strong
 /// below 17 (see <see cref="NewMobs"/>).
 /// <list type="bullet">
-/// <item>They crawl around the beach (never off it), scuttling sideways. A scout who comes within 2 m is chased (one of
-/// them at random, if more are that near) for at least 6 s, and after that for as long as they stay within 2 m. A
+/// <item>They crawl around the beach (never off it, nor within 40 m of a campfire), scuttling sideways. A scout who comes
+/// within 2 m is chased (one of them at random, if more are that near) for at least 6 s, and after that for as long as they
+/// stay within 2 m, but not to where crabs do not go. A
 /// crab goes 1 m/s, crawling or chasing (a walking scout makes 2.5); crawling about, it rests a moment at each spot it
-/// gets to.</item>
+/// gets to. One that a scout carries to a campfire and drops there goes for nobody and crawls off.</item>
 /// <item>Near the scout it turns to face them and pinches: its big claw rises and opens, then snaps shut, with the
 /// scorpion's glint and sparks. A pinch that lands deals 10 injury and knocks whatever the scout holds out of their
 /// hands.</item>
@@ -107,8 +108,8 @@ internal static class Crabs
     /// <summary>The leg's hunger before cooking (the game's cooking doubles it, to 10); cooking also gives it 10 extra stamina.</summary>
     internal const float RawHunger = 0.05f;
 
-    // Where they live: the beach's own ground (no steeper than 35 degrees, not in water), along the way from where the
-    // scouts wake to the beach's campfire, seven in ten on the climb itself, 5 m or more apart.
+    // Where they live: the beach's own ground (no steeper than 35 degrees, not in water, not within 40 m of a campfire),
+    // along the way from where the scouts wake to the beach's campfire, seven in ten on the climb itself, 5 m or more apart.
     private const int SpotTries = 3000;
     private const float SpotSpread = 50f;
     private const float SpotSlope = 35f;
@@ -328,6 +329,9 @@ internal static class Crabs
         return !Compat.Tfa.InLagoon(at) && (!Physics.Raycast(at + Vector3.up * 0.5f, Vector3.down, out RaycastHit under, 4f, HelperFunctions.terrainMapMask) || BeachGround(under.collider));
     }
 
+    /// <summary>Where a crab goes, and goes for a scout: the beach, but not as near to a campfire as 40 m.</summary>
+    internal static bool Goes(Vector3 at) => !NewMobs.ByCampfire(at) && OnBeach(at);
+
     /// <summary>
     /// The pinch landing on the local scout, a moment after its snap: 10 injury and a little push (half below ascent 17),
     /// and what they hold out of their hands (the crab itself, if it is the one held).
@@ -413,6 +417,7 @@ internal static class Crabs
     private static IEnumerator Spawning(Transform segment)
     {
         Physics.SyncTransforms();
+        NewMobs.LookForCampfires();
         List<Vector3> places = new List<Vector3>();
         yield return Places(segment, places);
         int count = 0;
@@ -451,10 +456,10 @@ internal static class Crabs
     }
 
     /// <summary>
-    /// The crabs' spots: the beach's own ground (no steeper than 35 degrees, about level round it, not in water) found
-    /// along its way from where the scouts wake to its campfire; seven in ten of the crabs on the climb itself (the
-    /// beach's wall up to the campfire), the rest on the sand before it, each spread along its stretch, 5 m or more apart
-    /// (see <see cref="NewMobs.Place"/>).
+    /// The crabs' spots: the beach's own ground (no steeper than 35 degrees, about level round it, not in water, not within
+    /// 40 m of a campfire) found along its way from where the scouts wake to its campfire; seven in ten of the crabs on the
+    /// climb itself (the beach's wall up to the campfire), the rest on the sand before it, each spread along its stretch,
+    /// 5 m or more apart (see <see cref="NewMobs.Place"/>).
     /// </summary>
     private static IEnumerator Places(Transform beach, List<Vector3> places)
     {
@@ -486,7 +491,7 @@ internal static class Crabs
             float share = Random.value;
             Vector3 probe = a + along * (share * length) + across * Random.Range(-SpotSpread, SpotSpread);
             if (!Physics.Raycast(new Vector3(probe.x, top, probe.z), Vector3.down, out RaycastHit hit, depth, HelperFunctions.terrainMapMask)
-                || Vector3.Angle(hit.normal, Vector3.up) > SpotSlope
+                || Vector3.Angle(hit.normal, Vector3.up) > SpotSlope || NewMobs.ByCampfire(hit.point)
                 || !Map.TryGetBiome(hit.collider, out Biome.BiomeType biome) || biome != Biome.BiomeType.Shore
                 || !LevelAround(hit.point) || GroundItems.InWater(hit.point, water))
             {
@@ -533,8 +538,8 @@ internal static class Crabs
     }
 
     /// <summary>
-    /// A crab crawls around the beach only: a spot to crawl to off it is not taken, nor turned to for a moment (it keeps
-    /// the spot it had and picks again).
+    /// A crab crawls around the beach only, and keeps away from the campfires: a spot to crawl to off it or near one is not
+    /// taken, nor turned to for a moment (it keeps the spot it had and picks again).
     /// </summary>
     [HarmonyPatch(typeof(Mob), nameof(Mob.GetNewPatrolPos))]
     private static class BeachPatrol
@@ -546,7 +551,7 @@ internal static class Crabs
 
         private static void Postfix(Mob __instance, Vector3 __state)
         {
-            if (__instance is BeachCrab && __instance.untilNextPatrolPos > 0f && !OnBeach(__instance.patrolPos))
+            if (__instance is BeachCrab && __instance.untilNextPatrolPos > 0f && !Goes(__instance.patrolPos))
             {
                 __instance.patrolPos = __state;
                 __instance.untilNextPatrolPos = 0f;
@@ -663,6 +668,8 @@ internal sealed class BeachCrab : Mob
         rig.linearVelocity = Vector3.zero;
         rig.position = startPos + Vector3.up * 0.1f;
         transform.position = rig.position;
+        // Making off from a campfire, it does not take the same way into that gap again (see WayOut).
+        (nextWayLook, wasOff, wasAt) = (Time.time, float.MaxValue, transform.position);
     }
 
     /// <summary>Alive and on the ground (not in anybody's hands, nor a cooked leg, nor frozen by True Final Ascent's Flash Freeze): a kick sends it flying.</summary>
@@ -789,10 +796,22 @@ internal sealed class BeachCrab : Mob
             base.Update();
             return;
         }
+        // Nearer to a campfire than crabs go (dropped or kicked there), it makes off, without a rest, until it is a little
+        // way outside (right at the edge, it would turn to and fro there).
+        makingOff = !sleeping && NewMobs.FromCampfire(transform.position) < NewMobs.AwayFromCampfires + (makingOff ? NewMobs.EdgeRoom : 0f);
         if (Time.time >= nextMapCheck)
         {
             nextMapCheck = Time.time + 2f;
             PutBackIfUnderMap();
+            if (mobState == MobState.Walking && _mobItem != null && _mobItem.itemState == ItemState.Ground && NewMobs.ByCampfire(startPos)
+                && NewMobs.FromCampfire(transform.position) > NewMobs.FromCampfire(startPos) && NewMobs.InTheOpen(transform.position))
+            {
+                // Dropped at a campfire: its spot goes along with it as it gets away from there, so that it lives outside in
+                // the end, and is not put back at the campfire if it falls through the map on its way.
+                startPos = transform.position;
+                startUp = Vector3.up;
+                homeLooked = false;
+            }
         }
         // Crawling about, a crab that has got to its spot rests there a moment, then crawls on to another (the scorpion's
         // walk keeps its full speed there and circles the spot until it is time for a new one).
@@ -804,20 +823,84 @@ internal sealed class BeachCrab : Mob
             hasReached = atSpot = true;
             restUntil = Time.time + Random.Range(Crabs.MinRest, Crabs.MaxRest);
         }
-        Resting = wandering && atSpot;
+        Resting = wandering && atSpot && !makingOff;
         if (Resting)
         {
             // Its next spot only once rested: then at once (or as soon as one is found).
             untilNextPatrolPos = Time.time < restUntil ? Mathf.Max(untilNextPatrolPos, restUntil - Time.time + 0.1f) : 0f;
         }
-        movementSpeed = Still || Resting ? 0f : Crabs.Speed;
+        // Up to a campfire's 40 m and no nearer (a hand's breadth short of them: the game snaps it onto the ground all the time,
+        // a little this way or that); on its way past one it goes round it. Crawling about, it takes another spot at once where
+        // it stands there facing the one it cannot get to.
+        bool upToCampfire = !sleeping && NewMobs.ToCampfire(transform.position, transform.position + transform.forward * 0.1f, 0.1f);
+        if (upToCampfire && wandering && !Resting && !makingOff && Vector3.Angle(transform.forward, Vector3.ProjectOnPlane(targetPos - transform.position, normal)) < 5f)
+        {
+            untilNextPatrolPos = 0f;
+        }
+        movementSpeed = Still || Resting || upToCampfire ? 0f : Crabs.Speed;
         base.Update();
+        if (photonView.IsMine && !sleeping && !forceNoMovement && mobState == MobState.Walking && !Resting)
+        {
+            // (From the spot or the scout itself each time: the game leaves targetPos alone while it is within 10 cm of them, and
+            // a way bent once would be bent again, further and further, until the game sets it straight: a twitch every few frames.)
+            targetPos = makingOff ? WayOut() : NewMobs.RoundCampfires(transform.position, targetChar != null ? targetChar.Center : patrolPos);
+        }
+    }
+
+    /// <summary>It is making off from a campfire, from within its 40 m.</summary>
+    private bool makingOff;
+
+    /// <summary>
+    /// Making off from a campfire: when it looks next how it gets on, where it was and how far off at the last look, how far
+    /// to which side of the straight way it goes, and how often in a row that way was blocked.
+    /// </summary>
+    private float nextWayLook, wasOff, aside;
+    private Vector3 wasAt;
+    private float side = 1f;
+    private int blocked;
+
+    /// <summary>
+    /// Where a crab within a campfire's 40 m makes for: straight away from it. Every 3 s it looks how it gets on: where that
+    /// way got it no further (a rock too steep for it, the fog wall before the next part), it goes off along that, to the
+    /// side it slid to, for 3 s and then tries again, the next time for 6 s and so on up to 12 s; the other way where that is
+    /// blocked as well (or led through a gap in the map, so that it was put back). (Simulated: 96 of 100 are out within a
+    /// minute, of those that only make straight off 87.)
+    /// </summary>
+    private Vector3 WayOut()
+    {
+        Vector3 here = transform.position;
+        float off = NewMobs.FromCampfire(here, out Vector3 away);
+        if (Time.time >= nextWayLook)
+        {
+            bool lately = Time.time < nextWayLook + 1f;
+            if (lately && aside == 0f && off < wasOff + 1f)
+            {
+                float slid = Vector3.Dot(here - wasAt, new Vector3(away.z, 0f, -away.x));
+                side = Mathf.Abs(slid) > 0.15f ? Mathf.Sign(slid) : side;
+                aside = Random.Range(60f, 85f) * side;
+                blocked = Mathf.Min(blocked + 1, 4);
+            }
+            else if (lately && aside != 0f && Goats.Flat(here, wasAt) < 1f)
+            {
+                side = -side;
+                aside = Random.Range(60f, 85f) * side;
+            }
+            else
+            {
+                blocked = lately && aside != 0f ? blocked : 0;
+                aside = 0f;
+            }
+            wasOff = off;
+            wasAt = here;
+            nextWayLook = Time.time + (aside == 0f ? 3f : 3f * blocked);
+        }
+        return here + Quaternion.Euler(0f, aside, 0f) * away * 5f;
     }
 
     /// <summary>
     /// Whom it goes for (on the game that runs it): held, its holder; else the scout it is after, for at least 6 s and
-    /// then while they stay within 2 m, so long as they are on the beach; else one of the scouts within 2 m, at random,
-    /// awake and in sight.
+    /// then while they stay within 2 m, so long as they are where crabs go (see <see cref="Crabs.Goes"/>); else one of the
+    /// scouts within 2 m there, at random, awake and in sight.
     /// </summary>
     internal void ChooseTarget()
     {
@@ -837,14 +920,14 @@ internal sealed class BeachCrab : Mob
             return;
         }
         Character after = targetChar;
-        if (after != null && Fit(after) && Crabs.OnBeach(after.Center))
+        if (after != null && Fit(after) && Crabs.Goes(after.Center))
         {
             if (Time.time - chaseSince < Crabs.MinChaseSeconds || Near(after))
             {
                 return;
             }
         }
-        List<Character> near = Character.AllCharacters.Where(c => Fit(c) && Near(c) && Crabs.OnBeach(c.Center) && Sees(c)).ToList();
+        List<Character> near = Character.AllCharacters.Where(c => Fit(c) && Near(c) && Crabs.Goes(c.Center) && Sees(c)).ToList();
         Character picked = near.Count > 0 ? near[Random.Range(0, near.Count)] : null;
         if (picked != targetChar)
         {
@@ -856,7 +939,7 @@ internal sealed class BeachCrab : Mob
     /// <summary>Awake and about, and up on their feet for the last 5 s (see <see cref="Crabs.UpLongEnough"/>).</summary>
     private static bool Fit(Character scout)
     {
-        return scout != null && !scout.data.dead && scout.data.fullyConscious && Crabs.UpLongEnough(scout);
+        return scout != null && !scout.data.dead && scout.data.fullyConscious && Crabs.UpLongEnough(scout) && !FastForwardHold.Hidden(scout);
     }
 
     /// <summary>Within 2 m of it, on the level (its feet, not the middle of its body, against the crab on the ground).</summary>

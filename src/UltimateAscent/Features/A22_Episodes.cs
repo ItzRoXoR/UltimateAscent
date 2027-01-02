@@ -122,7 +122,8 @@ internal static class A22_Episodes
     {
         Character local = Character.localCharacter;
         DarkenView(local);
-        if (!On || local == null || local.data.dead || local.data.fullyPassedOut || !Map.Ready)
+        // (None begins while time is fast-forwarded at a campfire.)
+        if (!On || local == null || local.data.dead || local.data.fullyPassedOut || !Map.Ready || FastForward.On)
         {
             return;
         }

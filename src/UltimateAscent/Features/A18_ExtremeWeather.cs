@@ -19,7 +19,7 @@ namespace UltimateAscent.Features;
 /// what shields you.</item>
 /// <item>Tornadoes spawn every 20-120 s; one that catches you spins, drags and lifts you 2.5 times as
 /// hard (in the Mesa it also makes you drowsy).</item>
-/// <item>The Mesa's midday sun burns 6 heat a second; the Gloom's fog makes you 2.5 drowsy a second, the
+/// <item>The Mesa's midday sun burns 5 heat a second; the Gloom's fog makes you 2.5 drowsy a second, the
 /// Citadel's rising gloom 5 a second.</item>
 /// <item>The Caldera's lava river rises and falls like a tide, synchronised for everyone.</item>
 /// <item>The fog becomes poisonous and three times as strong (see <see cref="FogSphereRules"/>).</item>
@@ -57,8 +57,8 @@ internal static class A18_ExtremeWeather
     /// <summary>How much harder a tornado spins, drags and lifts the scouts it has caught.</summary>
     internal const float TornadoPull = 2.5f;
 
-    /// <summary>The Mesa's midday sun, a second (the game: about 1.6, 2.4 with ascent 14's boost).</summary>
-    internal const float MesaSunHeat = 0.06f;
+    /// <summary>The Mesa's midday sun, a second (the game: about 2; ascent 14's boost leaves the sun alone).</summary>
+    internal const float MesaSunHeat = 0.05f;
 
     /// <summary>The Gloom's fog, a second (the game: 0.9, 1.17 with ascent 14's boost).</summary>
     internal const float GloomFogDrowsiness = 0.025f;
@@ -462,12 +462,14 @@ internal static class A18_ExtremeWeather
 
     /// <summary>
     /// The Mesa's midday sun (the game's own, in its box over the Mesa, while the sun is at full strength and
-    /// nothing shades the scout from it) burns 6 heat a second, exactly as it lands on the bar. An open
+    /// nothing shades the scout from it) burns 5 heat a second, exactly as it lands on the bar. An open
     /// parasol or a glider held overhead still keeps it off, and sunscreen too (but for the quarter ascent 15
     /// lets through); a snowstorm blowing on the scout hides it. Not while True Final Ascent runs a weather;
     /// in its Apocalypse mode TFA switches the game's sun off and burns with its own. TFA's Builder: not at its
     /// rest stops while the scouts rest, and its invisible walls between blocks do not shade it. From ascent 23 and in Hot
     /// Mode it waits for a scout still waking up, as the sun does elsewhere (<see cref="A23_HotSun.SparesWaking"/>).
+    /// <para>On every ascent, below 18 too, where it is the game's own weaker one: every shade a player sees keeps it off, not only that of solid
+    /// things (<see cref="DrawnShade"/>).</para>
     /// </summary>
     [HarmonyPatch(typeof(HotSun), nameof(HotSun.Update))]
     private static class MesaSun
@@ -478,24 +480,26 @@ internal static class A18_ExtremeWeather
             {
                 return false;
             }
-            if (!On || !Application.isPlaying || Compat.Tfa.WeatherRunning || !Rules.Hazard(RunSettings.SETTINGTYPE.Hazard_Heat))
+            if (!Application.isPlaying)
             {
                 return true;
-            }
-            if (SnowstormHidesSun || Compat.Tfa.Spares(Character.localCharacter))
-            {
-                return false;
             }
             __instance.bounds.center = __instance.transform.position;
             __instance.bounds.size = __instance.transform.localScale;
             Character local = Character.localCharacter;
             DayNightManager clock = DayNightManager.instance;
-            if (local == null || clock == null || clock.sun == null || !__instance.bounds.Contains(local.Center) || clock.sun.intensity < 5f)
+            bool burns = local != null && clock != null && clock.sun != null && __instance.bounds.Contains(local.Center) && clock.sun.intensity >= 5f;
+            if (!On || Compat.Tfa.WeatherRunning || !Rules.Hazard(RunSettings.SETTINGTYPE.Hazard_Heat))
+            {
+                // The game's own heat, but for the shade a player sees.
+                return !burns || !DrawnShade.Covers(local);
+            }
+            if (!burns || SnowstormHidesSun || Compat.Tfa.Spares(local))
             {
                 return false;
             }
             RaycastHit shade = A23_HotSun.Shade(local);
-            if (shade.transform != null && shade.transform.root != local.transform.root)
+            if (DrawnShade.Covers(local) || (shade.transform != null && shade.transform.root != local.transform.root))
             {
                 return false;
             }

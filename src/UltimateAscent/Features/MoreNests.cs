@@ -340,7 +340,7 @@ internal static class MoreNests
         yield return null;
         Vector3[] condorNests = WholeMap.Under<Condor>(biome).Where(c => c.nest != null).Select(c => c.nest.transform.position).ToArray();
         yield return null;
-        Vector3[] campfires = Campfires();
+        Vector3[] campfires = Map.Campfires();
         yield return null;
         int top = Mathf.RoundToInt(10f / Step);
         int foot = Mathf.RoundToInt(24f / Step);
@@ -381,17 +381,6 @@ internal static class MoreNests
                 spots.Add(p);
             }
         }
-    }
-
-    /// <summary>The map's campfires, also those of parts nobody is in yet.</summary>
-    private static Vector3[] Campfires()
-    {
-        List<Compat.Tfa.Stage> parts = Compat.Tfa.Parts();
-        IEnumerable<GameObject> places = parts.Count > 0
-            ? parts.SelectMany(s => new[] { s.Campfire, s.Exit })
-            : Singleton<MapHandler>.Instance.segments.Where(s => s != null).Select(s => s.segmentCampfire);
-        return places.Where(p => p != null).Distinct().SelectMany(p => p.GetComponentsInChildren<Campfire>(true)).Concat(Campfire.ALL_CAMPFIRES)
-            .Where(c => c != null).Distinct().Select(c => c.transform.position).ToArray();
     }
 
     private static IEnumerable<float> Around(Cell[,] cells, int i, int j, int radius)

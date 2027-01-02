@@ -84,8 +84,14 @@ internal static class Net
         }
     }
 
-    /// <summary>Seconds on a clock shared by every player in the room.</summary>
-    internal static double Clock => PhotonNetwork.InRoom ? PhotonNetwork.Time : Time.timeAsDouble;
+    /// <summary>
+    /// Seconds on a clock shared by every player in the room: the network's, which goes by real time, and with it what the world
+    /// has got ahead of that while time was fast-forwarded at a campfire.
+    /// </summary>
+    internal static double Clock => PhotonNetwork.InRoom ? PhotonNetwork.Time + Ahead : Time.timeAsDouble;
+
+    /// <summary>By so much (seconds): the same for everybody in the room (<see cref="Features.FastForward"/> sees to it).</summary>
+    internal static double Ahead { get; set; }
 
     /// <summary>Elapsed seconds between two <see cref="Clock"/> readings, tolerating the Photon clock wrap.</summary>
     internal static double Elapsed(double now, double then)

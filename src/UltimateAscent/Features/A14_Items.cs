@@ -176,7 +176,7 @@ internal static class A14_Items
     internal const float AntiZookaBubbleDiameter = 8f;
     private const float AntiZookaBubbleSeconds = 40f;
 
-    private const string StoveName = "NAME_PORTABLE STOVE";
+    internal const string StoveName = "NAME_PORTABLE STOVE";
     private const float StoveSeconds = 30f;
 
     private const float BookReviveCurse = 0.2f;

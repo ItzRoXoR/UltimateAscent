@@ -91,6 +91,7 @@ internal static class RunLifecycle
         ItemFixes.Reset,
         HostLossFixes.Reset,
         HostLossCampfires.Reset,
+        StashFixes.Reset,
         SpentTriggers.Reset,
         TickFixes.Reset,
         LaunchFixes.Reset,

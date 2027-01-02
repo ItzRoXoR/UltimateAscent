@@ -36,7 +36,8 @@
     islands and shores, not in its water, and the Warp Compass sets nobody down in it.
   * **Apocalypse mode:** TFA decides how hard its own events are, so the ascent rules leave them alone.
     Whatever TFA's events do to a scout lands as TFA gives it: no ascent 14 boost on their statuses,
-    their faints stay faints at ascent 24, TFA's own cures work in full. Falls are the exception: a
+    their faints stay faints at ascent 24 and leave you the game's full 60 s before you die (ascent 19
+    halves that time otherwise), TFA's own cures work in full. Falls are the exception: a
     fall the game hurts you for brings ascent 12's drowsiness and ascent 13's drop whatever made you
     fall, TFA's gusts, rain, antigravity, knock-downs and throws included. What they spawn (the blood moon's creatures, the
     cactus rain, the poison fog's mines, supply drops, the Pollen Storm's bees, the Wisp Swarm's ghosts, High Noon's
@@ -147,7 +148,7 @@
 * **Starting curse** (on every ascent): the game gives it only to scouts who wake up on the beach, so a scout
   on a plane seat that does not start passed out began without it. They get it as they appear.
 * **The Scoutmaster** (on every ascent): he gives up on his target when another scout is within 35 m of them (the
-  game: 15 m); not while a hunt called by his Bugle or a Looker lasts.
+  game: 15 m); not while a hunt called by his Bugle or a Looker lasts. Any hunt ends when its scout dies.
 * **The Gloom ghost's explosion** (on every ascent): it reaches 8 m, and 9 m from ascent 17 (the game: 10 m).
 * **Scouts warm each other** (on every ascent): a scout gives off warmth once nothing has made them cold for 2 s
   (the game: 3 s).
@@ -161,6 +162,7 @@
   gem's or a shroomberry's low gravity lasts, it lifts you up the way balloons do (as much as eleven balloons,
   the fewest that lift a scout); from ascent 15 half as high. The Parasol keeps the game's behaviour.
 * **Blindness** (a ghost's burst, a shroomberry, a clown chest's trick) is cured by the **First Aid Kit** and
-  the **Cure-All**, along with what they heal, on every ascent.
+  the **Cure-All**, along with what they heal, on every ascent. The white fog of the Gloom's small spirits (17) is
+  cleared by the Cure-All only.
 * Every rule is its own Harmony patch: if a game update breaks one, only that rule switches off
   (logged), the rest keeps working.

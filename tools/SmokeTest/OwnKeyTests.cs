@@ -186,21 +186,36 @@ internal sealed partial class Runner
         PauseMenuRebindButton[] rows = OwnKeys.All.Select(key => RowOf(page, key.Name)).ToArray();
         if (last == null || rows.Any(row => row == null))
         {
-            Fail("the mod's three keys are on the game's Controls page", string.Join(", ", OwnKeys.All.Select((key, i) => $"{key.Name} {rows[i] != null}")));
+            Fail("the mod's four keys are on the game's Controls page", string.Join(", ", OwnKeys.All.Select((key, i) => $"{key.Name} {rows[i] != null}")));
             yield break;
         }
         Rect above = Dots((RectTransform)last.transform);
         Rect[] places = rows.Select(row => Dots((RectTransform)row.transform)).ToArray();
-        bool inPlace = places.All(p => Mathf.Abs(p.xMin - above.xMin) < 1f && Mathf.Abs(p.width - above.width) < 1f && Mathf.Abs(p.height - above.height) < 1f && p.yMin >= 0f)
-            && places[0].yMax <= above.yMin + 0.5f && places[1].yMax <= places[0].yMin + 0.5f && places[2].yMax <= places[1].yMin + 0.5f;
+        // (Three under the last of the left column, the one for the time under the last of the right one: no more fit on the left.)
+        PauseMenuRebindButton right = RowOf(page, "ScrollBackward");
+        Rect beside = right != null ? Dots((RectTransform)right.transform) : default;
+        bool Under(Rect p, Rect upper) => Mathf.Abs(p.xMin - upper.xMin) < 1f && Mathf.Abs(p.width - upper.width) < 1f && Mathf.Abs(p.height - upper.height) < 1f && p.yMin >= 0f && p.yMax <= upper.yMin + 0.5f;
+        bool inPlace = Under(places[0], above) && Under(places[1], places[0]) && Under(places[2], places[1]) && Under(places[3], beside);
         string[] labels = rows.Select(LabelOf).ToArray();
-        bool named = labels[0] == "OPEN GLIDER" && labels[1] == "OPEN AUTO-PARACHUTE (OFF)" && labels[2] == "PICK UP PLAYER";
-        bool pictured = Enumerable.Range(0, 3).All(i => PictureOn(rows[i]) == PictureOf(OwnKeys.All[i].Usual));
-        Check("the mod's three keys are rows of the game's Controls page, under its own, with their names and keys (the parachute's says it is off, as its setting is)",
+        bool named = labels[0] == "OPEN GLIDER" && labels[1] == "OPEN AUTO-PARACHUTE (OFF)" && labels[2] == "PICK UP PLAYER" && labels[3] == "FAST-FORWARD TIME";
+        bool pictured = Enumerable.Range(0, rows.Length).All(i => PictureOn(rows[i]) == PictureOf(OwnKeys.All[i].Usual));
+        Check("the mod's four keys are rows of the game's Controls page, under its own, with their names and keys (the parachute's says it is off, as its setting is)",
             inPlace && (named || LocalizedText.CURRENT_LANGUAGE != LocalizedText.Language.English) && pictured,
-            $"{string.Join(", ", labels.Select((label, i) => $"'{label}' {PictureOn(rows[i])} {Describe(places[i])}"))}, under {LabelOf(last)} {Describe(above)}; the screen {UnityEngine.Screen.width}x{UnityEngine.Screen.height}");
+            $"{string.Join(", ", labels.Select((label, i) => $"'{label}' {PictureOn(rows[i])} {Describe(places[i])}"))}, under {LabelOf(last)} {Describe(above)} and {(right != null ? LabelOf(right) : "nothing")} {Describe(beside)}; the screen {UnityEngine.Screen.width}x{UnityEngine.Screen.height}");
         Screenshot("controls");
         yield return new WaitForSecondsRealtime(0.4f);
+
+        // T is the game's for the mouse's wheel too, and neither is marked for it: at a burning campfire it is the one, anywhere else the other. Any other key that two have is.
+        PauseMenuRebindButton wheelOn = RowOf(page, "ScrollForward"), wheelBack = RowOf(page, "ScrollBackward");
+        List<string> marked = page.GetComponentsInChildren<PauseMenuRebindButton>(false).Where(row => row.warning.activeSelf).Select(LabelOf).ToList();
+        yield return ChangeKey(rows[3], Key.G);
+        bool both = rows[3].warning.activeSelf && wheelBack != null && wheelBack.warning.activeSelf && !(wheelOn != null && wheelOn.warning.activeSelf);
+        Screenshot("controls-time-on-G");
+        yield return new WaitForSecondsRealtime(0.4f);
+        ClickOn((RectTransform)rows[3].resetButton.transform);
+        yield return new WaitForSecondsRealtime(0.3f);
+        Check("T for fast-forwarding time and the game's T for the wheel are not marked, another key that two have is", marked.Count == 0 && both && OwnKeys.FastForward.Path == OwnKeys.FastForward.Usual,
+            $"marked with the usual keys: {(marked.Count == 0 ? "none" : string.Join(", ", marked))}; on G: marked with '{(wheelBack != null ? LabelOf(wheelBack) : "no such row")}' {both}; back to {OwnKeys.FastForward.Path}; the wheel's other row '{(wheelOn != null ? LabelOf(wheelOn) : "none")}'");
 
         // One changed: a click on its row, then the key.
         List<string> asked = new List<string>();
@@ -247,7 +262,7 @@ internal sealed partial class Runner
         bool one = OwnKeys.Carry.Path == OwnKeys.Carry.Usual && OwnKeys.Carry.kept.Value == OwnKeys.Carry.Usual && OwnKeys.Glider.Changed && PictureOn(rows[2]) == PictureOf(OwnKeys.Carry.Usual);
         ClickOn((RectTransform)page.restoreAllButton.transform);
         yield return new WaitForSecondsRealtime(0.3f);
-        bool all = OwnKeys.All.All(key => !key.Changed && key.kept.Value == key.Usual) && Enumerable.Range(0, 3).All(i => PictureOn(rows[i]) == PictureOf(OwnKeys.All[i].Usual));
+        bool all = OwnKeys.All.All(key => !key.Changed && key.kept.Value == key.Usual) && Enumerable.Range(0, rows.Length).All(i => PictureOn(rows[i]) == PictureOf(OwnKeys.All[i].Usual));
         Check("a row's reset button gives its key back, and Restore Defaults all of them", one && all, $"one {one}; all {all}: {string.Join(", ", OwnKeys.All.Select(key => key.Path))}");
 
         // Changed in the mod's settings: the page follows. What is no key is the usual one.
@@ -305,7 +320,7 @@ internal sealed partial class Runner
             }
         }
         LocalizedText.SetLanguage((int)language);
-        Check("the three rows' words are on nothing else and nothing is on them, in every language", wrong.Count == 0, wrong.Count == 0 ? "none" : string.Join("; ", wrong.Take(12)));
+        Check("the four rows' words are on nothing else and nothing is on them, in every language", wrong.Count == 0, wrong.Count == 0 ? "none" : string.Join("; ", wrong.Take(12)));
 
         // On screens of other shapes: ours are on the screen wherever the game's own are.
         CanvasScaler scaler = page.GetComponentInParent<Canvas>().rootCanvas.GetComponent<CanvasScaler>();
@@ -336,6 +351,6 @@ internal sealed partial class Runner
             UnityEngine.Screen.SetResolution(width, height, mode);
         }
         yield return new WaitForSecondsRealtime(0.8f);
-        Check("the three rows are on screens of every shape", lost.Count == 0 && UnityEngine.Screen.width == width && UnityEngine.Screen.height == height, string.Join("; ", sizes));
+        Check("the four rows are on screens of every shape", lost.Count == 0 && UnityEngine.Screen.width == width && UnityEngine.Screen.height == height, string.Join("; ", sizes));
     }
 }

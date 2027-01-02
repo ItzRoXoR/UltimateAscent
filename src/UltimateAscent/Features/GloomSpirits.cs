@@ -15,7 +15,8 @@ namespace UltimateAscent.Features;
 /// It circles them for 3-4 s, one way round or the other, and chills them by 2.5 for every second of that. It spins the
 /// scout round along with it, look and body, and flings them from side to side through the air (<see cref="SpiritFlight"/>),
 /// so that they can tell neither which way they face at the end nor where they are. White fog closes in on them from halfway
-/// on: until 6 s after the spirit is gone, their player sees no farther than 2 m, or 4 m with a light close by.
+/// on, until their player sees no farther than 2 m, or 4 m with a light close by; 1.5 s after they are back on their feet
+/// it is gone (the user, 2027-01-02). A Cure-All clears it (<see cref="BlindnessCures"/>).
 /// The first check comes at a random moment of the first 30 s a scout spends in the sleepy fog, so the spirits do not come
 /// for everyone at once. From then on they find that scout out of the fog too, anywhere in this Gloom (the user, 2026-12-25).
 /// Where a lit bell tower, Faerie Lantern or stove protects them, the time stands still. Whoever has reached the stairs up to
@@ -56,8 +57,7 @@ internal static class GloomSpirits
     /// <summary>The cold that lands on the bar for every second of it.</summary>
     internal const float ColdPerSecond = 0.025f;
 
-    /// <summary>For so long after it has disappeared, their player sees only so far: white fog all around, on nobody else's screen.</summary>
-    internal const float BlindSeconds = 6f;
+    /// <summary>As it puts them down, their player sees only so far: white fog all around, on nobody else's screen.</summary>
     internal const float BlindSight = 2f;
 
     /// <summary>And so far with a lit lamp, a burning fire or a glowing scout close by, the same ones and as close as in the upper fog (the user, 2026-12-25).</summary>
@@ -66,9 +66,14 @@ internal static class GloomSpirits
     /// <summary>How quickly the sight widens and narrows with it (metres a second).</summary>
     private const float LampPace = 2.5f;
 
-    /// <summary>It closes in from this distance from halfway through the spirit's circling to its end, and clears within this time.</summary>
+    /// <summary>
+    /// It closes in from this distance from halfway through the spirit's circling to its end. So long after the scout is back on
+    /// their feet it is gone, and it clears within the last part of that (seconds; the user, 2027-01-02: whole for 6 s after the
+    /// spirit had gone, and 0.8 s to clear, until 1.7.4).
+    /// </summary>
     private const float BlindFrom = 15f;
-    internal const float BlindClears = 0.8f;
+    internal const float BlindAfter = 1.5f;
+    internal const float BlindClears = 0.5f;
 
     /// <summary>The game's spirits are white with a breath of colour. These show theirs: pink, yellow, green, blue, violet.</summary>
     internal static readonly Color[] Colours =
@@ -127,8 +132,12 @@ internal static class GloomSpirits
     private static int prepared;
     private static float preparing;
 
-    /// <summary>This player's scout has been in the air with one and has not come to stand since: a fall does not hurt them.</summary>
+    /// <summary>This player's scout has been in the air with one and has not come to stand since: a fall does not hurt them, and the white fog stays.</summary>
     private static bool softly;
+
+    /// <summary>They stand once they have been on their feet for so long since it let go of them, all in all (seconds).</summary>
+    private const float StandsWithin = 0.2f;
+    private static float stood;
 
     /// <summary>So long after leaving the ground a landing is no fall yet for the game (seconds).</summary>
     private const float NoFall = 0.45f;
@@ -145,6 +154,7 @@ internal static class GloomSpirits
         Blind = BlindUntil = preparing = 0f;
         Sees = BlindSight;
         prepared = 0;
+        stood = 0f;
         softly = false;
         if (look != null)
         {
@@ -190,6 +200,19 @@ internal static class GloomSpirits
         return view != null && view.OwnerActorNr == Net.Sender && view.TryGetComponent(out Character scout) ? scout : null;
     }
 
+    /// <summary>
+    /// The white fog clears from this player's eyes, as quickly as it does by itself, and a spirit that is still with them
+    /// brings no more of it, though it goes on circling, chilling and spinning them.
+    /// </summary>
+    internal static void ClearWhiteFog()
+    {
+        BlindUntil = 0f;
+        for (int i = 0; i < Around.Count; i++)
+        {
+            Around[i].Cured |= Rules.Owns(Around[i].Scout);
+        }
+    }
+
     /// <summary>Whether one is with this scout right now, until it has faded away.</summary>
     private static bool With(Character scout)
     {
@@ -223,7 +246,7 @@ internal static class GloomSpirits
         Blind = Mathf.MoveTowards(Blind, blind ? 1f : 0f, Time.deltaTime / (blind ? BlindCloses : BlindClears));
         Sees = Blind > 0f && scout != null ? Mathf.MoveTowards(Sees, Mathf.Lerp(BlindSight, LampSight, GloomUpperFog.Light(scout.Center)), LampPace * Time.deltaTime) : BlindSight;
         Softly(scout);
-        if (!On)
+        if (!On || FastForward.On)
         {
             return;
         }
@@ -247,16 +270,22 @@ internal static class GloomSpirits
         }
     }
 
-    /// <summary>However they come down from their flight, put down or dropped, it is no fall.</summary>
+    /// <summary>
+    /// However they come down from their flight, put down or dropped, it is no fall. (Knocked down or passed out they are limp:
+    /// any part of them that touches a ledge on the way counts as the ground for the game, and they tumble on.)
+    /// </summary>
     private static void Softly(Character scout)
     {
         bool flies = scout != null && Carries(scout);
-        softly = flies || (softly && scout != null && !scout.data.isGrounded && !scout.data.isClimbingAnything && !scout.data.dead);
+        stood = flies ? 0f : OnTheirFeet(scout) ? stood + Time.deltaTime : stood;
+        softly = flies || (softly && scout != null && stood < StandsWithin && !scout.data.isClimbingAnything && scout.data.carrier == null && !scout.data.dead);
         if (softly)
         {
             scout.data.sinceGrounded = Mathf.Min(scout.data.sinceGrounded, NoFall);
         }
     }
+
+    private static bool OnTheirFeet(Character scout) => scout != null && scout.data.isGrounded && scout.data.fullyConscious && scout.data.fallSeconds <= 0f;
 
     /// <summary>What they need is made as the scouts come into the Gloom, a bit at a time, not as the first one appears: that would make the game stutter.</summary>
     private static void Prepare()
@@ -442,6 +471,9 @@ internal static class GloomSpirits
         /// <summary>The flight it has its scout on, until it puts them down (or lets go of them); none where there is no room.</summary>
         internal SpiritFlight Flight { get; private set; }
 
+        /// <summary>Its scout has been cured since it came: it does not blind them any more.</summary>
+        internal bool Cured;
+
         /// <summary>Where the tip of its face is, the middle of its head, and the end of its tail.</summary>
         internal Vector3 Face => points[0];
         internal Vector3 Head => points[3];
@@ -561,10 +593,11 @@ internal static class GloomSpirits
             {
                 ExactStatus.Add(Scout.refs.afflictions, CharacterAfflictions.STATUSTYPE.Cold, ColdPerSecond * (Mathf.Min(Age, Seconds) - before), "spirit");
             }
-            if (Rules.Owns(Scout) && Age > Seconds / 2f)
+            // Until they stand again: as it puts them down, or as they land, should it have let go of them before (at the latest as it has faded away).
+            if (Rules.Owns(Scout) && Age > Seconds / 2f && (Age < Seconds || (softly && !OnTheirFeet(Scout))) && !Cured)
             {
                 BlindCloses = Mathf.Max(0.1f, Seconds / 2f);
-                BlindUntil = Time.time + Seconds + LeaveSeconds - Age + BlindSeconds;
+                BlindUntil = Time.time + Mathf.Max(0f, Seconds - Age) + BlindAfter - BlindClears;
             }
             if (Age >= Seconds + LeaveSeconds)
             {

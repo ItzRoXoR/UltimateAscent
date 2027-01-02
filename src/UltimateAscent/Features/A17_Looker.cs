@@ -174,7 +174,7 @@ internal static class A17_Looker
     private static bool Watched(Looker looker, Transform eye)
     {
         Character local = Character.localCharacter;
-        if (local == null || local.data.dead || !local.data.fullyConscious || looker.guy == null || !looker.guy.activeInHierarchy ||
+        if (local == null || local.data.dead || !local.data.fullyConscious || FastForwardHold.Hidden(local) || looker.guy == null || !looker.guy.activeInHierarchy ||
             looker.anim == null || !looker.anim.GetBool("IsActive") || !Eyes(looker, out Vector3 eyes))
         {
             return false;

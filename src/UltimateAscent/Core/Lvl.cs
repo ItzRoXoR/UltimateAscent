@@ -46,8 +46,10 @@ internal static class Lvl
     internal const int NadirGravity = 18;
     // New: the Nadir's rising ghosts petrify twice as fast.
     internal const int NadirGhosts = 18;
-    // More Ascents (extended): no revive statues; 15 starting curse, 15 curse per revive, revives keep petrification.
+    // More Ascents (extended): no revive statues; 15 curse per revive, revives keep petrification.
     internal const int NoReviveStatues = 19;
+    // New: an unconscious scout's death timer runs twice as fast.
+    internal const int DeathTimer = 19;
     // More Ascents: Bing Bong calls upon an evil force if not given attention.
     internal const int BingBong = 20;
     // 13DDA: suitcases are painful.
@@ -58,6 +60,8 @@ internal static class Lvl
     internal const int HotSun = 23;
     // More Ascents: going unconscious is instant death.
     internal const int NoUnconscious = 24;
+    // More Ascents (19 there): scouts start with more curse.
+    internal const int StartingCurse = 24;
     // 13DDA: all weather everywhere (TFA Apocalypse: TFA's own weather, plus tornadoes).
     internal const int AllWeather = 25;
 }

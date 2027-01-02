@@ -13,10 +13,11 @@ namespace UltimateAscent.Features;
 /// up to the Caldera and the Gloom (from there on it is the game's sun again), and whatever you hold up
 /// to shield yourself from it is roasted.
 /// <list type="bullet">
-/// <item>Standing in direct sunlight adds 2 heat a second (the Mesa keeps its own, stronger sun). Sunscreen
+/// <item>Standing in direct sunlight adds 2.5 heat every 1.5 seconds (the Mesa keeps its own, stronger sun). Sunscreen
 /// still protects, though from ascent 15 a quarter of the heat gets through (<see cref="A14_Items"/>).
 /// In the Alpine the sun does nothing at all; its nights are long instead
 /// (<see cref="A18_AlpineNights"/>).</item>
+/// <item>Every shade a player sees keeps it off, that of leaves and one that reaches only the feet too (<see cref="DrawnShade"/>).</item>
 /// <item>Whatever you shield yourself with against direct sunlight protects you, but takes the sun
 /// instead: an open parasol, a glider held overhead, or any held item that blocks the sun. Only
 /// items in that use roast; anything else you carry is safe. From ascent 18 this happens in the
@@ -40,8 +41,8 @@ namespace UltimateAscent.Features;
 /// </summary>
 internal static class A23_HotSun
 {
-    /// <summary>The scorching sun's heat a second, as it lands on the bar.</summary>
-    internal const float HeatPerSecond = 0.02f;
+    /// <summary>The scorching sun's heat a second, as it lands on the bar: a step of it (2.5) every 1.5 s.</summary>
+    internal const float HeatPerSecond = 0.025f / 1.5f;
 
     /// <summary>Ascent 23's scorching sun applies where the scouts are: on, and not yet at the Caldera or the Gloom.</summary>
     internal static bool ScorchingHere => Rules.Enabled(Lvl.HotSun) && A09_FogAndKiln.BeforeTheVolcano;
@@ -119,6 +120,7 @@ internal static class A23_HotSun
         waking = null;
         wakingEyes = null;
         shadeAt = float.NegativeInfinity;
+        DrawnShade.Reset();
     }
 
     /// <summary>What stands between the sun and the local scout, the scout's own body included (for this sun and the Mesa's: a ray over a thousand metres).</summary>
@@ -174,7 +176,7 @@ internal static class A23_HotSun
         }
         if (local != null && local.data != null && !local.data.dead && !local.inAirport && Map.Ready && !Map.InAlpine &&
             DayNightManager.instance != null && DayNightManager.instance.sun != null && !Compat.Tfa.WeatherRunning && !A18_ExtremeWeather.SnowstormHidesSun
-            && !Compat.Tfa.Spares(local))
+            && !Compat.Tfa.Spares(local) && !FastForward.On)
         {
             float intensity = DayNightManager.instance.sun.intensity;
             bool scorching = ScorchingHere && intensity > 1f;
@@ -208,8 +210,8 @@ internal static class A23_HotSun
 
     /// <summary>
     /// Applies the sun to the local scout; returns the held item that is roasting, if any. The scout
-    /// is only heated by ascent 23's scorching sun, at <paramref name="heat"/> of its strength (Hot Mode's is half;
-    /// the Mesa's own sun heats by itself).
+    /// is only heated by ascent 23's scorching sun or Hot Mode's, by <paramref name="heat"/> a second (the Mesa's
+    /// own sun heats by itself).
     /// </summary>
     private static Item Sunbathe(Character local, float heat)
     {
@@ -217,7 +219,9 @@ internal static class A23_HotSun
         RaycastHit hit = Shade(local);
         bool blockedByHeld = hit.transform != null && held != null && hit.transform.GetComponentInParent<Item>() == held;
         bool inSunlight = hit.transform == null || hit.transform.root == local.transform.root || blockedByHeld;
-        if (!inSunlight)
+        // (Asked in the shade of something solid as well: what it sees is fresh then, for the step from there into the shade of leaves.)
+        bool covered = DrawnShade.Covers(local);
+        if (!inSunlight || covered)
         {
             return null;
         }

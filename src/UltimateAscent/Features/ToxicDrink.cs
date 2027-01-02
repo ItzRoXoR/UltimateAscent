@@ -449,7 +449,7 @@ internal static class ToxicDrink
             float due = dose.total * Mathf.Clamp01(elapsed / PoisonSeconds);
             if (due > dose.given)
             {
-                ExactStatus.Add(local.refs.afflictions, CharacterAfflictions.STATUSTYPE.Poison, due - dose.given, PoisonSource);
+                FastForwardHold.FromWithin(local.refs.afflictions, CharacterAfflictions.STATUSTYPE.Poison, due - dose.given, PoisonSource);
                 dose.given = due;
             }
             if (elapsed >= PoisonSeconds)

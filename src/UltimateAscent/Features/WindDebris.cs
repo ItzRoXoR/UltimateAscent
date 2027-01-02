@@ -846,9 +846,9 @@ internal static partial class WindDebris
             }
             if (!piece.harmless && !scout.data.dead && Touches(piece.at, piece.at + step, (needle ? NeedleReach : PieceReach) * bodySize, out Vector3 point))
             {
-                if (wind == null || wind.windPlayerFactor < ExposedFrom)
+                if (wind == null || wind.windPlayerFactor < ExposedFrom || FastForward.On)
                 {
-                    // Sheltered: it passes them by.
+                    // Sheltered, or held by the campfire while time is fast-forwarded: it passes them by.
                     piece.harmless = true;
                 }
                 else

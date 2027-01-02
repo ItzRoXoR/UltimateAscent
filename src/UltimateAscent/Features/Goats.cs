@@ -18,7 +18,7 @@ namespace UltimateAscent.Features;
 /// walk to the next, so they cross their range; surer on it than the Roots'
 /// beetles: they walk slopes up to 80 degrees, up or down, and leap from foothold to foothold, up to 3.5 m up, 6 m down
 /// and 8 m forward (across a gap that wide), so they come down the cliffs they climb, ledge by ledge. They never leave the Alps: they stop where
-/// the Alps' ground ends, and do not go for a scout beyond it.</item>
+/// the Alps' ground ends, and do not go for a scout beyond it. It is the same with the 40 m round a campfire.</item>
 /// <item>Once a scout is within 20 m (and in sight) a goat decides whether to charge them, and again every 20 s while one
 /// is: three times in four it goes on grazing; the fourth it bleats, lowers its head, paws the ground for a second and
 /// charges (7 m/s; a sprinting scout makes 5.2), turning after the scout, but running straight on in its last 5 m. Its
@@ -119,9 +119,13 @@ internal static class Goats
     internal const float MaxLeapAcross = 8f;
 
     // Where they live.
-    /// <summary>Spots for the goats: ground in the Alps no steeper than this, this far from the campfires, groups this far apart.</summary>
+    /// <summary>
+    /// Spots for the goats: ground in the Alps no steeper than this, not within 40 m of a campfire, this far (on the level)
+    /// from either end of the way through them (in some climbs that is not a campfire but where the scouts wake, or the
+    /// peak), groups this far apart.
+    /// </summary>
     private const float SpotSlope = 30f;
-    private const float AwayFromCampfires = 25f;
+    private const float AwayFromEnds = 25f;
     private const float GroupsApart = 25f;
     private const int SpotTries = 2500;
     /// <summary>How far to either side of the line from the Alps' first campfire to their last spots are looked for.</summary>
@@ -242,6 +246,7 @@ internal static class Goats
     {
         List<PhotonView> spawned = new List<PhotonView>();
         Physics.SyncTransforms();
+        NewMobs.LookForCampfires();
         List<int> groups = new List<int>();
         int more = NewMobs.More(MaxGoats, segment);
         for (int count = 0; count < MaxGoats + more;)
@@ -281,8 +286,8 @@ internal static class Goats
     }
 
     /// <summary>
-    /// Where the groups live: open ground in the Alps (no steeper than 30 degrees, room to stand, not in water), away from
-    /// the campfires, found along the way from the Alps' first campfire to their last; seven in ten of the goats on the
+    /// Where the groups live: open ground in the Alps (no steeper than 30 degrees, room to stand, not in water), 40 m or more
+    /// from the campfires, found along the way from the Alps' first campfire to their last; seven in ten of the goats on the
     /// mountain, spread up its height (on its ledges under other rock too), the rest on the snowfield before it, spread
     /// along it, 25 m or more from the others, the second of a pair a couple of metres from the first. So many of them are
     /// what a larger block has more of (see <see cref="NewMobs.More"/>).
@@ -310,7 +315,7 @@ internal static class Goats
             if (!first && !OnTheMountain(hit.point)
                 || Vector3.Angle(hit.normal, Vector3.up) > SpotSlope
                 || !Map.TryGetBiome(hit.collider, out Biome.BiomeType biome) || biome != Biome.BiomeType.Alpine
-                || Flat(hit.point, a) < AwayFromCampfires || Flat(hit.point, b) < AwayFromCampfires
+                || NewMobs.ByCampfire(hit.point) || Flat(hit.point, a) < AwayFromEnds || Flat(hit.point, b) < AwayFromEnds
                 || !Goat.RoomAt(hit.point) || !LevelAround(hit.point) || GroundItems.InWater(hit.point, water)
                 || OnTheMountain(hit.point) && !NewMobs.InTheOpen(hit.point))
             {
@@ -1827,7 +1832,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         }
     }
 
-    /// <summary>The nearest scout within its notice, in sight, in the Alps.</summary>
+    /// <summary>The nearest scout within its notice, in sight, in the Alps and not by a campfire.</summary>
     private Character Noticed()
     {
         Character best = null;
@@ -1835,7 +1840,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         Vector3 eye = feet + Vector3.up * EyeHeight;
         foreach (Character scout in Character.AllCharacters)
         {
-            if (!Fit(scout) || OutOfAlps(scout))
+            if (!Fit(scout) || NewMobs.ByCampfire(scout.Center) || OutOfAlps(scout))
             {
                 continue;
             }
@@ -1852,7 +1857,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
     /// <summary>A scout it can go for: awake and about, not in the middle of a warp.</summary>
     private static bool Fit(Character scout)
     {
-        return scout != null && !scout.isBot && !scout.data.dead && scout.data.fullyConscious && !scout.warping;
+        return scout != null && !scout.isBot && !scout.data.dead && scout.data.fullyConscious && !scout.warping && !FastForwardHold.Hidden(scout);
     }
 
     private bool SomeoneWithin(float range)
@@ -1983,16 +1988,16 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
 
     /// <summary>
     /// Ground it could rest on along the line straight down through a point, from this far above it to this far below:
-    /// the Alps', not too steep, room for its body, not under the map. Every such ground on the line counts (a ledge under another, the foot
+    /// the Alps', not by a campfire, not too steep, room for its body, not under the map. Every such ground on the line counts (a ledge under another, the foot
     /// of a cliff below its top) and one is taken at random: the first from above alone would always send it up.
     /// </summary>
-    private static bool RestingAt(Vector3 probe, float above, float below, out Vector3 at)
+    private bool RestingAt(Vector3 probe, float above, float below, out Vector3 at)
     {
         at = probe;
         List<Vector3> rests = new List<Vector3>();
         foreach (RaycastHit hit in Surfaces(probe + Vector3.up * above, above + below))
         {
-            if (hit.normal.y >= RestNormal && !Foreign(hit.collider) && RoomAt(hit.point) && !NewMobs.UnderTheMap(hit.point))
+            if (hit.normal.y >= RestNormal && !NewMobs.ToCampfire(feet, hit.point) && !Foreign(hit.collider) && RoomAt(hit.point) && !NewMobs.UnderTheMap(hit.point))
             {
                 rests.Add(hit.point);
             }
@@ -2076,7 +2081,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
             GiveUpRoam();
             return;
         }
-        if (Walk(roamTo, Goats.WalkSpeed, RoamTurn, false))
+        if (Walk(NewMobs.RoundCampfires(feet, roamTo), Goats.WalkSpeed, RoamTurn, false))
         {
             return;
         }
@@ -2163,9 +2168,9 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         if (!Step(Forward, pace * dt, out RaycastHit ground, out string stop))
         {
             speedNow = 0f;
-            if (!charging && (stop == "a wall ahead" || stop == "the edge of the Alps") && off > 5f)
+            if (!charging && (stop == "a wall ahead" || stop == "the edge of the Alps" || stop == "a campfire") && off > 5f)
             {
-                // Its head right by something it cannot climb, or at the edge of the Alps: it turns on the spot first.
+                // Its head right by something it cannot climb, or at the edge of the Alps or of a campfire's 40 m: it turns on the spot first.
                 return true;
             }
             LastStop = stop;
@@ -2216,6 +2221,11 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
                 stop = "the edge of the Alps";
                 return false;
             }
+            if (NewMobs.ToCampfire(feet, ahead.point))
+            {
+                stop = "a campfire";
+                return false;
+            }
             return Room(ahead.point, ahead.normal, out stop);
         }
         Vector3 probe = feet + along * step;
@@ -2231,6 +2241,12 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
             {
                 // Another biome's ground: it keeps to the Alps.
                 stop = "the edge of the Alps";
+                return false;
+            }
+            if (NewMobs.ToCampfire(feet, ground.point))
+            {
+                // Within 40 m of a campfire, where goats do not go.
+                stop = "a campfire";
                 return false;
             }
             if (!slopeAhead && !HeadRoom(ground.point, ground.normal, along))
@@ -2269,11 +2285,11 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         return Physics.Raycast(scout.Center, Vector3.down, out RaycastHit under, 4f, HelperFunctions.terrainMapMask) && Foreign(under.collider);
     }
 
-    /// <summary>A slope it can climb ahead of it, in reach of its front legs (at their height), steeper than where it stands, in the Alps.</summary>
+    /// <summary>A slope it can climb ahead of it, in reach of its front legs (at their height), steeper than where it stands, in the Alps and not by a campfire.</summary>
     private bool SlopeAhead(Vector3 at, Vector3 up, Vector3 along, out RaycastHit face)
     {
         return Physics.Raycast(at + up * 0.35f, along, out face, 0.9f, HelperFunctions.terrainMapMask)
-            && face.normal.y >= WalkNormal && Vector3.Angle(face.normal, up) > 20f && !LeavesAlps(face.collider, face.point);
+            && face.normal.y >= WalkNormal && Vector3.Angle(face.normal, up) > 20f && !LeavesAlps(face.collider, face.point) && !NewMobs.ToCampfire(feet, face.point);
     }
 
     /// <summary>Room for its chest and head ahead of it, standing there (from its chest to its snout, a hand's breadth round).</summary>
@@ -2328,7 +2344,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         float now = Distance3(feet, goal);
         Vector3 ahead = toGoal.sqrMagnitude > 0.01f ? toGoal.normalized : Forward;
         float best = float.MaxValue;
-        int tried = 0, noGround = 0, outOfReach = 0, tooSteep = 0, otherBiome = 0, noRoom = 0, scout = 0, noNearer = 0, underMap = 0, inTheWay = 0;
+        int tried = 0, noGround = 0, outOfReach = 0, tooSteep = 0, otherBiome = 0, byCampfire = 0, noRoom = 0, scout = 0, noNearer = 0, underMap = 0, inTheWay = 0;
         List<Vector3> probes = new List<Vector3>();
         if (toGoal.magnitude <= Goats.MaxLeapAcross)
         {
@@ -2369,6 +2385,11 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
                     otherBiome++;
                     continue;
                 }
+                if (NewMobs.ToCampfire(feet, hit.point))
+                {
+                    byCampfire++;
+                    continue;
+                }
                 if (!RoomAt(hit.point))
                 {
                     noRoom++;
@@ -2406,7 +2427,7 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
             }
         }
         LeapReport = $"from {feet:F1} towards {goal:F1} ({now:0.0} m): {tried} footholds tried; no ground {noGround}, out of reach {outOfReach}, too steep {tooSteep}, "
-            + $"another biome's {otherBiome}, no room {noRoom}, "
+            + $"another biome's {otherBiome}, by a campfire {byCampfire}, no room {noRoom}, "
             + $"a scout there {scout}, no nearer {noNearer}, under the map {underMap}, something in the way {inTheWay}; {(best < float.MaxValue ? $"leaps to {landing:F1}" : "no leap")}";
         return best < float.MaxValue;
     }
@@ -2414,10 +2435,11 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
     /// <summary>For the tests: how its last look for a foothold to leap to went.</summary>
     internal string LeapReport { get; private set; } = "";
 
-    /// <summary>Nothing solid where its body or its head goes along the leap.</summary>
+    /// <summary>Nothing solid where its body or its head goes along the leap, and no campfire within 40 m of its way.</summary>
     private static bool ArcClear(Vector3 from, Vector3 to)
     {
         Arc(from, to, out float peak, out float seconds);
+        bool near = NewMobs.ByCampfire(from);
         Vector3 way = to - from;
         way.y = 0f;
         way = way.sqrMagnitude > 1e-4f ? way.normalized : Vector3.forward;
@@ -2426,6 +2448,10 @@ internal sealed class Goat : MonoBehaviourPun, IPunObservable
         for (int i = 1; i <= 8; i++)
         {
             Vector3 point = ArcPoint(from, to, peak, seconds, seconds * i / 8f);
+            if (!near && NewMobs.ByCampfire(point))
+            {
+                return false;
+            }
             // Its head too: rising, its nose is up (the head higher and nearer); coming down, level again.
             float rising = i <= 4 ? 1f : 0f;
             Vector3 body = point + Vector3.up * BodyLift;

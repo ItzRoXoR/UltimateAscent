@@ -114,7 +114,7 @@ internal sealed partial class Runner
                 yield return new WaitForSeconds(1f);
                 float pace = (local.data.deathTimer - timer0) / (Time.time - t0);
                 bool stillFast = !local.HasMeaningfulTempStatuses() && local.NobodyIsAlive();
-                float scout = fast && stillFast ? 1f / 10f : 1f / 60f;
+                float scout = (fast && stillFast ? 1f / 10f : 1f / 60f) * (UltimateAscent.Core.Rules.Enabled(UltimateAscent.Core.Lvl.DeathTimer) ? UltimateAscent.Features.A19_NoReviveStatues.DeathTimerPace : 1f);
                 Check("a knocked-out skeleton's death timer runs twice as fast as a scout's (every ascent)",
                     fast == stillFast && Mathf.Abs(pace / scout - SkeletonFixes.DeathTimerPace) < 0.2f,
                     $"{pace * 100f:0.00}% a second; a scout's now {scout * 100f:0.00}% (nobody else up and the bar full without passing statuses: {fast}, then {stillFast}): x{pace / scout:0.00}");

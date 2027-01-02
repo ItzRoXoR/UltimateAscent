@@ -184,10 +184,7 @@ internal sealed partial class Runner
             yield return WithoutTheGhost(6f, () => GloomSpirits.Around.Count == 0);
             lagEvents.Add(($"spirit {number} circles", "a spirit circles its scout", began, FrameBook.Now - began - 0.05f));
             lagEvents.Add(($"spirit {number} goes", "a spirit goes", FrameBook.Now - 0.05f, 0.6f));
-            yield return WithoutTheGhost(0.6f);
-            began = FrameBook.Now;
-            yield return WithoutTheGhost(9f, () => GloomSpirits.Blind <= 0f);
-            lagEvents.Add(($"the white fog after spirit {number}", "the white fog it leaves", began, FrameBook.Now - began));
+            yield return WithoutTheGhost(1.5f);
         }
         FrameBook.Leave();
         Info("lag: the spirits", $"the scout at {Local.Center:F0}, in the fog {Local.Center.y < surface}; {GloomSpirits.Around.Count} still about");

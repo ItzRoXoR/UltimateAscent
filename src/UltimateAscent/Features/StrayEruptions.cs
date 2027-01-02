@@ -39,6 +39,9 @@ internal static class StrayEruptions
     private const float EveryTo = 20f;
     private const float Overlap = 4f;
 
+    /// <summary>None in the first seconds after the scouts wake up.</summary>
+    private const float CalmAtFirst = 30f;
+
     /// <summary>No campfire this close (along the ground).</summary>
     internal const float KeepClear = CalderaPathEruptions.KeepClear;
 
@@ -154,12 +157,12 @@ internal static class StrayEruptions
     {
         get
         {
-            if (Held || LoadingScreenHandler.loading || !Map.Ready || A25_AllWeather.Excluded || Map.Ending)
+            if (Held || FastForward.On || LoadingScreenHandler.loading || !Map.Ready || A25_AllWeather.Excluded || Map.Ending)
             {
                 return false;
             }
             Place place = Map.CurrentPlace;
-            return place != Place.Caldera && place != Place.Nadir && place != Place.Unknown && !WeatherGrace.Blocking
+            return place != Place.Caldera && place != Place.Nadir && place != Place.Unknown && !WeatherGrace.Within(CalmAtFirst)
                 && !Compat.Tfa.WeatherRunning && !Compat.Tfa.RestPaused && !Compat.Tfa.FreezeHolds;
         }
     }

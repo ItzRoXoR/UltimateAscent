@@ -5,8 +5,8 @@ using UnityEngine;
 namespace UltimateAscent.Core;
 
 /// <summary>
-/// Options that must be identical for everyone: the switches of ascents 8-25, of the hot campfires and of the cold
-/// nights (config section "Ascents"), the new items (section "Items") and the new mobs (section "Mobs"). The host's config wins and is
+/// Options that must be identical for everyone: the switches of ascents 8-25, of the hot campfires, of the cold nights
+/// and of fast-forwarding time at campfires (config section "Ascents"), the new items (section "Items") and the new mobs (section "Mobs"). The host's config wins and is
 /// published as a room property; clients read it.
 /// </summary>
 internal static class HostOptions
@@ -30,6 +30,9 @@ internal static class HostOptions
 
     /// <summary>Set when the hot campfires (ascent 17's charring) are switched off (missing: they char).</summary>
     private const int HotCampfiresOff = NewMobsOff << 1;
+
+    /// <summary>Set when time cannot be fast-forwarded at campfires (missing: it can).</summary>
+    private const int FastForwardOff = HotCampfiresOff << 1;
 
     private static int cachedMask;
     private static int cachedFrame = -1;
@@ -58,6 +61,9 @@ internal static class HostOptions
 
     /// <summary>Campfires are extremely hot from ascent 17 (cooking chars), unless the host switched it off.</summary>
     internal static bool HotCampfiresOn => (Mask & HotCampfiresOff) == 0;
+
+    /// <summary>Time can be fast-forwarded at campfires, unless the host switched it off.</summary>
+    internal static bool FastForwardOn => (Mask & FastForwardOff) == 0;
 
     /// <summary>A switch changed: read them again.</summary>
     internal static void Invalidate()
@@ -119,6 +125,10 @@ internal static class HostOptions
             if (Plugin.HotCampfires != null && !Plugin.HotCampfires.Value)
             {
                 mask |= HotCampfiresOff;
+            }
+            if (Plugin.FastForwardAtFires != null && !Plugin.FastForwardAtFires.Value)
+            {
+                mask |= FastForwardOff;
             }
             return mask;
         }

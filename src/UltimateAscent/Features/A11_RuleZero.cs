@@ -86,18 +86,13 @@ internal static class A11_RuleZero
         wantedId = 0;
     }
 
-    /// <summary>
-    /// He gives up at once, on every player's game. (While a hunt is forced the game lets nothing change his target, so
-    /// telling him "nobody" alone did nothing until the 30 or 70 s were over: the force is ended first, by the game's own
-    /// call with no time left.)
-    /// </summary>
+    /// <summary>He gives up at once, on every player's game.</summary>
     private static void CallOff(Scoutmaster scoutmaster)
     {
         calling = true;
         try
         {
-            scoutmaster.view.RPC("RPCA_SetCurrentTarget", RpcTarget.All, -1, NoTime);
-            scoutmaster.view.RPC("RPCA_SetCurrentTarget", RpcTarget.All, -1, 0f);
+            Fixes.ScoutmasterFixes.GiveUp(scoutmaster);
         }
         finally
         {
@@ -142,7 +137,7 @@ internal static class A11_RuleZero
     }
 
     /// <summary>More than none, as the game asks, and too little to add to its clock: the force ends as it is set.</summary>
-    private const float NoTime = 1e-10f;
+    internal const float NoTime = 1e-10f;
 
     /// <summary>Host only; called every frame.</summary>
     internal static void Tick()

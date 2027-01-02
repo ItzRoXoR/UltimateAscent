@@ -8,9 +8,12 @@ every ascent; custom runs have a switch for each among the Custom Run screen's t
 (half the injury, poison and knockback, knocked down or paralysed half as long) and snakes chase a third
 slower. Seven in ten of the crabs live on the climb itself (the cliff up to the campfire, spread all the way up it,
 halfway up too), the rest on the way to it; of the ground snakes eight in ten and of the goats seven in ten live on
-the mountain, spread evenly from its foot to its top. In True Final Ascent's Builder a block made larger has twice as
-many of each (see [compatibility](compatibility.md)). *Beach:* **crabs**, 25 small red ones along the beach and up its
-cliff, crawl around at 1 m/s from spot to spot and
+the mountain, spread evenly from its foot to its top. All three stay at least 40 m away from the map's campfires, lit or
+not: none lives nearer, one on its way past a fire goes round it, and one that's after you stops there and gives up as
+soon as you're that near to a fire yourself (a Portable Stove is no campfire, nor is the plane's burning wing where you
+wake up). One that ends up nearer all the same, like a crab you carried there and dropped, leaves you alone and makes
+off. In True Final Ascent's Builder a block made larger has twice as many of each (see [compatibility](compatibility.md)).
+*Beach:* **crabs**, 25 small red ones along the beach and up its cliff, crawl around at 1 m/s from spot to spot and
 chase any scout within 2 m for at least 6 s (but leave one who is down alone, and for their first 5 s back on
 their feet): a pinch deals 10 injury and knocks what you hold out of your
 hands; you can pick one up (into your hands only: it pinches you and drops) or cook it into a crab leg you can

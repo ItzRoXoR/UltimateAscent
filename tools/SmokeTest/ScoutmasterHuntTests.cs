@@ -35,8 +35,9 @@ internal sealed partial class Runner
             }
         }
 
-        internal void Put(Vector3 at)
+        internal void Put(Vector3 at, Character scout = null)
         {
+            Scout = scout ?? Scout;
             place = at;
             foreach (Bodypart part in Scout.refs.ragdoll.partList)
             {
@@ -81,6 +82,11 @@ internal sealed partial class Runner
         yield return null;
         yield return null;
         mind.enabled = false;
+        // (Nothing of the zombie is left in it: it does not hear of falls and faints, and the game's keeper of zombies does not put it away.
+        // Dead, a body held still as these are is thrown farther and farther by the game, until it is nowhere and so "far from everybody".)
+        GlobalEvents.OnCharacterFell -= mind.TestCharacterFell;
+        GlobalEvents.OnCharacterPassedOut -= mind.TestCharacterPassedOut;
+        ZombieManager.Instance.DeRegisterZombie(mind);
         made.Scout = body.GetComponent<Character>();
         foreach (Bodypart part in made.Scout.refs.ragdoll.partList)
         {

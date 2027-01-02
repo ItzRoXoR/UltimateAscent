@@ -101,6 +101,12 @@ On every ascent (and below 9), the mod fixes these bugs and exploits of the game
   beside the plant, and it still held you and poisoned you every second, 10 m up and more. Now it lets go once your chest
   is more than 2.5 m above its mouth, about 3 m off the ground. Struggling doesn't lift you that high, so on the ground it
   holds you as before. The clown chest's fly trap (ascent 21) lets go the same way.
+* **The sun** doesn't burn you in any shadow you can stand in: in the Mesa on every ascent, and elsewhere with Hot
+  Mode or from ascent 23 on. The game only asks whether something solid stands between the sun and your chest. So you
+  burned in the shadows of leaves and vines, and where a shadow covered the ground and your legs but not your chest.
+  Now the mod looks at the shadows as they are drawn: you're safe with about half of the ground right around your
+  feet, or half of your body, in one. Your own shadow doesn't count, nor do those much narrower than you. With shadows
+  turned off in the settings you're safe where they would be.
 * **Lava** gives no stamina (a lava pillar's had 10 for a scout it bounced off); it stays climbable.
 * **Dynamite** explodes once. **Balloons** pop on lava and in an explosion that reaches them.
 * A cooked **Anti-Zooka**'s bubble over another lifts you once, not enormously high.
@@ -111,9 +117,23 @@ On every ascent (and below 9), the mod fixes these bugs and exploits of the game
   slots that they could not hold, while on their own game it stood on the statue again. They could go on taking it as
   often as they liked, and the next ones were real. The same went for whatever else the map holds ready to be picked up,
   like Napberries and piles of snow, and a cactus ball two scouts touched at once came back for everyone.
+* What you put into a **backpack** gets there, even if the backpack changes hands at that very moment. Your game tells the
+  backpack of the item and empties your hand at once. But only the host's game counts, and if someone had just picked that
+  backpack up there, no backpack was left on the ground to take the item, and it was gone for good. The same happened when
+  its wearer was just taking it off, and when two players chose the same slot. Now the item goes into the backpack wherever
+  that is by then, in the slot you chose or in a free one. If there is no room, you have it in your hand again. What you
+  feed a **Jetpack** in such a moment gets into its tank. And what you put into a backpack that its wearer has in their
+  hands is seen in there. The game made it on their back, out of sight, and could mix it up with what was in the next
+  backpack they wore. Only the host's game does all this, so only the host needs the mod for it.
+* What you take out of another player's **backpack** is there only once. If they were just taking the backpack off or into
+  their hands, their game hadn't heard of it yet and sent everyone the contents as it knew them. So you had the item, and
+  it was back in the backpack as well. The same happened when someone took something out just as the backpack was picked
+  up, or as it came off because its wearer died or picked someone up. And a Fannypack that came off that way could leave
+  its contents behind, to be taken out of the next one. Now an item that is out stays out. Here, too, only the host needs
+  the mod.
 * A **skeleton** (the Book of Bones) is knocked out like anyone when their stamina runs out, instead of dying on the
-  spot (even picking up an item could kill one). Knocked out, their death timer runs twice as fast. If health damage is
-  what ran their stamina out, they still die at once.
+  spot (even picking up an item could kill one). Knocked out, their death timer runs twice as fast as a scout's. If health
+  damage is what ran their stamina out, they still die at once.
 * A **checkpoint flag** brings you back with its statuses even if you died invincible (milk, a Shroomberry, a gem).
 * Stuck on a **cactus**, stamina comes back only as it would unstuck (no endless climbing by breaking free).
 * Going limp on a **jumping mushroom**'s bounce (a Chain Launcher's chain run out, playing dead) gives the plain limp
@@ -122,7 +142,18 @@ On every ascent (and below 9), the mod fixes these bugs and exploits of the game
 * The **Scoutmaster** pulls a scout off a piton, a rope or a vine (he shook them forever); his throw never breaks
   off; after it he stays where he is (every other time his own hand dragged him after the scout, off a ledge too); he
   no longer turns round and round under a scout above him. His **Bugle** works for a scout he is already after (it did
-  nothing), and then he stays on them for its whole time, whoever is near.
+  nothing), and then he stays on them for its whole time, whoever is near. And **the darkness he brings** goes with his
+  hunt: it could stay on a player's screen for good when they weren't the host, and a hunt called by his Bugle or a
+  Looker went on past its scout's death, so the screen was dark again after a revival. Now he gives up on a scout who
+  dies, whoever sent him. It also gets darker the nearer he is for everyone now, from 50 m on. Only the host's game worked
+  out how far away he was, so for the others it was fully dark as soon as he was after them.
+* **The dead** keep the ailments they died with. To the game they lie far off the mountain, and so in the rising fog: it
+  gave them cold (poison from ascent 18 on) for as long as they were dead. Nights chilled them too, and ascent 22's
+  injuries went on growing. Without the mod a revival clears all that, but from ascent 15 on a quarter of it stays. Only
+  the curse for a teammate's death still reaches them (ascent 11).
+* **Blindness** (a flash plant's, a ghost's, a shroomberry's, a clown chest's) ends with a **revival**. The game takes it
+  away then, like every other effect, but the glare on the screen has its own clock, and that ran on: whoever died blinded
+  was blind again once revived, for whatever time was left. From ascent 17 on, that can be up to 3 minutes.
 * **The host dropping out** (a crash, a lost connection) no longer costs the others their items. Only the host's game
   makes a dropped item and hands out one picked up, and it takes several seconds (up to a minute if their game has
   frozen) until a host who is gone is noticed and another player takes over. What was dropped in between was lost for

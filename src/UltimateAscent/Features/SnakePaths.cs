@@ -442,7 +442,7 @@ internal sealed partial class Snake
         Vector3 aside = Vector3.Cross(up, dir).normalized * (Mathf.Sin(wave) * wide);
         RaycastHit under = default;
         bool held = !across && Snakes.Meets(at + aside + up * 0.3f, -up, out under, 0.6f + radius, true) && Vector3.Dot(under.normal, up) > 0.3f;
-        held = held && !Snakes.IntoRock(at, under.point + under.normal * radius);
+        held = held && !Snakes.IntoRock(at, under.point + under.normal * radius) && !NewMobs.ByCampfire(under.point + under.normal * radius);
         Vector3 want = held ? under.point + under.normal * radius : at;
         sway = Mathf.MoveTowards(sway, held ? 1f : 0f, Time.deltaTime * (held ? 1f : 8f));
         head = Vector3.MoveTowards(head, want, pace * 2f * Time.deltaTime);
@@ -534,7 +534,7 @@ internal sealed partial class Snake
             && !Climbable(under.collider) && !Foreign(under.collider);
     }
 
-    /// <summary>A plain crawl over the ground from here to the scout, about level: no ledge, no gap, nothing in the way.</summary>
+    /// <summary>A plain crawl over the ground from here to the scout, about level: no ledge, no gap, no campfire, nothing in the way.</summary>
     private bool StraightTo(Vector3 to)
     {
         float far = Flat(head, to);
@@ -548,7 +548,7 @@ internal sealed partial class Snake
         {
             Vector3 over = Vector3.Lerp(head, to, i / (float)steps);
             over.y = at.y + 0.6f;
-            if (!Physics.Raycast(over, Vector3.down, out RaycastHit ground, 1.4f, HelperFunctions.terrainMapMask) || ground.normal.y < Snakes.SteepNormal || Foreign(ground.collider)
+            if (!Physics.Raycast(over, Vector3.down, out RaycastHit ground, 1.4f, HelperFunctions.terrainMapMask) || ground.normal.y < Snakes.SteepNormal || Foreign(ground.collider) || NewMobs.ToCampfire(head, ground.point)
                 || ground.point.y + radius - at.y > StepUp || Physics.Linecast(at + Vector3.up * 0.1f, ground.point + Vector3.up * (radius + 0.1f), HelperFunctions.terrainMapMask))
             {
                 return false;
@@ -836,6 +836,11 @@ internal sealed partial class Snake
 
         private void Open(Place place)
         {
+            if (NewMobs.ToCampfire(snake, place.At))
+            {
+                // Nearer to a campfire than snakes go.
+                return;
+            }
             (int, int, int, int) key = Key(place.At, place.Up);
             if (known.TryGetValue(key, out int there))
             {

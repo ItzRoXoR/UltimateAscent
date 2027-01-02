@@ -121,6 +121,9 @@ internal sealed partial class Runner
     private sealed class FlightLog
     {
         internal float Highest, Farthest, Fastest, OffMost, FellMost, Injured, Behind, Grounded = -1f, GaveUp = -1f;
+
+        /// <summary>At the end of the circling: how much of the white fog there is, and how far one sees in it.</summary>
+        internal float White, Sees;
         internal bool Took;
         internal Vector3 Stood, Ends;
         internal float Down, Up, Side;
@@ -166,6 +169,10 @@ internal sealed partial class Runner
             log.Farthest = Mathf.Max(log.Farthest, Flat(now - log.Stood).magnitude);
             log.FellMost = Mathf.Max(log.FellMost, local.data.fallSeconds);
             float age = Time.time - over + seconds;
+            if (age <= seconds)
+            {
+                (log.White, log.Sees) = (GloomSpirits.Blind, GloomSpirits.Sees);
+            }
             if (!done && happens != null && age >= at)
             {
                 done = true;

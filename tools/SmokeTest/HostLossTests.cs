@@ -42,7 +42,7 @@ internal sealed partial class Runner
         internal static bool Here => PhotonNetwork.CurrentRoom.Players.ContainsKey(Actor) || PhotonNetwork.CurrentRoom.Players.ContainsKey(Next);
 
         private static void Join(int actor) => PhotonNetwork.CurrentRoom.StorePlayer((Photon.Realtime.Player)Activator.CreateInstance(typeof(Photon.Realtime.Player),
-            BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { "Bing Bong", actor, false, new Hashtable { { "UserID", "the test's other player " + actor } } }, null));
+            BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { "Bing Bong", actor, false, new Hashtable { { "UserID", "the test's other player " + actor }, { BoardingPassUi.VersionKey, UltimateAscent.Plugin.Version } } }, null));
 
         /// <summary>They are in the room and are made its host (as when a host hands over: both are here).</summary>
         internal static void Enter(bool withNext = false)
@@ -72,15 +72,27 @@ internal sealed partial class Runner
         internal static void Says(int actor, string kind, params object[] args) => Bring(Net.EventCode, (254, actor), (245, args.Prepend(kind).ToArray()));
 
         /// <summary>The host's game calls something on every game: as it comes from Photon.</summary>
-        internal static void Calls(PhotonView view, string method, params object[] args) => Bring(200, (254, now), (245, Call(view, method, args)));
+        internal static void Calls(PhotonView view, string method, params object[] args) => Bring(200, (254, now), (245, Call(view.ViewID, method, args)));
 
         /// <summary>The other player's game asks something of this one: as it comes from Photon.</summary>
-        internal static void Asks(PhotonView view, string method, params object[] args) => Bring(200, (254, Actor), (245, Call(view, method, args)));
+        internal static void Asks(PhotonView view, string method, params object[] args) => Asks(view.ViewID, method, args);
 
-        /// <summary>As Photon sends it: a call with nothing to say has no entry for that.</summary>
-        private static Hashtable Call(PhotonView view, string method, object[] args)
+        /// <summary>The same by the number of the thing asked, which may be gone by now.</summary>
+        internal static void Asks(int number, string method, params object[] args) => Bring(200, (254, Actor), (245, Call(number, method, args)));
+
+        /// <summary>As Photon sends it: a name in the game's list goes by its place in there, and a call with nothing to say has no entry for that.</summary>
+        private static Hashtable Call(int number, string method, object[] args)
         {
-            Hashtable call = new Hashtable { { (byte)0, view.ViewID }, { (byte)2, PhotonNetwork.ServerTimestamp }, { (byte)3, method } };
+            Hashtable call = new Hashtable { { (byte)0, number }, { (byte)2, PhotonNetwork.ServerTimestamp } };
+            int place = PhotonNetwork.PhotonServerSettings.RpcList.IndexOf(method);
+            if (place >= 0 && place <= byte.MaxValue)
+            {
+                call.Add((byte)5, (byte)place);
+            }
+            else
+            {
+                call.Add((byte)3, method);
+            }
             if (args.Length > 0)
             {
                 call.Add((byte)4, args);

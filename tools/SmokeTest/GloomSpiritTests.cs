@@ -463,7 +463,18 @@ internal sealed partial class Runner
                 List<float> chills = new List<float>(), paces = new List<float>();
                 float looked = local.data.lookValues.x, spun = 0f, body = 0f, fell = 0f, blindAtEnd = -1f, injury = Afflictions.GetCurrentStatus(Status.Injury), seen = float.NaN, age = 0f, slowest = 0f;
                 Vector3 hips = local.GetBodypart(BodypartType.Hip).transform.forward;
-                float began = Time.time - spirit.Age, pictured = -1f;
+                float began = Time.time - spirit.Age, pictured = -1f, stands = -1f, whole = 0f, clear = -1f;
+                // After the circling: when the scout stands again, until when the fog is whole, and when it is gone.
+                void After(bool carried)
+                {
+                    float past = Time.time - began - seconds;
+                    if (past > 0f)
+                    {
+                        stands = stands < 0f && !carried && local.data.isGrounded ? past : stands;
+                        whole = GloomSpirits.Blind >= 1f && GloomSpirits.White.WallShown ? past : whole;
+                        clear = clear < 0f && GloomSpirits.Blind <= 0f ? past : clear;
+                    }
+                }
                 while (spirit != null)
                 {
                     Vector3 now = spirit.Face - view.position, hipsNow = local.GetBodypart(BodypartType.Hip).transform.forward;
@@ -471,6 +482,7 @@ internal sealed partial class Runner
                     hips = hipsNow;
                     fell = Mathf.Max(fell, local.data.fallSeconds);
                     slowest = Mathf.Max(slowest, Time.deltaTime);
+                    After(spirit.Flight != null);
                     if (spirit.Age <= seconds)
                     {
                         spun = local.data.lookValues.x - looked;
@@ -517,21 +529,18 @@ internal sealed partial class Runner
                 float even = lead / seconds;
                 Check($"spirit {i + 1} passes before its player's eyes evenly and always the same way round, however fast it spins them (17)", paces.Count > 60 && paces.All(p => p / even > 0.5f && p / even < 1.5f) && paces.Count(p => Mathf.Abs(p / even - 1f) < 0.1f) > paces.Count * 0.9f,
                     $"{even:0} degrees a second asked, {paces.Min():0} to {paces.Max():0} over {paces.Count} frames, {paces.Count(p => Mathf.Abs(p / even - 1f) >= 0.1f)} of them more than a tenth off");
-                float over = began + seconds, whole = 0f, clear = 0f;
-                while (Time.time < over + 11f && (GloomSpirits.Blind > 0f || whole <= 0f))
+                for (float until = Time.time + 3f; Time.time < until && clear < 0f;)
                 {
-                    whole = GloomSpirits.Blind >= 1f && GloomSpirits.White.WallShown ? Time.time - over : whole;
-                    clear = Time.time - over;
+                    After(false);
                     yield return null;
                 }
                 // (It is drawn after everything else in the frame.)
                 yield return null;
                 Check($"spirit {i + 1} spins the scout round, look and body, without a fall or an injury (17)", Mathf.Abs(spun + spin) < 20f && Mathf.Abs(body + spin) < 90f && fell <= 0f && Afflictions.GetCurrentStatus(Status.Injury) <= injury,
                     $"by {-spin:0} degrees to the right: the look {spun:0}, the body {body:0}; knocked down {fell:0.0} s, injury {(Afflictions.GetCurrentStatus(Status.Injury) - injury) * 100f:0.0}");
-                const float Gone = GloomSpirits.Spirit.LeaveSeconds;
-                Check($"the white fog of spirit {i + 1} closes in from halfway through its circles to their end, and stays until 6 s after it is gone (17)",
-                    Mathf.Abs(whitens - seconds / 2f) < 0.12f && blindAtEnd > 0.9f && whole > Gone + 5.85f && whole < Gone + 6.15f && clear > Gone + 6.6f && clear < Gone + 7.1f && !GloomSpirits.White.WallShown && !GloomSpirits.White.LayersShown,
-                    $"first seen after {whitens:0.00} of {seconds:0.00} s, {blindAtEnd:0.00} of it at the end of the circling; whole until {whole - Gone:0.00} s after the spirit was gone, itself gone after {clear - Gone:0.00} s: {seconds - whitens + clear:0.0} s of it in all");
+                Check($"the white fog of spirit {i + 1} closes in from halfway through its circles to their end, and is gone 1.5 s after the scout is back on their feet (17)",
+                    Mathf.Abs(whitens - seconds / 2f) < 0.12f && blindAtEnd > 0.9f && stands >= 0f && stands < 0.4f && Mathf.Abs(whole - stands - 1f) < 0.05f + slowest && clear - stands > 1.45f && clear - stands < 1.55f + slowest && !GloomSpirits.White.WallShown && !GloomSpirits.White.LayersShown,
+                    $"first seen after {whitens:0.00} of {seconds:0.00} s, {blindAtEnd:0.00} of it at the end of the circling; on their feet {stands:0.00} s later, the fog whole until {whole:0.00} s and gone after {clear:0.00} s: {clear - stands:0.00} s after they stood, {seconds - whitens + clear:0.0} s of it in all");
                 Info($"spirit {i + 1} took the scout along", $"{flies}; put down {Flat(local.Center - stood).magnitude:0.0} m from where they were");
             }
             yield return White(60f);

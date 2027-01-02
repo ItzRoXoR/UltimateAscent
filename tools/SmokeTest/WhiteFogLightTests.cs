@@ -194,13 +194,9 @@ internal sealed partial class Runner
                 Protect(false);
                 GloomSpirits.Call(local);
                 FlightLog log = new FlightLog();
-                yield return Follow(log);
-                float atEnd = GloomSpirits.Sees, white = GloomSpirits.Blind;
-                yield return new WaitForSeconds(1f);
-                Screenshot("whitelamp-spirit");
-                yield return new WaitForSeconds(0.3f);
-                Check("after a real spirit a scout with a burning Lantern in the hand sees 4 m in its white fog (17)", log.Took && white >= 1f && Mathf.Abs(atEnd - 4f) < 0.05f && Mathf.Abs(GloomSpirits.Sees - 4f) < 0.01f && GloomSpirits.Blind >= 1f,
-                    $"as it ended {atEnd:0.00} m, white {white:0.00}; 1.3 s later {GloomSpirits.Sees:0.00} m; in the hand {(local.data.currentItem != null ? local.data.currentItem.name : "nothing")}");
+                yield return Follow(log, (GloomSpirits.Around.LastOrDefault()?.Seconds ?? 3f) - 0.08f, () => Screenshot("whitelamp-spirit"));
+                Check("as a real spirit puts them down, a scout with a burning Lantern in the hand sees 4 m in its white fog (17)", log.Took && log.White > 0.9f && Mathf.Abs(log.Sees - 4f) < 0.05f,
+                    $"{log.Sees:0.00} m, white {log.White:0.00}; in the hand {(local.data.currentItem != null ? local.data.currentItem.name : "nothing")}");
                 Protect(true);
                 yield return PutAway(ItemByName("Lantern"));
             }

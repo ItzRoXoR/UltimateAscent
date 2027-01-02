@@ -39,7 +39,7 @@ internal static class AutoParachute
     private const string JetpackPrefab = "Jetpack";
     private const string CutParachutePrefab = "Parachute";
     private const string PackChild = "PChute";
-    private const string ParachuteTag = "Parachute";
+    internal const string ParachuteTag = "Parachute";
 
     /// <summary>How much faster the canopy folds away after landing than in the game, which takes it away after 2 s.</summary>
     internal const float FoldSpeed = 3f;

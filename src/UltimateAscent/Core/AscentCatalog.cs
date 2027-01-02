@@ -72,8 +72,8 @@ internal static class AscentCatalog
             "Погода становится суровее.",
             new Color32(153, 31, 140, 255)),
         // 19
-        new Entry("No more revive statues, and reviving comes at a price.",
-            "Статуй возрождения больше нет, а за оживление приходится платить.",
+        new Entry("No more revive statues, and the death timer ticks twice as fast.",
+            "Статуй возрождения больше нет, а таймер смерти тикает вдвое быстрее.",
             new Color32(133, 31, 153, 255)),
         // 20
         new Entry("Bing Bong calls upon an evil force if not given attention.",

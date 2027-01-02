@@ -619,6 +619,21 @@ internal static class A17_Hazards
     /// <summary>...once a second: the 1 s wind-up with no rest after it (the game rests 2 s).</summary>
     private const float ScorpionRest = 0f;
 
+    /// <summary>They crawl as fast as a scout walks, looking around and after a scout...</summary>
+    internal const float ScorpionSpeed = 2.5f;
+
+    /// <summary>(...the game's do 0.8 m/s: their walk, and when they fall off an edge, are made for that.)</summary>
+    private const float GamesScorpionSpeed = 0.8f;
+
+    /// <summary>...go for a scout they see this near (the game: 7 m)...</summary>
+    internal const float ScorpionNotice = 10f;
+
+    /// <summary>...and after them, seen or not, until they are this far away (the game: 7 m, or out of sight)...</summary>
+    internal const float ScorpionGiveUp = 15f;
+
+    /// <summary>...but for so many seconds at least, however far they get (the game: 5 s).</summary>
+    internal const float ScorpionMinChase = 10f;
+
     [HarmonyPatch(typeof(Mob), nameof(Mob.Attacking))]
     private static class ScorpionPace
     {
@@ -631,6 +646,164 @@ internal static class A17_Hazards
             Overrides.Set(__instance, nameof(Mob.attackDistance), ScorpionReach);
             Overrides.Set(__instance, nameof(Mob.attackStartDistance), Mathf.Max(Overrides.Original(__instance, "start", __instance.attackStartDistance), ScorpionReach + 0.4f));
             Overrides.Set(__instance, nameof(Mob.attackCooldown), ScorpionRest);
+            Overrides.Set(__instance, nameof(Mob.movementSpeed), ScorpionSpeed);
+            Overrides.Set(__instance, nameof(Mob.aggroDistance), ScorpionNotice);
+        }
+    }
+
+    /// <summary>
+    /// A scorpion stays after its scout (on the game that runs it). The game looks for the nearest scout in sight every 2 s
+    /// and forgets the one it was after if it finds none; now it forgets them only once they have got away (and then at once,
+    /// not at its next look), or for what else the game's lets go of them: they are out cold, or a sting's poison is at work in
+    /// them already. A nearer scout in sight still draws it away, as in the game.
+    /// </summary>
+    [HarmonyPatch(typeof(Mob), nameof(Mob.Targeting))]
+    private static class ScorpionPursuit
+    {
+        private static void Prefix(Mob __instance)
+        {
+            if (__instance is Scorpion && !__instance.attacking && __instance.targetChar != null && OnFor(__instance) && GotAway(__instance))
+            {
+                __instance.targetChar = null;
+            }
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            MethodInfo choose = AccessTools.PropertySetter(typeof(Mob), nameof(Mob.targetChar));
+            List<CodeInstruction> code = new List<CodeInstruction>(instructions);
+            int at = code.FindIndex(instruction => instruction.Calls(choose));
+            if (at < 0 || code.FindIndex(at + 1, instruction => instruction.Calls(choose)) >= 0)
+            {
+                throw new InvalidOperationException("The place where a scorpion chooses its scout was not found once; it gives up on them as in the game.");
+            }
+            // targetChar = found  ->  targetChar = StaysAfter(found, this)
+            code.InsertRange(at, new[]
+            {
+                new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(code[at]),
+                new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ScorpionPursuit), nameof(StaysAfter))),
+            });
+            return code;
+        }
+
+        /// <summary>The scout its look has found; if it has found none, still the one it is after.</summary>
+        private static Character StaysAfter(Character found, Mob mob)
+        {
+            Character after = mob.targetChar;
+            return found == null && mob is Scorpion && after != null && OnFor(mob) && !GotAway(mob) && CouldGoFor(mob, after) ? after : found;
+        }
+
+        /// <summary>A scout the game's look could find, near enough and in sight.</summary>
+        private static bool CouldGoFor(Mob mob, Character scout) =>
+            Character.AllCharacters.Contains(scout) && scout.data.fullyConscious && mob.TargetValid(scout)
+            && (mob.forcedCharacterTarget == null || mob.forcedCharacterTarget == scout)
+            && !scout.refs.afflictions.HasAfflictionType(Affliction.AfflictionType.PoisonOverTime, out Affliction _);
+
+        private static bool GotAway(Mob mob) =>
+            Time.time - mob._timeLastSwitchedTarget >= ScorpionMinChase && Vector3.Distance(mob.transform.position, mob.targetChar.Center) > ScorpionGiveUp;
+    }
+
+    /// <summary>
+    /// As fast as they are now, they would run round and round whatever they are going to once they are there (the game's slow
+    /// ones turn about on the spot): a spot they look at, or right beneath a scout who is out of reach above them. They stop
+    /// there, slowing down as the game has them do before a scout within their reach. And looking around they would soon have
+    /// run off every ledge they live on (the game's seldom get to its edge before they look somewhere else): they stop at an
+    /// edge, or a wall too steep for them, and look somewhere else. After a scout they go over it, as in the game.
+    /// </summary>
+    [HarmonyPatch(typeof(Mob), nameof(Mob.CalcVars))]
+    private static class ScorpionStops
+    {
+        private const float SlowsFrom = 0.5f, StopsAt = 0.1f;
+
+        /// <summary>So far ahead they look where they are going, and so long at most they stand at an edge.</summary>
+        private const float LooksAhead = 0.5f, StandsThere = 1f;
+
+        private static void Postfix(Mob __instance)
+        {
+            if (!(__instance is Scorpion) || !OnFor(__instance))
+            {
+                return;
+            }
+            // (On a slope, level too: a scout straight out from it is not above them, and they get to them by going on.)
+            Vector3 to = __instance.targetPos - __instance.transform.position;
+            float left = Mathf.Max(Vector3.ProjectOnPlane(to, __instance.normal).magnitude, new Vector2(to.x, to.z).magnitude);
+            __instance.closeToTargetFactor = Mathf.Min(__instance.closeToTargetFactor, Mathf.InverseLerp(StopsAt, SlowsFrom, left));
+            if (__instance.targetChar == null && __instance.mobState == Mob.MobState.Walking && !__instance.forceNoMovement && __instance.closeToTargetFactor > 0f && !CanGoOn(__instance))
+            {
+                __instance.closeToTargetFactor = 0f;
+                __instance.untilNextPatrolPos = Mathf.Min(__instance.untilNextPatrolPos, StandsThere);
+            }
+        }
+
+        /// <summary>Whether there is ground to stand on ahead, by the game's own measure of that: within 1 m under it, and no steeper than 70°.</summary>
+        private static bool CanGoOn(Mob mob)
+        {
+            Vector3 from = mob.Center(), ahead = from + mob.transform.forward * LooksAhead;
+            RaycastHit ground = HelperFunctions.LineCheck(from, ahead, HelperFunctions.LayerType.TerrainMap);
+            if (ground.transform == null)
+            {
+                ground = HelperFunctions.LineCheck(ahead, ahead + (mob.Under() - from), HelperFunctions.LayerType.TerrainMap);
+            }
+            return ground.transform != null && Vector3.Angle(ground.normal, Vector3.up) < mob.maxStandingAngle;
+        }
+    }
+
+    /// <summary>Over an edge after a scout they fall once they are as far beyond it as the game's (0.4 m), not half a second later, more than a metre out in the air.</summary>
+    [HarmonyPatch(typeof(Mob), nameof(Mob.TestFalling))]
+    private static class ScorpionFalls
+    {
+        private static void Prefix(Mob __instance)
+        {
+            if (!__instance.hitGround && __instance is Scorpion && __instance.groundCheckHitWalking.transform == null && OnFor(__instance))
+            {
+                __instance.fallTick += Time.fixedDeltaTime * (ScorpionSpeed / GamesScorpionSpeed - 1f);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Their legs keep pace with them: the game's walk is one pace, made for its slow ones, and they would slide over the
+    /// ground. On every player's game, by how fast they really go there; stinging, held and dead they move as ever. And where
+    /// they stop they stand: the ground pushes them up and the game puts them back on it, fifty times a second, and takes
+    /// that for walking.
+    /// </summary>
+    [HarmonyPatch(typeof(Mob), nameof(Mob.UpdateAnimation))]
+    private static class ScorpionLegs
+    {
+        private static readonly int walk = Animator.StringToHash("ScorpionMovement");
+
+        /// <summary>Slower than so much of their speed they stand: they slow down towards a goal and never quite get there.</summary>
+        private const float Stands = 0.1f;
+
+        private static void Prefix(Mob __instance)
+        {
+            if (__instance is Scorpion && !__instance.forceNoMovement && __instance.closeToTargetFactor < Stands && OnFor(__instance))
+            {
+                __instance.lastPos = __instance.transform.position;
+            }
+        }
+
+        private static void Postfix(Mob __instance)
+        {
+            if (!(__instance is Scorpion) || !OnFor(__instance))
+            {
+                return;
+            }
+            bool walks = __instance.mobState == Mob.MobState.Walking && !__instance.attacking && (__instance._mobItem == null || __instance._mobItem.itemState == ItemState.Ground)
+                && __instance.anim.GetCurrentAnimatorStateInfo(0).shortNameHash == walk;
+            __instance.anim.speed = walks ? Mathf.Clamp(__instance.lerpedWalkSpeed / GamesScorpionSpeed, 1f, ScorpionSpeed / GamesScorpionSpeed) : 1f;
+        }
+    }
+
+    [HarmonyPatch(typeof(Mob), nameof(Mob.HandleDeath))]
+    private static class ScorpionDies
+    {
+        private static void Postfix(Mob __instance)
+        {
+            if (__instance is Scorpion && OnFor(__instance))
+            {
+                __instance.anim.speed = 1f;
+            }
         }
     }
 

@@ -14,7 +14,8 @@ namespace UltimateAscent.Features;
 
 /// <summary>
 /// The mod's own keys, which the player changes like the game's: the Glider's and the Auto-Parachute's
-/// (<see cref="DeployKey"/>) and the one an unconscious scout is picked up with (<see cref="CarryKey"/>).
+/// (<see cref="DeployKey"/>), the one an unconscious scout is picked up with (<see cref="CarryKey"/>) and the one that opens the
+/// panel for fast-forwarding time at a campfire (<see cref="FastForwardPanel"/>).
 /// <para>They are rows of the game's own Controls page (pause menu), after its own, and it does with them what it does
 /// with those: it waits for a key or a mouse button, warns when two of them share one, and puts one or all of them back.
 /// They are kept in the mod's settings, where they can be changed too (ModConfig waits for a key there as well), and never
@@ -32,14 +33,18 @@ internal static class OwnKeys
     /// <summary>What ModConfig's Clear button writes: no key at all.</summary>
     private const string NoKey = "None";
 
+    /// <summary>The game's actions for turning the mouse's wheel (T and G on the keyboard).</summary>
+    private const string WheelForward = "ScrollForward", WheelBackward = "ScrollBackward";
+
     /// <summary>After the name of one that is switched off (its setting in the mod's settings).</summary>
     internal const string OffKey = "UA_KEY_OFF";
 
     internal static readonly OwnKey Glider = new OwnKey("UA_KEY_GLIDER", "Open Glider", "Открыть глайдер", "c", 91000, () => Plugin.GliderByKey);
     internal static readonly OwnKey Parachute = new OwnKey("UA_KEY_PARACHUTE", "Open Auto-Parachute", "Открыть авто-парашют", "c", 91001, () => Plugin.ParachuteByKey);
     internal static readonly OwnKey Carry = new OwnKey("UA_KEY_CARRY", "Pick Up Player", "Поднять игрока", "x", 91002, () => Plugin.CarryByKey);
+    internal static readonly OwnKey FastForward = new OwnKey("UA_KEY_FASTFORWARD", "Fast-Forward Time", "Перемотать время", "t", 91003, () => Plugin.FastForwardAtFires);
 
-    internal static readonly OwnKey[] All = { Glider, Parachute, Carry };
+    internal static readonly OwnKey[] All = { Glider, Parachute, Carry, FastForward };
 
     internal sealed class OwnKey
     {
@@ -77,6 +82,8 @@ internal static class OwnKeys
         internal bool Changed => Action != null && Action.bindings[0].overridePath != null;
 
         internal bool Pressed => Action != null && Action.WasPressedThisFrame();
+
+        internal bool Held => Action != null && Action.IsPressed();
 
         /// <summary>What it does is switched on in the mod's settings.</summary>
         internal bool Used => forWhat().Value;
@@ -174,6 +181,7 @@ internal static class OwnKeys
         Glider.Keep(file, "Keys", "Open Glider", "The key that opens and folds the Glider, with Open Glider by Key on." + how);
         Parachute.Keep(file, "Keys", "Open Auto-Parachute", "The key that opens the Auto-Parachute, with Open Auto-Parachute by Key on. It may be the Glider's too: with the Glider in your hands it is the Glider's then." + how);
         Carry.Keep(file, "Keys", "Pick Up Player", "The key that picks up an unconscious player and puts them down again, with Carry Players with X on." + how);
+        FastForward.Keep(file, "Keys", "Fast-Forward Time", "The key that opens the panel for fast-forwarding time near a burning campfire, and closes it, with Fast-Forward at Campfires on." + how);
     }
 
     /// <summary>In the first frame: the keys work from now on.</summary>
@@ -256,7 +264,8 @@ internal static class OwnKeys
 
     /// <summary>
     /// Their rows on the game's Controls page: copies of one of its own, below the last of its left column, there while the
-    /// game is played with the keyboard.
+    /// game is played with the keyboard. That column has room for three; the one for fast-forwarding time is below the last of
+    /// the right one.
     /// </summary>
     [HarmonyPatch(typeof(PauseMenuControlsPage), nameof(PauseMenuControlsPage.Awake))]
     private static class OnThePage
@@ -273,16 +282,28 @@ internal static class OwnKeys
                 }
                 return;
             }
-            Transform list = model.transform.parent;
+            PauseMenuRebindButton last = rows.FirstOrDefault(row => row.inputActionName == WheelBackward);
             List<GameObject> made = new List<GameObject>();
-            Transform gap = list.Cast<Transform>().FirstOrDefault(part => part.name.StartsWith("Gap"));
+            Add(made, model, null, Glider, Parachute, Carry);
+            Add(made, model, last, FastForward);
+            __instance.keyboardOnlyObjects = __instance.keyboardOnlyObjects.Concat(made).ToArray();
+        }
+
+        /// <summary>A little apart from the game's: below this row (an empty space follows the last of the right column), or at the end of the left column.</summary>
+        private static void Add(List<GameObject> made, PauseMenuRebindButton model, PauseMenuRebindButton below, params OwnKey[] keys)
+        {
+            Transform column = (below != null ? below : model).transform.parent;
+            int at = below != null ? below.transform.GetSiblingIndex() + 1 : column.childCount;
+            Transform gap = column.Cast<Transform>().FirstOrDefault(part => part.name.StartsWith("Gap"));
             if (gap != null)
             {
-                made.Add(Object.Instantiate(gap.gameObject, list));
+                GameObject apart = Object.Instantiate(gap.gameObject, column);
+                apart.transform.SetSiblingIndex(at++);
+                made.Add(apart);
             }
-            foreach (OwnKey key in All)
+            foreach (OwnKey key in keys)
             {
-                PauseMenuRebindButton row = Object.Instantiate(model, list);
+                PauseMenuRebindButton row = Object.Instantiate(model, column);
                 row.name = "UI_Control_" + key.Name;
                 row.inputActionName = key.Name;
                 row.inputAction = key.Action;
@@ -291,9 +312,9 @@ internal static class OwnKeys
                 {
                     key.ShowOn(icon);
                 }
+                row.transform.SetSiblingIndex(at++);
                 made.Add(row.gameObject);
             }
-            __instance.keyboardOnlyObjects = __instance.keyboardOnlyObjects.Concat(made).ToArray();
         }
     }
 
@@ -324,19 +345,24 @@ internal static class OwnKeys
             }
             if (__instance.warning.activeSelf)
             {
-                __instance.warning.SetActive(__instance.currentBindingPath.Length > 0 && allButtons.Any(row => row != __instance && row.gameObject.activeInHierarchy && Clash(key, Named(row.inputActionName))
+                __instance.warning.SetActive(__instance.currentBindingPath.Length > 0 && allButtons.Any(row => row != __instance && row.gameObject.activeInHierarchy && Clash(__instance.inputActionName, row.inputActionName)
                     && InputSpriteData.GetBindingPath(row.inputActionName, scheme, out _) == __instance.currentBindingPath));
             }
         }
 
         /// <summary>
-        /// Two actions with the same key are in each other's way (none: one of the game's). Not one that is switched off, and
-        /// not the Glider and the Auto-Parachute, which share theirs unless the player parts them.
+        /// Two actions with the same key are in each other's way. Not one that is switched off, and not the Glider and the
+        /// Auto-Parachute, which share theirs unless the player parts them. Nor the key for fast-forwarding time and the
+        /// game's for the mouse's wheel turned forward, both T: at a burning campfire it is the one, anywhere else the other.
         /// </summary>
-        private static bool Clash(OwnKey one, OwnKey other)
+        private static bool Clash(string first, string second)
         {
-            return (one == null || one.Used) && (other == null || other.Used) && (one == null || other == null || one == Carry || other == Carry);
+            OwnKey one = Named(first), other = Named(second);
+            return (one == null || one.Used) && (other == null || other.Used) && !(Opens(one) && Opens(other))
+                && !(one == FastForward && second == WheelForward) && !(other == FastForward && first == WheelForward);
         }
+
+        private static bool Opens(OwnKey key) => key == Glider || key == Parachute;
     }
 
     /// <summary>The page's "Restore Defaults" is for them too.</summary>

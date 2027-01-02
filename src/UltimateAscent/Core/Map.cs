@@ -294,6 +294,28 @@ internal static class Map
         return true;
     }
 
+    /// <summary>
+    /// A campfire, as the game calls one: a Portable Stove somebody set up and the burning wing of the crashed plane on the
+    /// beach ("Flame") run on the same code, but have names of their own.
+    /// </summary>
+    internal static bool IsCampfire(Campfire fire) => fire != null && string.IsNullOrEmpty(fire.nameOverride);
+
+    /// <summary>The map's campfires, also those of parts nobody is in yet.</summary>
+    internal static Vector3[] Campfires()
+    {
+        MapHandler map = MapHandler.Exists ? Singleton<MapHandler>.Instance : null;
+        if (map == null || map.segments == null)
+        {
+            return new Vector3[0];
+        }
+        List<Compat.Tfa.Stage> parts = Compat.Tfa.Parts();
+        IEnumerable<GameObject> places = parts.Count > 0
+            ? parts.SelectMany(s => new[] { s.Campfire, s.Exit })
+            : map.segments.Where(s => s != null).Select(s => s.segmentCampfire);
+        return places.Where(p => p != null).Distinct().SelectMany(p => p.GetComponentsInChildren<Campfire>(true)).Concat(Campfire.ALL_CAMPFIRES)
+            .Where(IsCampfire).Distinct().Select(c => c.transform.position).ToArray();
+    }
+
     /// <summary>The biome a scene object belongs to (its <see cref="Biome"/> parent), if it has one.</summary>
     internal static bool TryGetBiome(Component component, out Biome.BiomeType biome)
     {

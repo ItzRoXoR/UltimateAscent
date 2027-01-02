@@ -109,10 +109,11 @@ internal sealed partial class Runner
     private string CardsText() => string.Join(", ", cardsSeen.OrderBy(c => c.Key).Select(c => $"{c.Key:0.#} m {(float.IsNaN(c.Value) ? "hidden" : (c.Value * 100f).ToString("0"))}"));
 
     /// <summary>Whether the cards' share left is within these bounds at every distance in question (at least <paramref name="least"/> of them read).</summary>
-    private bool CardsBetween(float nearest, float farthest, float low, float high, int least)
+    private bool CardsBetween(float nearest, float farthest, float low, float high, int least, int odd = 0)
     {
         List<float> read = cardsSeen.Where(c => c.Key >= nearest && c.Key <= farthest && !float.IsNaN(c.Value)).Select(c => c.Value).ToList();
-        return read.Count >= least && read.All(v => v >= low && v <= high);
+        int right = read.Count(v => v >= low && v <= high);
+        return right >= least && read.Count - right <= odd;
     }
 
     /// <summary>A trial of the fog's look ("-Only gloomfogprobe"): what it is made with, how far one sees, and pictures from below and above the sleepy fog's surface.</summary>
@@ -401,7 +402,8 @@ internal sealed partial class Runner
             while (watching)
             {
                 yield return null;
-                // No ghosts meanwhile: their burst has statuses of its own.
+                // No ghosts meanwhile: their burst has statuses of its own. No spirits either: their white fog covers the cards.
+                GloomSpirits.Wait = 600f;
                 if (GhostBallSpawner.Instance != null)
                 {
                     GhostBallSpawner.Instance.tick = 0f;
@@ -703,8 +705,9 @@ internal sealed partial class Runner
             Vector3 seen = death.Other.Scout.GetSpectatePosition();
             Screenshot("gloomfog-watching");
             yield return death.Wait(0.3f);
-            Check("a dead player sees it round the scout they watch", death.Watching && Vector3.Distance(GloomUpperFog.Centre, seen) < 0.5f && Vector3.Distance(camera, seen) < GloomUpperFog.Radius * 0.9f && GloomUpperFog.WallShown,
-                $"watching {death.Watching}; the clear air's middle {Vector3.Distance(GloomUpperFog.Centre, seen):0.0} m from that scout, the camera {Vector3.Distance(camera, seen):0.0} m, {GloomUpperFog.Radius:0.0} m of sight");
+            Check("a dead player sees it all round their own view, as far beyond the scout they watch as that scout does", death.Watching && Vector3.Distance(GloomUpperFog.Centre, camera) < 0.3f
+                && Mathf.Abs(GloomUpperFog.Radius - 4f - Vector3.Distance(camera, seen)) < 0.3f && GloomUpperFog.WallShown,
+                $"watching {death.Watching}; the clear air's middle {Vector3.Distance(GloomUpperFog.Centre, camera):0.0} m from the camera, that scout {Vector3.Distance(camera, seen):0.0} m, {GloomUpperFog.Radius:0.0} m of sight");
             yield return death.Revive();
             death.End();
             death = null;
@@ -740,8 +743,8 @@ internal sealed partial class Runner
                     // Looking 30 degrees down, all of the lower three quarters of the picture is ground in the sleepy fog.
                     float still = Differ(before, again, 0.15f, 0.7f), with = Differ(before, shotNow, 0.15f, 0.7f);
                     yield return ReadCards(clear: false, "gloomfog-under-cards");
-                    // (Farther off, the ground and the reeds hide the cards more or less.)
-                    Check("in the sleepy fog one sees what lies there as without the upper fog", eye < -0.6f && with < 1.5f && CardsBetween(2f, 9f, 0.85f, 1.15f, 8),
+                    // (Farther off, the ground and the reeds hide the cards more or less; a reed may sway before one of the near ones too.)
+                    Check("in the sleepy fog one sees what lies there as without the upper fog", eye < -0.6f && with < 1.5f && CardsBetween(2f, 9f, 0.85f, 1.15f, 8, 1),
                         $"the eye {-eye:0.0} m under the surface; the picture differs by {with:0.0} levels of 255 (two without it: {still:0.0}); left of the cards' difference, in % of what the sleepy fog leaves: {CardsText()}");
                     Destroy(before);
                     Destroy(again);

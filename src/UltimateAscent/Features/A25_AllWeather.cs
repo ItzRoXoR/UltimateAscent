@@ -29,7 +29,8 @@ namespace UltimateAscent.Features;
 /// <item>From the Caldera and the Gloom up to the Peak (the Kiln and the Citadel too) the storms bring neither cold nor
 /// heat, and the wind and the snowstorm never blow together; only the Nadir keeps its normal weather.</item>
 /// <item>In the Kiln and the Citadel the storms blow inside too (see <see cref="StormsInside"/>).</item>
-/// <item>Weather stays calm for 30 s after waking up (see <see cref="WeatherGrace"/>), but for the tornadoes.</item>
+/// <item>Neither the storms nor the fog come in the first 25 s after waking up (see <see cref="WeatherGrace"/>) and after lighting a campfire (see
+/// <see cref="WeatherRotation.CampfireLit"/>). The eruptions wait for the first 30 s after waking up; the tornadoes roam all along.</item>
 /// <item>With True Final Ascent's Apocalypse mode, TFA's weather events run as TFA runs them; between
 /// them this ascent's rain, wind and snowstorms run as above (TFA would keep the game's storms quiet the
 /// whole time, so its hush steps aside then). The extra tornadoes roam throughout. A weather another mod

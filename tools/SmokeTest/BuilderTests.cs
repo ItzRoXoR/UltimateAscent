@@ -620,6 +620,12 @@ internal sealed partial class Runner
         int along = fresh.Count(m => way && Crabs.Share(m.transform.position, a, b) > -0.3f && Crabs.Share(m.transform.position, a, b) < 1.3f && Across(m.transform.position, a, b) < 150f);
         Check($"{name}: its own {mobs} (a spawner of its own, the {mobs} along its own way)", spawner && fresh.Count > 0 && along >= fresh.Count * 0.8f,
             $"spawner {spawner}; {fresh.Count} new {mobs}, {along} along this block's way ({(way ? $"{a:F0} to {b:F0}" : "way not found")})");
+        // (Each one's head or feet: where a snake or a goat is, as its rule measures.)
+        Vector3 At(TMob m) => m is Snake snake ? snake.Head : m is Goat goat ? goat.Feet : m.transform.position;
+        Vector3[] fires = Map.Campfires(), lit = FindObjectsByType<Campfire>(FindObjectsSortMode.None).Where(c => string.IsNullOrEmpty(c.nameOverride)).Select(c => c.transform.position).ToArray();
+        float nearest = fresh.Count == 0 ? -1f : fresh.Min(m => FromFires(At(m), fires)), nearestLit = fresh.Count == 0 ? -1f : fresh.Min(m => FromFires(At(m), lit));
+        Check($"{name}: its {mobs} keep 40 m away from TFA's campfires, too", fires.Length > 0 && nearest >= FireRoom - 0.05f && nearestLit >= FireRoom - 0.05f,
+            $"{fires.Length} campfires known, {lit.Length} out there now ({lit.Count(l => FromFires(l, fires) < 0.1f)} of them known); the nearest of {fresh.Count} {mobs} {nearest:0.0} m from a known one, {nearestLit:0.0} m from one out there");
         int inTrees = fresh.OfType<Snake>().Count(s => s.IsTree);
         int regular = normal - inTrees, foot = form.Flat ? wanted - Mathf.RoundToInt(wanted * share) : regular - Mathf.RoundToInt(regular * share);
         // (One or two can be lost to a scout's test or a crack in the map; the foot's are where the mountain has no room for more.)
@@ -718,8 +724,8 @@ internal sealed partial class Runner
         else if (Rules.Enabled(Lvl.FogAndKiln))
         {
             float wanted = original * A09_FogAndKiln.RiseSeconds / A09_FogAndKiln.GameRiseSeconds;
-            Check($"{name}: its lava starts within 30 s and rises at ascent 9's pace, 600 s where the game takes 1,200 (9)",
-                Mathf.Abs(lava.travelTime - wanted) < 1f && lava.initialWaitTime <= 30f,
+            Check($"{name}: its lava starts within 40 s and rises at ascent 9's pace, 600 s where the game takes 1,200 (9)",
+                Mathf.Abs(lava.travelTime - wanted) < 1f && lava.initialWaitTime <= A09_FogAndKiln.RiseWaitSeconds,
                 $"rises in {lava.travelTime:F0} s (TFA's {original:F0} s; {wanted:F0} wanted), starts after {lava.initialWaitTime:F0} s; running {lava.isActiveAndEnabled}");
         }
         if (Rules.Enabled(Lvl.ExtremeWeather))

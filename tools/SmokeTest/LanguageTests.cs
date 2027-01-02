@@ -183,7 +183,7 @@ internal sealed partial class Runner
                 pass.kiosk = kiosk;
                 pass.Open();
                 yield return new WaitForSecondsRealtime(1.2f);
-                bool pictured = language == LocalizedText.Language.Russian || AskedFor("langpictures");
+                bool pictured = language == LocalizedText.Language.Russian || language == LocalizedText.Language.English || AskedFor("langpictures");
                 Dictionary<string, List<string>> wrong = new Dictionary<string, List<string>>();
                 List<string> moved = new List<string>();
                 void Note(string where)

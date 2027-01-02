@@ -98,7 +98,7 @@ internal static class A15_FoodPoison
             float due = meal.total * Mathf.Clamp01(elapsed / meal.duration);
             if (due > meal.given)
             {
-                ExactStatus.Add(local.refs.afflictions, Poison, due - meal.given, meal.source);
+                FastForwardHold.FromWithin(local.refs.afflictions, Poison, due - meal.given, meal.source);
                 meal.given = due;
             }
             if (elapsed >= meal.duration)

@@ -35,7 +35,7 @@ internal static class ExtraTornadoes
     internal static void Tick()
     {
         if (!Rules.Enabled(Lvl.AllWeather) || !Rules.Hazard(RunSettings.SETTINGTYPE.Hazard_Tornado) || !PhotonNetwork.InRoom || !PhotonNetwork.IsMasterClient || A25_AllWeather.Excluded || LoadingScreenHandler.loading || !MapHandler.ExistsAndInitialized
-            || Compat.Tfa.RestPaused)
+            || Compat.Tfa.RestPaused || FastForward.On)
         {
             return;
         }

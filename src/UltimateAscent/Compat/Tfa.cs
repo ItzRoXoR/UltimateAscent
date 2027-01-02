@@ -99,6 +99,7 @@ internal static class Tfa
     private static Func<bool> weatherExtreme;
     private static Func<bool> stageDescends;
     private static Func<bool> campfirePaused;
+    private static Func<bool> rankedDaily;
     private static MethodInfo scoutmasterShare;
     private static Func<Character, string> scoutmasterSafe;
     private static Func<Vector3, bool> waterCovers;
@@ -185,6 +186,8 @@ internal static class Tfa
             // Optional (TFA 3.4 on): its weathers' extreme forms, and the break in the weather that a lit campfire brings.
             weatherExtreme = Flag("FinalAscentWeather", "AppliedExtreme");
             campfirePaused = Flag("FinalAscentCampfirePause", "Paused");
+            // Optional: a run on its daily map that counts for its board.
+            rankedDaily = Flag("FinalAscentDailyRun", "Ranked");
             // Optional (TFA 3.2 on): the Builder's blocks that go down the mountain, and what it asks of its Scoutmaster.
             stageDescends = Flag("FinalAscentDescentRules", "InStage");
             Type reach = OtherMods.Find(Ns + "FinalAscentScoutmasterReach");
@@ -814,6 +817,9 @@ internal static class Tfa
     /// </summary>
     internal static bool RestPaused => (restPaused != null && FinalAscentActive && Guard(() => (bool)restPaused.GetValue(null), false))
         || (campfirePaused != null && ApocalypseActive && Optional("campfire breaks", campfirePaused, false));
+
+    /// <summary>The run is on TFA's daily map and counts for its board, which goes by the time it took and watches the game's speed.</summary>
+    internal static bool RankedDaily => rankedDaily != null && Optional("daily runs", rankedDaily, false);
 
     /// <summary>The Builder's rest stops spare this scout from the weather and the sun right now (all rest, or they are at one).</summary>
     internal static bool RestSpares(Character character) => restSpares != null && character != null && FinalAscentActive

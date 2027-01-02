@@ -500,7 +500,17 @@ internal sealed partial class Runner : MonoBehaviour
             return false;
         }
         RaycastHit hit = HelperFunctions.LineCheck(character.Center + clock.sun.transform.forward * -1000f, character.Center, HelperFunctions.LayerType.AllPhysical);
-        return hit.transform == null || hit.transform.root == character.transform.root;
+        return (hit.transform == null || hit.transform.root == character.transform.root) && !(character == Local && DrawnShade.Covers(character));
+    }
+
+    /// <summary>The same, once the shadows round the scout have been read (they come some frames after they are asked for).</summary>
+    private static IEnumerator SunKnown()
+    {
+        for (float until = Time.time + 0.7f; Time.time < until;)
+        {
+            DrawnShade.Covers(Local);
+            yield return null;
+        }
     }
 
     /// <summary>
@@ -955,13 +965,18 @@ internal sealed partial class Runner : MonoBehaviour
             ("the Scoutmaster round two walls, step by step (smwalls, only when asked)", () => OnlyWhenAsked("smwalls", ScoutmasterWallCheck)),
             ("the Scoutmaster's hunt on a scout far ahead, called off (smrule, 11)", ScoutmasterRuleCheck),
             ("the Scoutmaster after a scout up on the map's small trees (smtrees, only when asked)", () => OnlyWhenAsked("smtrees", ScoutmasterTreeCheck)),
+            ("the Scoutmaster's darkness goes from the screen with his hunt (huntdark, only when asked)", () => OnlyWhenAsked("huntdark", HuntDarkCheck)),
+            ("a dead scout falls ill no more (deadill, only when asked, every ascent)", () => OnlyWhenAsked("deadill", DeadIllCheck)),
             ("storms (25)", () => Now(CheckStorms)),
             ("extra tornadoes (25)", () => Tornadoes(wake)),
-            ("no revive statues (19)", () => Now(CheckRevives)),
+            ("no revive statues (19, norevives)", () => Now(CheckRevives)),
+            ("an unconscious scout's death timer runs twice as fast (19; deathtimer, only when asked, every ascent)", () => OnlyWhenAsked("deathtimer", DeathTimerCheck)),
+            ("True Final Ascent's own faints leave the game's time (tfafaint, only when asked; with -Apocalypse)", () => OnlyWhenAsked("tfafaint", TfaFaintsCheck)),
             ("Tropics only (17)", () => Now(CheckTropicsOnly)),
             ("the game's start and its loading screens took every short cut (shortcuts)", LoadingShortcuts),
             ("crabs on the beach (beachcrabs, 17)", CrabChecks),
             ("kicked crabs go flying (mobkick, 17)", CrabKickCheck),
+            ("crabs keep 40 m away from the campfires (mobfire, crabfire, 17)", CrabCampfireCheck),
             ("a crab's claws are heard only when it tries to pinch (crabclaws, 17)", CrabQuietCheck),
             ("Item Stats on a live crab and a cooked leg (crabstats, 17)", CrabItemStatsCheck),
             ("lit lanterns put in a backpack burn on, a guest's too (litstash, 17)", LitStashCheck),
@@ -1027,6 +1042,7 @@ internal sealed partial class Runner : MonoBehaviour
             ("a guest's items when the host drops out (hostloss)", () => HostLossCheck(false)),
             // (Ends in the Mesa, on a map with one.)
             ("two scouts taking the same gem at once, what the gems weigh (takenonce, only when asked)", () => OnlyWhenAsked("takenonce", TakenOnceCheck)),
+            ("an item put into a backpack as the backpack changes hands (stash, only when asked, every ascent)", () => OnlyWhenAsked("stash", StashCheck)),
             ("how far all a scout drops at once goes, made by the host or put back by the next one (hostflight, only when asked)", () => OnlyWhenAsked("hostflight", () => HostLossCheck(true))),
             ("the climb's campfires lit as the host drops out (hostfire, only when asked)", () => OnlyWhenAsked("hostfire", () => HostLossCampfireCheck(HostLost.Shown, HostLost.Dead, HostLost.DeadEarly, HostLost.Later))),
             ("the same, the host lost in other moments (hostfireb, only when asked)", () => OnlyWhenAsked("hostfireb", () => HostLossCampfireCheck(HostLost.Dead, HostLost.Later, HostLost.FilledEarly, HostLost.Dead))),
@@ -1101,6 +1117,7 @@ internal sealed partial class Runner : MonoBehaviour
             ("mines and bombs that went off before a player joined are gone for them too (minejoin, only when asked)", () => OnlyWhenAsked("minejoin", MineJoinCheck)),
             ("flash plants used before a player joined are used for them too (flashjoin, only when asked)", () => OnlyWhenAsked("flashjoin", FlashJoinCheck)),
             ("the temple's exit opened before a player joined is open for them too (exitjoin, only when asked)", () => OnlyWhenAsked("exitjoin", ExitJoinCheck)),
+            ("a revival takes the blindness off the screen too (blindrevive, only when asked, every ascent)", () => OnlyWhenAsked("blindrevive", BlindReviveCheck)),
             ("numbness ends with the scout's death, for the bars a dead player watches (numbdeath, only when asked)", () => OnlyWhenAsked("numbdeath", NumbDeathCheck)),
             ("what a scout ate, drank or used leaves its player's screen with its death (deathlooks, only when asked)", () => OnlyWhenAsked("deathlooks", DeathLooksCheck)),
             ("the banana darkness ends with its scout's death (deathpeel, only when asked)", () => OnlyWhenAsked("deathpeel", DeathPeelCheck)),
@@ -1129,6 +1146,7 @@ internal sealed partial class Runner : MonoBehaviour
             ("the heat of a rock over the lava ends where a scout leaves it (hotground, only when asked, every ascent)", () => OnlyWhenAsked("hotground", HotGroundCheck)),
             ("a trial of the Gloom's upper fog (gloomfogprobe, only when asked, 18)", () => OnlyWhenAsked("gloomfogprobe", GloomFogProbe)),
             ("the Gloom's upper fog (gloomfogcheck, only when asked, 18)", () => OnlyWhenAsked("gloomfogcheck", GloomFogCheck)),
+            ("the Gloom's upper fog for a dead player who watches a scout (ghostfog, only when asked, 18)", () => OnlyWhenAsked("ghostfog", GhostFogCheck)),
             ("the sound the Gloom's upper fog comes with (fogsound, only when asked, 18)", () => OnlyWhenAsked("fogsound", UpperFogSound)),
             ("nothing shot in the Gloom's sleepy fog gets out of it (fogshots, only when asked, 15)", () => OnlyWhenAsked("fogshots", SleepyFogShotCheck)),
             ("the game's ghostly sounds as files (spiritsounds, only when asked)", () => OnlyWhenAsked("spiritsounds", SpiritSounds)),
@@ -1138,12 +1156,17 @@ internal sealed partial class Runner : MonoBehaviour
             ("the Gloom's small spirits come for the scouts (spirits, only when asked, 17)", () => OnlyWhenAsked("spirits", SpiritCheck)),
             ("the flight a small spirit takes its scout on (ghostflight, only when asked, 17)", () => OnlyWhenAsked("ghostflight", SpiritFlightCheck)),
             ("what a scout can use while a small spirit carries them (flightitem, only when asked, 17)", () => OnlyWhenAsked("flightitem", FlightItemCheck)),
-            ("the small spirits over the sleepy fog (overfog, only when asked, 17)", () => OnlyWhenAsked("overfog", SpiritsOverTheFog)),
+            ("the small spirits over the sleepy fog (overfog, only when asked, 17)", () => OnlyWhenAsked("overfog", () => SpiritsOverTheFog(false))),
+            ("a scout whom a small one drops over a drop (spiritdrop, only when asked, 17)", () => OnlyWhenAsked("spiritdrop", () => SpiritsOverTheFog(true))),
+            ("scorpions: how fast, whom they notice, when they give up (scorpions, only when asked, 17)", () => OnlyWhenAsked("scorpions", ScorpionCheck)),
+            ("the scorpions of a real Mesa (scorpionmap, only when asked, 17)", () => OnlyWhenAsked("scorpionmap", ScorpionMapCheck)),
             ("light in the small spirits' white fog (whitelamp, only when asked, 17)", () => OnlyWhenAsked("whitelamp", WhiteFogLight)),
+            ("a Cure-All clears the small spirits' white fog (curefog, only when asked, 17)", () => OnlyWhenAsked("curefog", CureFogCheck)),
             ("a Weird Shroom's glow in the Gloom's fogs (shroomglow, only when asked, 17, 18)", () => OnlyWhenAsked("shroomglow", ShroomGlow)),
             ("the stairs up to the Citadel end the small spirits and the upper fog (gloomstairs, only when asked, 17, 18)", () => OnlyWhenAsked("gloomstairs", StairsCheck)),
             ("the blues of ascent 25's eruptions by night (straycolours, only when asked, 25)", () => OnlyWhenAsked("straycolours", StrayColours)),
             ("the weather takes turns, hundreds of hours of it (turns, only when asked, 25)", () => OnlyWhenAsked("turns", TurnsCheck)),
+            ("the calm after waking up and after lighting a campfire (firecalm, only when asked, 25)", () => OnlyWhenAsked("firecalm", FireCalmCheck)),
             ("the upper fog and the eruptions in every place (strays, only when asked, 25)", () => OnlyWhenAsked("strays", StrayWeatherCheck)),
             ("ascent 25's fog in every place, and the Gloom's own (strayfog, only when asked, 25)", () => OnlyWhenAsked("strayfog", StrayFogCheck)),
             ("ascent 25's eruptions inside the Citadel (strayinside, only when asked, 25)", () => OnlyWhenAsked("strayinside", StrayInside)),
@@ -1248,6 +1271,25 @@ internal sealed partial class Runner : MonoBehaviour
             ("a campfire in both lights, in pictures (lightlook, only when asked)", () => OnlyWhenAsked("lightlook", LightLook)),
             ("whether chests and the Gloom's spirits make the game stutter (chestlag or spiritlag, only when asked)", () => AskedFor("spiritlag") && !AskedFor("chestlag") ? ChestLag() : OnlyWhenAsked("chestlag", ChestLag)),
             ("what the next part's arrival is made of (arrivalparts, only when asked)", () => OnlyWhenAsked("arrivalparts", ArrivalParts)),
+            ("what shade a player sees keeps the sun off a scout, all over the mountain (shadesurvey, only when asked)", () => OnlyWhenAsked("shadesurvey", ShadeSurvey)),
+            ("the screen while the mod draws its own picture of the shade (shadescreen, only when asked)", () => OnlyWhenAsked("shadescreen", ShadeScreen)),
+            ("a scout in the sun and in every kind of shade (shadeproof, only when asked, 23)", () => OnlyWhenAsked("shadeproof", ShadeProof)),
+            ("the mod's own picture of the shade, frame after frame (shadeeye, only when asked, map 143)", () => OnlyWhenAsked("shadeeye", ShadeEye)),
+            ("the mod's own picture of the shade against the game's (shadeowneye, only when asked, maps 142 and 143)", () => OnlyWhenAsked("shadeowneye", ShadeOwnEye)),
+            ("the drawn shade under each Shadow Distance setting (shadesettings, only when asked, 23, map 143)", () => OnlyWhenAsked("shadesettings", ShadeSettings)),
+            ("what looking for the drawn shade costs (shadecost, only when asked, 23)", () => OnlyWhenAsked("shadecost", ShadeCost)),
+            ("how fast the world can run while the scouts rest by a campfire (restprobe, only when asked)", () => OnlyWhenAsked("restprobe", RestProbe)),
+            ("what the computer works on meanwhile (restcost, only when asked)", () => OnlyWhenAsked("restcost", RestCost)),
+            ("time fast-forwarded at a fire just lit, with the fog on its way and as the lava begins to rise (ffarrival, only when asked, map 143)", () => OnlyWhenAsked("ffarrival", FastForwardArrival)),
+            ("the panel for fast-forwarding time at a campfire (ffpanel, only when asked)", () => OnlyWhenAsked("ffpanel", FastForwardPanelCheck)),
+            ("a night fast-forwarded, and what the scout can do afterwards (ffrun, only when asked)", () => OnlyWhenAsked("ffrun", FastForwardRunCheck)),
+            ("ailments and harm while time is fast-forwarded (ffailments, only when asked)", () => OnlyWhenAsked("ffailments", FastForwardAilments)),
+            ("time fast-forwarded with another player, as the host and as a guest (ffguest, only when asked)", () => OnlyWhenAsked("ffguest", FastForwardGuests)),
+            ("ascent 25's weather goes on with fast-forwarded time (ffweather, only when asked, 25)", () => OnlyWhenAsked("ffweather", FastForwardWeather)),
+            ("the Alps' long nights fast-forwarded (ffalps, only when asked, 18, a map with the Alps)", () => OnlyWhenAsked("ffalps", FastForwardAlps)),
+            ("the lava begins to rise while time is fast-forwarded (ffkiln, only when asked, 9, a map with the Kiln)", () => OnlyWhenAsked("ffkiln", FastForwardKiln)),
+            ("something fails while time is fast-forwarded (fferror, only when asked)", () => OnlyWhenAsked("fferror", FastForwardBreaks)),
+            ("no fast-forward while the Scoutmaster is after anybody (ffhunt, only when asked)", () => OnlyWhenAsked("ffhunt", FastForwardHunted)),
             ("what things cost at the dearest spots of the map, by turns (placecost, only when asked)", () => OnlyWhenAsked("placecost", PlaceCost)),
             ("what a frame costs while a scout climbs, by turns (climbcost, only when asked)", () => OnlyWhenAsked("climbcost", ClimbCost)),
             ("what a scout sees of the rocks as they climb over a ledge (ledges, only when asked)", () => OnlyWhenAsked("ledges", Ledges)),
@@ -1267,6 +1309,7 @@ internal sealed partial class Runner : MonoBehaviour
             ("goats roam far, come down cliffs and leap across gaps (17)", GoatCliffChecks),
             ("how often the goats set off, left alone, and how far they get (goatroam, 17)", GoatRoamChecks),
             ("the borders: goats keep to the Alps, snakes to the Tropics (17)", BorderChecks),
+            ("snakes and goats keep 40 m away from the campfires, and what all three do at that edge (mobfire, 17)", MobCampfireCheck),
             ("a close look at the mountain goats (goatview, only when asked)", () => OnlyWhenAsked("goatview", GoatPreview)),
             ("the game's fly traps, part by part (flytrapprobe, only when asked)", () => OnlyWhenAsked("flytrapprobe", FlyTrapProbe)),
             ("what the Roots wind's debris is built from (debrisprobe, only when asked)", () => OnlyWhenAsked("debrisprobe", WindDebrisProbe)),
@@ -1279,7 +1322,7 @@ internal sealed partial class Runner : MonoBehaviour
             // The Nadir is one way: these jump there last.
             ("the Citadel's rising gloom and the Nadir's rising ghosts (18, risinghazards)", RisingHazards),
             ("how far one sees in the Citadel's rising gloom (citadelfog, only when asked, every ascent)", () => OnlyWhenAsked("citadelfog", CitadelFogCheck)),
-            ("Nadir (17, 18)", NadirCheck),
+            ("Nadir (17, 18, nadirrules)", NadirCheck),
             ("a weather another mod starts through True Final Ascent (tfaweather)", ModWeatherChecks),
             ("True Final Ascent's extreme weathers and its campfire break (tfaextreme, only when asked; with -Apocalypse)", () => OnlyWhenAsked("tfaextreme", TfaExtremes)),
             ("True Final Ascent's flood and its campfire break on a regular map (tfabreak, only when asked; with -Apocalypse)", () => OnlyWhenAsked("tfabreak", TfaBreak)),
@@ -1317,6 +1360,9 @@ internal sealed partial class Runner : MonoBehaviour
             // The beach's crabs go for a scout within 2 m and pinch what they hold out of their hands: in the checks not
             // about the new mobs they leave the scout alone (food would be knocked away before it is eaten).
             bool aboutMobs = new[] { "crab", "mob", "snake", "goat", "border", "placement" }.Any(word => name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0);
+            // They keep 40 m away from the campfires: the older checks of what they do, which put them and the scout anywhere, by
+            // a campfire too, go on without that.
+            NewMobs.MindCampfires = !aboutMobs || new[] { "campfire", "placement", "live" }.Any(word => name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0);
             List<BeachCrab> calmed = aboutMobs ? new List<BeachCrab>() : BeachCrabs().Where(c => !c.Unaware).ToList();
             foreach (BeachCrab crab in calmed)
             {
@@ -1344,6 +1390,7 @@ internal sealed partial class Runner : MonoBehaviour
                 {
                     crab.Unaware = false;
                 }
+                NewMobs.MindCampfires = true;
             }
         }
         Finish();
@@ -3681,12 +3728,12 @@ internal sealed partial class Runner : MonoBehaviour
         int usable = statues.Count(s => s.IsInteractible(Local));
         Check("revive statues are gone (19)", statues.Count > 0 && visible == 0 && solid == 0 && usable == 0,
             $"{statues.Count} statue(s): {visible} visible, {solid} solid, {usable} usable");
-        float curse = Afflictions.GetCurrentStatus(Status.Curse);
-        Check("scouts start with 15 curse (19)", Mathf.Abs(Ascents.startingCurse - 0.15f) < 0.0001f && curse >= 0.149f && (target != Lvl.NoReviveStatues || curse < 0.151f),
+        float curse = Afflictions.GetCurrentStatus(Status.Curse), start = Ascents._currentAscent >= Lvl.StartingCurse ? 0.15f : 0.1f;
+        Check("scouts start with 15 curse from ascent 24 on, with the game's 10 before", Mathf.Abs(Ascents.startingCurse - start) < 0.0001f && curse >= start - 0.001f && (target != Lvl.NoReviveStatues || curse < start + 0.001f),
             $"starting curse {Ascents.startingCurse * 100f:F0}, the scout has {curse * 100f:F1}");
         int climbed = Ascents._currentAscent;
         List<string> starts = new List<string>();
-        foreach (int ascent in new[] { 6, 7, 18, 19, 25 })
+        foreach (int ascent in new[] { 6, 7, 18, 19, 23, 24, 25 })
         {
             Ascents._currentAscent = ascent;
             HostOptions.Invalidate();
@@ -3694,7 +3741,7 @@ internal sealed partial class Runner : MonoBehaviour
         }
         Ascents._currentAscent = climbed;
         HostOptions.Invalidate();
-        Check("that is 5 more than the game gives, from ascent 19 on", string.Join(", ", starts) == "6: 0, 7: 10, 18: 10, 19: 15, 25: 15", string.Join(", ", starts));
+        Check("that is 5 more than the game gives, from ascent 24 on", string.Join(", ", starts) == "6: 0, 7: 10, 18: 10, 19: 10, 23: 10, 24: 15, 25: 15", string.Join(", ", starts));
 
         // The game's own revives, on 30 petrification: one that gives status (a skeleton coming back) and
         // one that gives none (a scout effigy).
@@ -3736,6 +3783,12 @@ internal sealed partial class Runner : MonoBehaviour
     private IEnumerator SunHeat(bool expectHeat, string where)
     {
         Character local = Local;
+        for (float until = Time.time + 25f; Time.time < until && A23_HotSun.SparesWaking;)
+        {
+            // (Right after the start the scout still lies on the beach, and the sun spares whoever is waking up.)
+            yield return null;
+        }
+        yield return IntoSunlight(40f);
         if (!InSunlight(local))
         {
             DayNightManager clock = DayNightManager.instance;
@@ -3755,7 +3808,7 @@ internal sealed partial class Runner : MonoBehaviour
             heat.Stop();
             Protect(true);
         }
-        // Ascent 23's sun heat (2 a second), as it comes: ascent 14's boost leaves the sun alone.
+        // Ascent 23's sun heat (2.5 every 1.5 s), as it comes: ascent 14's boost leaves the sun alone.
         float expected = A23_HotSun.HeatPerSecond * heat.Seconds;
         if (expectHeat)
         {
@@ -7478,33 +7531,39 @@ internal sealed partial class Runner : MonoBehaviour
     {
         Character local = Local;
         DayNightManager clock = DayNightManager.instance;
+        yield return SunKnown();
         if (InSunlight(local) || clock == null || clock.sun == null)
         {
             yield break;
         }
         Vector3 toSun = -clock.sun.transform.forward;
         Vector3 from = local.Center;
-        Vector3? spot = null;
-        for (int ring = 1; ring <= 8 && spot == null; ring++)
+        List<Vector3> spots = new List<Vector3>();
+        for (int ring = 1; ring <= 8; ring++)
         {
             int steps = ring * 8;
-            for (int k = 0; k < steps && spot == null; k++)
+            for (int k = 0; k < steps; k++)
             {
                 Vector3 top = from + Quaternion.Euler(0f, k * 360f / steps, 0f) * Vector3.forward * (reach * ring / 8f) + Vector3.up * 30f;
                 if (Physics.Raycast(top, Vector3.down, out RaycastHit ground, 60f, HelperFunctions.terrainMapMask)
                     && Vector3.Angle(ground.normal, Vector3.up) <= 25f && Mathf.Abs(ground.point.y - from.y) < 6f && !GroundItems.InWater(ground.point)
                     && HelperFunctions.LineCheck(ground.point + Vector3.up * 1.2f + toSun * 1000f, ground.point + Vector3.up * 1.2f, HelperFunctions.LayerType.AllPhysical).transform == null)
                 {
-                    spot = ground.point;
+                    spots.Add(ground.point);
                 }
             }
         }
-        if (spot == null)
+        // (That line of sight knows nothing of leaves: the first place that lies in the sun as it is drawn, too.)
+        foreach (Vector3 spot in spots.Take(8))
         {
-            yield break;
+            local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, spot + Vector3.up * 1.2f, false);
+            yield return new WaitForSeconds(2.3f);
+            yield return SunKnown();
+            if (InSunlight(local))
+            {
+                yield break;
+            }
         }
-        local.photonView.RPC("WarpPlayerRPC", RpcTarget.All, spot.Value + Vector3.up * 1.2f, false);
-        yield return new WaitForSeconds(3f);
     }
 
     /// <summary>A test snowstorm's strength: ascent 25's gentler snowstorm outside the Alpine, 1 a second at full exposure (before ascent 14's boost).</summary>
@@ -10346,7 +10405,7 @@ internal sealed partial class Runner : MonoBehaviour
 
     private void CheckWeatherPhases()
     {
-        Check("the 30 s weather grace is over", !UltimateAscent.Features.Weather.WeatherGrace.Blocking);
+        Check("the 25 s weather grace is over", !UltimateAscent.Features.Weather.WeatherGrace.Blocking);
         bool shared = Net.GetRoom(Net.Prefix + "wx.turns") is object[] data && data.Length == 8;
         Check("the weather's turns have begun and are shared (25)", shared && TurnNames.Any(name => Turns().lasts[Array.IndexOf(TurnNames, name)] > 0f),
             $"shared {shared}; {string.Join(", ", TurnNames.Select((name, i) => $"{name} {(Turns().lasts[i] > 0f ? $"came {Net.Since(Turns().began[i]):0} s ago for {Turns().lasts[i]:0} s" : "not yet")}"))}");
@@ -10550,7 +10609,7 @@ internal sealed partial class Runner : MonoBehaviour
     /// scout spins, drags and lifts them 2.5 times as hard (a real tornado's grip run once each way, the
     /// forces it hands the game compared); ascent 25's gentler snowstorm outside the Alpine applies with
     /// ascent 18 switched off (at ascent 25); and in the Mesa at midday, in direct sunlight, the sun burns
-    /// 6 heat a second (off: the game's, with ascent 14's boost).
+    /// 5 heat a second (off: the game's).
     /// </summary>
     private IEnumerator Weather18()
     {
@@ -10740,10 +10799,10 @@ internal sealed partial class Runner : MonoBehaviour
                 float seconds = Time.time - from;
                 Afflictions.SetStatus(Status.Hot, 0f);
                 Protect(true);
-                float rate = on ? A18_ExtremeWeather.MesaSunHeat : sun.amount / sun.rate * A15_StrongerAilments.Factor(Status.Hot);
-                Check(on ? "the Mesa's midday sun burns 6 heat a second (18)" : "with ascent 18's rule off the Mesa's sun is the game's (ascent 14's boost included)",
-                    on ? Mathf.Abs(gained - rate * seconds) <= 0.026f : gained <= rate * seconds + 0.026f && gained >= rate * seconds * 0.6f - 0.026f,
-                    $"{gained * 100f:0.#} heat in {seconds:0.0} s ({rate * 100f * seconds:0.#} {(on ? "expected" : "at most")}; the game's sun gives {sun.amount * 100f:0.#} every {sun.rate:0.#} s, the bar fills in steps of 2.5)");
+                float rate = on ? A18_ExtremeWeather.MesaSunHeat : sun.amount / sun.rate;
+                Check(on ? "the Mesa's midday sun burns 5 heat a second (18)" : "with ascent 18's rule off the Mesa's sun is the game's (ascent 14's boost leaves it alone)",
+                    Mathf.Abs(gained - rate * seconds) <= 0.026f,
+                    $"{gained * 100f:0.#} heat in {seconds:0.0} s ({rate * 100f * seconds:0.#} expected; the game's sun gives {sun.amount * 100f:0.#} every {sun.rate:0.#} s, the bar fills in steps of 2.5)");
                 yield return new WaitForSeconds(0.5f);
             }
 
@@ -11814,8 +11873,8 @@ internal sealed partial class Runner : MonoBehaviour
             float top = rising.topTransform != null ? rising.topTransform.position.y : float.NaN;
             Info(lava ? "the Kiln's lava rise" : "the Citadel's gloom rise",
                 $"from y {bottom:0.0} to {top:0.0} ({top - bottom:0.0} m): {(top - bottom) / rising.travelTime:0.000} m/s here, the game's {(top - bottom) / gameTravel:0.000} m/s; the scout at y {Local.Center.y:0.0}");
-            Check(lava ? "the Kiln's lava starts after 30 s and rises in 600 s (9)" : "the Citadel's gloom starts after 30 s and reaches the top in 600 s, as the Kiln's lava (9)",
-                Mathf.Abs(rising.initialWaitTime - 30f) < 0.01f && Mathf.Abs(rising.travelTime - travel) < 0.5f,
+            Check(lava ? "the Kiln's lava starts after 40 s and rises in 600 s (9)" : "the Citadel's gloom starts after 40 s and reaches the top in 600 s, as the Kiln's lava (9)",
+                Mathf.Abs(rising.initialWaitTime - 40f) < 0.01f && Mathf.Abs(rising.travelTime - travel) < 0.5f,
                 $"starts after {rising.initialWaitTime:F0} s, rises in {rising.travelTime:F0} s (the game: {gameWait:F0} s and {gameTravel:F0} s)");
         }
     }

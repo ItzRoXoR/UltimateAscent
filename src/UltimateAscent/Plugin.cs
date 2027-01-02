@@ -25,7 +25,7 @@ public sealed class Plugin : BaseUnityPlugin
 {
     public const string Guid = "UltimateAscent";
     public const string Name = "Ultimate Ascent";
-    public const string Version = "1.7.4";
+    public const string Version = "1.7.5";
 
     internal static ManualLogSource Log;
     internal static Plugin Instance;
@@ -49,6 +49,9 @@ public sealed class Plugin : BaseUnityPlugin
 
     /// <summary>Off: the night itself no longer makes anyone cold (the game's rule from ascent 5).</summary>
     internal static ConfigEntry<bool> ColdNights;
+
+    /// <summary>Time can be fast-forwarded at a burning campfire (on by default; the host's switch).</summary>
+    internal static ConfigEntry<bool> FastForwardAtFires;
 
     /// <summary>Off: the mod's new items (Climbing Chalk, Lightweight Parasol, Auto-Parachute, Vanilla Wafers, wild foods) do not spawn in regular runs.</summary>
     internal static ConfigEntry<bool> NewItems;
@@ -145,6 +148,7 @@ public sealed class Plugin : BaseUnityPlugin
         Features.ClownFlyTrap.Listen();
         Features.WindDebris.Listen();
         Features.SpruceNeedles.Listen();
+        Features.FastForward.Listen();
         Features.Fixes.HostWarps.Listen();
         Features.Fixes.SpentTriggers.Listen();
         Features.ManyAtOnce.Listen();
@@ -203,6 +207,9 @@ public sealed class Plugin : BaseUnityPlugin
         ColdNights = Config.Bind("Ascents", "Cold Nights", true,
             "Nights make you cold: the game's rule from ascent 5, until the third part of the climb (harsher from ascent 18, and longer in the Alpine). Off: the night itself no longer makes you cold, on every ascent; cold from anything else (storms, snow, water, the Alpine) stays. Custom runs keep their own Cold Night setting. Only the host's settings count.");
         ColdNights.SettingChanged += (_, _) => HostOptions.Invalidate();
+        FastForwardAtFires = Config.Bind("Ascents", "Fast-Forward at Campfires", true,
+            "With everyone near a burning campfire, any player can fast-forward time there, on every ascent: T (or the key you give it, see [Keys]) opens a small panel to choose how far into the day or the night. Nobody can move until then. Off: time only runs at its own pace. Only the host's setting counts.");
+        FastForwardAtFires.SettingChanged += (_, _) => HostOptions.Invalidate();
         Ascent8 = Config.Bind("Ascents", "Ascent 8", true,
             "The game's own ascent 8: from it the flares at the peak no longer call the rescue helicopter, and a climb is won only in the Nadir. Luggage holds no Flares then. Off: on every ascent from 8 the flares at the peak call the helicopter again, as below ascent 8 (the Nadir can still be visited), and luggage holds Flares. The other ascents keep their rules. Only the host's settings count.");
         Ascent8.SettingChanged += (_, _) => HostOptions.Invalidate();

@@ -27,6 +27,14 @@ namespace UltimateAscent.Features.Fixes;
 /// <item>The Scoutmaster's Bugle blown by the scout he was after already did nothing (the game sends no call for the
 /// target he has), so he still gave up with other scouts near. It now makes that hunt the Bugle's: for its whole time,
 /// whoever is near.</item>
+/// <item>The darkness he brings stayed on a scout's screen (the user, 2027-01-02). A hunt somebody called for (the Bugle, a Looker) went
+/// on for its whole time though its scout had died of something else, and the darkness with it, past their revival. And a player who is
+/// not the host could be left with it for good: until a hunt's time is over by its own clock, each game lets nothing change whom he is
+/// after, so the host's word that he had given up counted for nothing if it came a moment before that, and there was no other. (Of giving
+/// up on a scout long out of his sight, one time in ten, the host's game said nothing at all.) Now every hunt is over with the death of
+/// its scout, and once he is after nobody any more, every game is told so that it counts.</item>
+/// <item>...and for everybody but the host it was at its darkest from the first moment of a hunt, however far off he was (the user, the same
+/// day): the nearer he is the darker it gets, but only the host's game worked out how near that is. Now each game does.</item>
 /// </list>
 /// </summary>
 internal static class ScoutmasterFixes
@@ -38,6 +46,9 @@ internal static class ScoutmasterFixes
     internal static int PulledOff;
     internal static int ThrowsEnded;
     internal static int HoldsRefused;
+
+    /// <summary>For the tests: his hunts end, and darken the screen, as in the game.</summary>
+    internal static bool HuntsAsInTheGame;
 
     /// <summary>
     /// He holds the scout: his grip on them is there. (When he stops reaching, as on a wall, the game takes his grip away
@@ -69,6 +80,74 @@ internal static class ScoutmasterFixes
                 && Time.time + forceForTime >= __instance.targetForcedUntil)
             {
                 __instance.view.RPC("RPCA_SetCurrentTarget", RpcTarget.All, setCurrentTarget.photonView.ViewID, forceForTime);
+            }
+        }
+    }
+
+    /// <summary>Those who were after somebody in the last frame, on the host's game.</summary>
+    private static readonly HashSet<Scoutmaster> hunting = new HashSet<Scoutmaster>();
+
+    /// <summary>
+    /// He gives up at once, on every player's game. (While a hunt has its time the game lets nothing change whom he is after, so "nobody"
+    /// alone does nothing until that is over: its time is ended first, by the game's own call with none left.)
+    /// </summary>
+    internal static void GiveUp(Scoutmaster scoutmaster)
+    {
+        scoutmaster.view.RPC("RPCA_SetCurrentTarget", RpcTarget.All, -1, A11_RuleZero.NoTime);
+        scoutmaster.view.RPC("RPCA_SetCurrentTarget", RpcTarget.All, -1, 0f);
+    }
+
+    [HarmonyPatch(typeof(Scoutmaster), nameof(Scoutmaster.Update))]
+    private static class HuntIsOver
+    {
+        private static void Postfix(Scoutmaster __instance)
+        {
+            Character target = __instance.currentTarget;
+            if (target == null && !hunting.Contains(__instance))
+            {
+                return;
+            }
+            // (Sent by True Final Ascent's Blackout, Watch or Crimson Hunt, he is done when TFA says so.)
+            if (HuntsAsInTheGame || !__instance.view.IsMine || Compat.Tfa.ScoutmasterEvent)
+            {
+                hunting.Remove(__instance);
+                return;
+            }
+            // (A throw runs to its end first, as ever.)
+            if (target != null && (!target.data.dead || __instance.isThrowing))
+            {
+                if (hunting.Add(__instance))
+                {
+                    hunting.RemoveWhere(gone => gone == null);
+                }
+                return;
+            }
+            hunting.Remove(__instance);
+            GiveUp(__instance);
+        }
+    }
+
+    /// <summary>
+    /// "Nobody" before a hunt's time is over does nothing on any game, yet the host's sent it to every player in every frame of most hunts
+    /// (whenever the scout is not the highest by far, or has company).
+    /// </summary>
+    [HarmonyPatch(typeof(Scoutmaster), nameof(Scoutmaster.SetCurrentTarget))]
+    private static class NotSentInVain
+    {
+        private static bool Prefix(Scoutmaster __instance, Character setCurrentTarget, float forceForTime) =>
+            HuntsAsInTheGame || setCurrentTarget != null || forceForTime > 0f || !__instance.targetForced;
+    }
+
+    /// <summary>How far he is from his target, as the host's game works it out (the others had it at 0: right beside them).</summary>
+    [HarmonyPatch(typeof(Scoutmaster), nameof(Scoutmaster.DoVisuals))]
+    private static class DarkerTheNearer
+    {
+        private static void Prefix(Scoutmaster __instance)
+        {
+            Character target = __instance.currentTarget;
+            if (target != null && !__instance.view.IsMine && !HuntsAsInTheGame)
+            {
+                __instance.distanceToTarget = Vector3.Distance(__instance.character.Center, target.Center);
             }
         }
     }

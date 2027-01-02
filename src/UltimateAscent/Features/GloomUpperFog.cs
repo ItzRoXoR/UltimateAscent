@@ -18,14 +18,14 @@ namespace UltimateAscent.Features;
 /// backpack or lying there), a burning Portable Stove (or campfire) or a scout glowing after a Weird Shroom (the user,
 /// 2026-12-28) close by, which clear it as far as the game's lanterns clear the rising fog: in full within 7.5 m of them,
 /// less and less up to 12.5 m.
-/// Every player gets it at the same moment (the room's clock) and sees it around the scout they see through. It comes with the
+/// Every player gets it at the same moment (the room's clock), and one who watches another scout sees as far as that one does. It comes with the
 /// sound the game's own fog clears with ahead of the next location, once a campfire is lit (the user, 2026-12-25). For a scout who
 /// has reached the stairs up to the Citadel it is gone until they come into the sleepy fog again (<see cref="GloomStairs"/>).
 /// While True Final Ascent's Flash Freeze keeps the sleepy fog away, there is none either.
 /// <para>Ascent 25: the same fog everywhere (the user's, 2026-12-26), and no longer once a minute: it takes turns with the storms (2026-12-29, see
 /// <see cref="Weather.WeatherRotation"/>). In the Gloom it lasts its 25 s, elsewhere (2026-12-28) 15 s, and so it does from the stairs to the
 /// Citadel on. With no sleepy fog there it covers all, from the ground up; in the Citadel, whose rising gloom is the Gloom's fog, it starts above
-/// that. It waits for the first 30 s of a climb to pass, stays out of the Nadir, and leaves True Final Ascent's weathers alone.</para>
+/// that. It waits for the first 25 s of a climb to pass, stays out of the Nadir, and leaves True Final Ascent's weathers alone.</para>
 /// <para>How it is drawn: <see cref="DenseFog"/>. The sleepy fog covers its underside as it covers everything seen through it.</para>
 /// </summary>
 internal static class GloomUpperFog
@@ -87,6 +87,9 @@ internal static class GloomUpperFog
     /// <summary>For the tests: the Gloom's fog up or gone whatever the time and the ascent, and ascent 25's whatever the weather and the place.</summary>
     internal static bool? ForTests;
     internal static bool? ElsewhereForTests;
+
+    /// <summary>For the tests: around the scout one watches, as until 1.7.4.</summary>
+    internal static bool RoundTheWatched;
 
     /// <summary>How much of it there is right now, 0 to 1.</summary>
     internal static float Drawn { get; private set; }
@@ -301,12 +304,17 @@ internal static class GloomUpperFog
         }
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
         Vector3 eye = MainCamera.instance.transform.position, ahead = MainCamera.instance.transform.forward;
-        // Around one's own eyes, or around the scout one watches (the camera circles them at up to 5 m).
+        // Around the eyes, also of a player who watches a scout from outside (the camera circles them at up to 8 m): the clear air
+        // is that much wider then, and they see as far beyond that scout as the scout does. Around the scout, as it was until
+        // 1.7.4, it had a shape from there: a blue ball over them, where the sleepy fog's surface cuts it off.
         Character watched = MainCameraMovement.specCharacter;
-        Centre = watched != null ? watched.GetSpectatePosition() : eye;
+        Vector3 scout = watched != null ? watched.GetSpectatePosition() : eye;
+        Centre = RoundTheWatched ? scout : eye;
+        float off = Vector3.Distance(Centre, scout);
         Floor = above ? SleepyFogSurface : float.NegativeInfinity;
         float close = 1f - (1f - Drawn) * (1f - Drawn);
-        Radius = Mathf.Lerp(ComesFrom, sight, close);
+        float far = Mathf.Lerp(ComesFrom, sight, close);
+        Radius = off + far;
         float open = Mathf.Clamp01(Drawn * 2.5f);
         bool under = eye.y < Floor;
         float rise = under ? Mathf.Min(Underside, Floor - eye.y) : 0f;
@@ -314,7 +322,7 @@ internal static class GloomUpperFog
         float clear = Mathf.Clamp01(eye.y - Floor + 0.5f);
         float sunk = (1f - clear * clear * (3f - 2f * clear)) * Mathf.Clamp01(Shader.GetGlobalFloat(FogAmount));
         float opening = sunk > 0f ? Shader.GetGlobalFloat(FogOpening) : 0f;
-        fog.Show(eye, ahead, Centre, Radius, open, Floor, rise, under, sunk, opening);
+        fog.Show(eye, ahead, Centre, far, open, Floor, rise, under, sunk, opening, off);
         DrawMilliseconds = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
     }
 }

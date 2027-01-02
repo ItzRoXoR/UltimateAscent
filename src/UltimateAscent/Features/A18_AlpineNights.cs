@@ -25,12 +25,13 @@ internal static class A18_AlpineNights
         blend = 0f;
     }
 
-    private static bool Wanted => Rules.Enabled(Lvl.ExtremeWeather) && Map.InAlpine;
+    /// <summary>The nights are longer where the climb is now.</summary>
+    internal static bool LongNights => Rules.Enabled(Lvl.ExtremeWeather) && Map.InAlpine;
 
     /// <summary>It is one of the day's dark quarters and the climb is in the Alpine.</summary>
     internal static bool DarkQuarterNow(DayNightManager clock)
     {
-        return clock != null && Wanted && InDarkQuarter(clock.timeOfDay, clock.dayStart, clock.dayEnd);
+        return clock != null && LongNights && InDarkQuarter(clock.timeOfDay, clock.dayStart, clock.dayEnd);
     }
 
     /// <summary>The first or the last quarter of the day (the day runs from dayStart to dayEnd, in hours).</summary>
@@ -80,7 +81,7 @@ internal static class A18_AlpineNights
             {
                 return;
             }
-            blend = Mathf.MoveTowards(blend, Wanted ? 1f : 0f, Time.deltaTime / BlendSeconds);
+            blend = Mathf.MoveTowards(blend, LongNights ? 1f : 0f, Time.deltaTime / BlendSeconds);
             if (blend <= 0f)
             {
                 return;

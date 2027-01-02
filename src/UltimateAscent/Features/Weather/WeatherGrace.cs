@@ -4,14 +4,16 @@ using UnityEngine;
 namespace UltimateAscent.Features.Weather;
 
 /// <summary>
-/// Ascent 25: storms stay calm (and neither its fog nor its eruptions come) for the first 30 seconds after the scouts wake up (new run or a
-/// campfire save), so nobody freezes while still lying on the beach. The host starts the shared
-/// timer; tornadoes are not affected.
+/// Ascent 25: none of the weather that takes turns (the rain, the storm, the wind and the fog) comes in the first 25 seconds after the scouts wake
+/// up (new run or a campfire save), so nobody freezes while still lying on the beach. The host starts the shared timer. A campfire the scouts light
+/// brings the same calm (see <see cref="WeatherRotation.CampfireLit"/>). The eruptions wait for the first 30 seconds; tornadoes are not affected.
 /// </summary>
 internal static class WeatherGrace
 {
     private const string RoomKey = Net.Prefix + "grace";
-    private const double Seconds = 30.0;
+
+    /// <summary>How long the calm lasts, after waking up and after lighting a campfire (the user's, 2027-01-01).</summary>
+    internal const float Seconds = 25f;
 
     private static string run;
     private static double start;
@@ -23,25 +25,25 @@ internal static class WeatherGrace
         known = false;
     }
 
-    internal static bool Blocking
+    internal static bool Blocking => Within(Seconds);
+
+    /// <summary>The scouts have not been awake for so long yet (seconds).</summary>
+    internal static bool Within(float seconds)
     {
-        get
+        if (!Rules.Enabled(Lvl.AllWeather))
         {
-            if (!Rules.Enabled(Lvl.AllWeather))
-            {
-                return false;
-            }
-            string current = Net.RunKey;
-            if (!Rules.IsHost)
-            {
-                Receive();
-            }
-            if (!known || current == null || run != current)
-            {
-                return true;
-            }
-            return Net.Elapsed(Net.Clock, start) < Seconds;
+            return false;
         }
+        string current = Net.RunKey;
+        if (!Rules.IsHost)
+        {
+            Receive();
+        }
+        if (!known || current == null || run != current)
+        {
+            return true;
+        }
+        return Net.Elapsed(Net.Clock, start) < seconds;
     }
 
     internal static void Tick()
@@ -59,7 +61,7 @@ internal static class WeatherGrace
         start = Net.Clock;
         known = true;
         Net.SetRoom(RoomKey, new object[] { run, start });
-        Plugin.Log.LogInfo("Ascent 25: the 30-second weather grace has started.");
+        Plugin.Log.LogInfo("Ascent 25: the 25-second weather grace has started.");
     }
 
     private static void Receive()

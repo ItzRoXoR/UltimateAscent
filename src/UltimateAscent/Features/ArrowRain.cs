@@ -472,7 +472,7 @@ internal static class ArrowRain
             told = false;
         }
         float into = (float)(since - number * (double)Every), next = Warning + wave * WaveGap;
-        bool resting = Compat.Tfa.RestPaused;
+        bool resting = Compat.Tfa.RestPaused || FastForward.On;
         if (!told)
         {
             told = true;

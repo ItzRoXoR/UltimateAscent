@@ -1,4 +1,5 @@
 using System;
+using HarmonyLib;
 using UltimateAscent.Core;
 using UnityEngine;
 using Random = UnityEngine.Random;
@@ -16,12 +17,14 @@ internal enum WeatherKind
 
 /// <summary>
 /// Ascent 25: the rain, the storm, the wind and the fog take turns (the user's rules, 2026-12-29). As soon as none of them is there any more, one
-/// time in four after a pause of 5 s, the host draws the next one. How likely each is starts out as its rarity; whenever one comes, it gets
+/// time in four after a pause of 15 s, the host draws the next one. How likely each is starts out as its rarity; whenever one comes, it gets
 /// 10-15 % less likely than it was, and the others likelier: the longer one has not come, the better its chance. None comes again before its
 /// cooldown is over, which after every third time one has come is four times as long, once.
 /// <para>As one comes, it is settled whether a second one joins it, and when: half the time, at any moment while it lasts. There are never more than
-/// two. If the two are there together for more than 6 s, no other joins the one that lasts longer, and after it none comes for 20 s. Otherwise
+/// two. If the two are there together for more than 6 s, no other joins the one that lasts longer, and after it none comes for 30 s. Otherwise
 /// another may join it once it is alone, as likely as before.</para>
+/// <para>In the first 25 s after the scouts wake up (<see cref="WeatherGrace"/>) and after they light a campfire there is none (the user's, 2027-01-01, as
+/// are both pauses): what is there as the fire is lit ends then.</para>
 /// <para>Each lasts as long as in the game where it is at home (the rain in the Tropics, the storm in the Alps, the wind in the Roots, the fog in the
 /// Gloom), elsewhere mostly less. What there is in one place only follows its own rules and does not count here: the Citadel's rain of arrows and
 /// the Kiln's hot ash. Neither do the tornadoes and the eruptions, which are always about. From the Caldera and the Gloom on, the wind and the
@@ -56,10 +59,10 @@ internal static class WeatherRotation
     internal const float JoinChance = 0.5f;
 
     /// <summary>Two that are there together for longer than this bring a rest of so long after them (seconds).</summary>
-    internal const float TogetherLong = 6f, Rest = 20f;
+    internal const float TogetherLong = 6f, Rest = 30f;
 
     /// <summary>How likely there is a pause between two of them, and how long it is (seconds).</summary>
-    internal const float PauseChance = 0.25f, Pause = 5f;
+    internal const float PauseChance = 0.25f, Pause = 15f;
 
     /// <summary>Two that are over within this long of each other end together: none joins the later one any more (seconds).</summary>
     internal const float SameTime = 2f;
@@ -151,7 +154,7 @@ internal static class WeatherRotation
         float lasts = Come(kind);
         state.joins = Random.value < JoinChance ? Net.Clock + Random.Range(0f, lasts) : double.NaN;
         state.next = Net.Clock + lasts + PauseAfter();
-        Share(kind);
+        Share(Came(kind));
     }
 
     /// <summary>Another one, while one is there.</summary>
@@ -182,7 +185,52 @@ internal static class WeatherRotation
         bool rest = together > TogetherLong;
         state.joins = !rest && alone >= SameTime && Random.value < JoinChance ? Net.Clock + together + Random.Range(0f, alone) : double.NaN;
         state.next = Net.Clock + together + alone + (rest ? Rest : PauseAfter());
-        Share(kind);
+        Share(Came(kind));
+    }
+
+    /// <summary>A campfire has just been lit: the host ends what is there, and none comes for 25 s, or until the rest after two that were together for long is over.</summary>
+    internal static void CampfireLit()
+    {
+        string run = Rules.IsHost && Rules.Enabled(Lvl.AllWeather) ? Net.RunKey : null;
+        if (run == null)
+        {
+            return;
+        }
+        if (state == null || state.run != run)
+        {
+            state = new State { run = run, next = Net.Clock };
+        }
+        int there = 0;
+        float left = 0f, together = float.MaxValue;
+        for (int i = 0; i < Kinds; i++)
+        {
+            if (Last((WeatherKind)i, out float into, out float lasts, out _) && into < lasts)
+            {
+                there++;
+                left = Mathf.Max(left, lasts - into);
+                together = Mathf.Min(together, into);
+                // (Nothing at all would mean that it has not come in this climb yet.)
+                state.lasts[i] = Mathf.Max(into, 0.001f);
+            }
+        }
+        // The pause already settled for after them begins now. (Not the rest, if the two have not been together for long enough yet.)
+        double pause = there == 2 && together <= TogetherLong ? 0.0 : -Net.Since(state.next) - left;
+        state.joins = double.NaN;
+        state.next = Net.Clock + Math.Max(WeatherGrace.Seconds, pause);
+        Share($"a campfire has been lit, {there} ended");
+    }
+
+    /// <summary>To a player who joins, and as a saved climb goes on, the game tells of a fire that burns already; and a Portable Stove burns from the start.</summary>
+    [HarmonyPatch(typeof(Campfire), nameof(Campfire.Light_Rpc))]
+    private static class FireIsLit
+    {
+        private static void Postfix(bool updateSegment)
+        {
+            if (updateSegment)
+            {
+                CampfireLit();
+            }
+        }
     }
 
     private static float PauseAfter() => Random.value < PauseChance ? Pause : 0f;
@@ -239,7 +287,9 @@ internal static class WeatherRotation
     private static bool IsAtHome(WeatherKind kind) => Map.CurrentPlace == Home[(int)kind]
         && (kind != WeatherKind.Fog || Character.AllCharacters.Exists(scout => scout != null && !scout.isBot && !scout.data.dead && !GloomStairs.Reached(scout)));
 
-    private static void Share(WeatherKind came)
+    private static string Came(WeatherKind kind) => $"{kind} for {state.lasts[(int)kind]:0.0} s, its cooldown {CooldownNow((int)kind):0} s";
+
+    private static void Share(string news)
     {
         object[] value =
         {
@@ -248,7 +298,7 @@ internal static class WeatherRotation
         };
         received = value;
         Net.SetRoom(RoomKey, value);
-        Plugin.Debug($"Ascent 25 weather: {came} for {state.lasts[(int)came]:0.0} s, its cooldown {CooldownNow((int)came):0} s; {(double.IsNaN(state.joins) ? "none joins it" : $"another joins in {-Net.Since(state.joins):0.0} s")}, the next comes in {-Net.Since(state.next):0.0} s.");
+        Plugin.Debug($"Ascent 25 weather: {news}; {(double.IsNaN(state.joins) ? "none joins" : $"another joins in {-Net.Since(state.joins):0.0} s")}, the next comes in {-Net.Since(state.next):0.0} s.");
     }
 
     private static void Receive()

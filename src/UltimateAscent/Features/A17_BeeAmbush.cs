@@ -288,7 +288,7 @@ internal static class A17_BeeAmbush
             {
                 moments[scout.photonView.ViewID] = float.PositiveInfinity;
                 MomentsCome++;
-                if (scout.data.fullyConscious && InTropics(scout))
+                if (scout.data.fullyConscious && InTropics(scout) && !FastForward.On)
                 {
                     if (Spawn(scout))
                     {
@@ -297,7 +297,7 @@ internal static class A17_BeeAmbush
                 }
                 else
                 {
-                    Plugin.Debug($"Ascent 17: {scout.characterName}'s bee moment came; not in the Tropics (or not up), left alone.");
+                    Plugin.Debug($"Ascent 17: {scout.characterName}'s bee moment came; not in the Tropics, not up or held at a campfire, left alone.");
                 }
             }
         }

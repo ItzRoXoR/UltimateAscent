@@ -16,6 +16,9 @@ internal sealed class ModErrors : ILogListener
 
     internal static IReadOnlyList<string> Seen => seen;
 
+    /// <summary>Errors a check has made itself: they do not count. Returns how many there were.</summary>
+    internal static int Forget(string with) => seen.RemoveAll(error => error.Contains(with));
+
     internal static void Listen()
     {
         if (listening != null)

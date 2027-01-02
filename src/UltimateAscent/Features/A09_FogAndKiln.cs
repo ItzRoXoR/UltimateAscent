@@ -10,13 +10,16 @@ namespace UltimateAscent.Features;
 /// waiting for the scouts to move on), from the beach until the Caldera or the Gloom; it changes
 /// no fog from there on. With True Final Ascent's FINAL ASCENT it goes wherever TFA's fog goes
 /// (its Builder sends the fog through every block).
-/// The Kiln's lava and the Citadel's gloom start after 30 seconds and reach the top 600 seconds later
+/// The Kiln's lava and the Citadel's gloom start after 40 seconds and reach the top 600 seconds later
 /// (a taller one, built by TFA's Builder, rises as fast, so it takes longer);
 /// the Nadir's ghosts rise 2.5 times as fast.
 /// </summary>
 internal static class A09_FogAndKiln
 {
     private const float FogWaitSeconds = 20f;
+
+    /// <summary>The Kiln's lava and the Citadel's gloom wait this long before they rise (the game: 180 and 150 s).</summary>
+    internal const float RiseWaitSeconds = 40f;
 
     /// <summary>The Kiln's lava and the Citadel's gloom reach the top in this long (the game: 1,200 s).</summary>
     internal const float RiseSeconds = 600f;
@@ -104,7 +107,7 @@ internal static class A09_FogAndKiln
         }
     }
 
-    /// <summary>Kiln lava and Citadel gloom: 30 s wait, 600 s rise. The Nadir ghosts rise 2.5x as fast.</summary>
+    /// <summary>Kiln lava and Citadel gloom: 40 s wait, 600 s rise. The Nadir ghosts rise 2.5x as fast.</summary>
     [HarmonyPatch(typeof(LavaRising), nameof(LavaRising.Update))]
     private static class FasterRisingHazards
     {
@@ -130,9 +133,9 @@ internal static class A09_FogAndKiln
             }
             // 600 s where the game takes 1,200 s; a Kiln or Citadel the Builder made taller rises longer, at the same pace.
             float travel = nadirGhosts ? original / 2.5f : original * RiseSeconds / GameRiseSeconds;
-            if (!nadirGhosts && __instance.initialWaitTime != 30f)
+            if (!nadirGhosts && __instance.initialWaitTime != RiseWaitSeconds)
             {
-                Overrides.Set(__instance, nameof(LavaRising.initialWaitTime), Mathf.Min(30f, Overrides.Original(__instance, "initialWaitTime", __instance.initialWaitTime)));
+                Overrides.Set(__instance, nameof(LavaRising.initialWaitTime), Mathf.Min(RiseWaitSeconds, Overrides.Original(__instance, "initialWaitTime", __instance.initialWaitTime)));
             }
             if (__instance.travelTime != travel)
             {

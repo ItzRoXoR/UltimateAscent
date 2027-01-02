@@ -31,7 +31,7 @@ internal sealed partial class Runner
             if (Map.CurrentPlace == Place.Shore && Crabs.Way(out Vector3 a, out Vector3 b, beach))
             {
                 yield return MeasureSpread("crabs", a, b, Crabs.SpotSpread, BeachCrabs().Select(c => c.startPos).ToList(), () => CrabSpots(beach), NewMobs.OnTheClimb,
-                    hit => Vector3.Angle(hit.normal, Vector3.up) <= Crabs.SpotSlope && Map.TryGetBiome(hit.collider, out Biome.BiomeType biome) && biome == Biome.BiomeType.Shore
+                    hit => Vector3.Angle(hit.normal, Vector3.up) <= Crabs.SpotSlope && !NewMobs.ByCampfire(hit.point) && Map.TryGetBiome(hit.collider, out Biome.BiomeType biome) && biome == Biome.BiomeType.Shore
                         && Crabs.LevelAround(hit.point) && !GroundItems.InWater(hit.point, water));
             }
             else
@@ -51,7 +51,7 @@ internal sealed partial class Runner
                 water = UnityEngine.Object.FindObjectsByType<WaterZone>(FindObjectsSortMode.None);
                 yield return MeasureSpread("goats", from, to, Goats.SpotSpread, Goats.All.Where(g => g != null).Select(g => g.Home).ToList(), () => GoatSpots(alps), Goats.OnTheMountain,
                     hit => Vector3.Angle(hit.normal, Vector3.up) <= Goats.SpotSlope && Map.TryGetBiome(hit.collider, out Biome.BiomeType biome) && biome == Biome.BiomeType.Alpine
-                        && Goats.Flat(hit.point, from) >= Goats.AwayFromCampfires && Goats.Flat(hit.point, to) >= Goats.AwayFromCampfires
+                        && !NewMobs.ByCampfire(hit.point) && Goats.Flat(hit.point, from) >= Goats.AwayFromEnds && Goats.Flat(hit.point, to) >= Goats.AwayFromEnds
                         && Goat.RoomAt(hit.point) && Goats.LevelAround(hit.point) && !GroundItems.InWater(hit.point, water));
             }
             else

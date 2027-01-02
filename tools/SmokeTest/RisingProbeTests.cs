@@ -219,7 +219,7 @@ internal sealed partial class Runner
     }
 
     /// <summary>
-    /// The whole rise of the Kiln's lava (on a Citadel map: the fog's), "-Only risetime" (9): 30 seconds of waiting, then 600
+    /// The whole rise of the Kiln's lava (on a Citadel map: the fog's), "-Only risetime" (9): 40 seconds of waiting, then 600
     /// to the top; on ascent 8 the game's own times. The waiting and the first 45 seconds of the rise go at the game's normal
     /// speed, next to a real clock; the rest ten times as fast, to see it arrive (to the frame: one may cover a second of the
     /// game's then). The scout stands on a floor of its own beside
@@ -228,7 +228,7 @@ internal sealed partial class Runner
     /// </summary>
     private IEnumerator RiseTimed()
     {
-        const float Wait = 30f, Rise = 600f, Watched = 45f, Faster = 10f;
+        const float Wait = 40f, Rise = 600f, Watched = 45f, Faster = 10f;
         Character local = Local;
         int climbed = Ascents._currentAscent;
         float pace = Time.timeScale, longest = Time.maximumDeltaTime;
@@ -333,7 +333,7 @@ internal sealed partial class Runner
             Info($"{what}, the whole way up", $"set to {rising.initialWaitTime:0.##} s and {rising.travelTime:0.##} s; from {bottom:0.0} to {top:0.0} m: {string.Join(", ", heights)}, {end:0.0} m at the end; "
                 + $"by the game's clock {rises - waits:0.00} s from the first second of waiting to the rise ({held:0.00} s of them on hold{(held > 0f ? ": " + why : "")}) and {there - rises:0.00} s of rising ({added:0.00} s added up, its own count {rising.timeTraveled:0.00}); "
                 + $"by a real one the first {risenLeft:0.0} s of it took {watched:0.0} s and {heightLeft - bottom:0.0} m; frames up to {longest:0.00} s; irregular: {(odd.Count == 0 ? "none" : string.Join(" | ", odd))}");
-            Check($"{what} waits 30 seconds (9)", waits >= 0f && rises >= 0f && Mathf.Abs(rises - waits - held - Wait) <= 0.5f, $"{rises - waits - held:0.0} s of waiting");
+            Check($"{what} waits 40 seconds (9)", waits >= 0f && rises >= 0f && Mathf.Abs(rises - waits - held - Wait) <= 0.5f, $"{rises - waits - held:0.0} s of waiting");
             Check($"...rises at a pace of 600 seconds to the top at the game's normal speed, by a real clock (9)", realLeft > 0 && Math.Abs(whole - Rise) <= 12.0, $"{(heightLeft - bottom) / watched:0.000} m a second: {whole:0} s for all {top - bottom:0} m");
             Check($"...and gets there after 600 seconds, in that very frame (9)", there >= 0f && added > Rise - 0.01f && added - lastFrame < Rise + 0.01f && Mathf.Abs(end - top) < 0.5f,
                 there < 0f ? $"not there after {added:0} s, at {end:0.0} m" : $"not yet after {added - lastFrame:0.0} s of rising, there after {added:0.0} s; {Mathf.Abs(end - top):0.00} m from the top");

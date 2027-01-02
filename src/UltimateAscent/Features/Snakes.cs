@@ -21,7 +21,8 @@ namespace UltimateAscent.Features;
 /// scout above or below them (they strike only once off the cliff).</item>
 /// <item>After a scout it cannot crawl straight at (up a tree, on a vine, on a ledge), either kind looks for a way there over
 /// rock, trunks, branches and vines and follows it; with none it slithers round beneath them (see SnakePaths.cs).</item>
-/// <item>Snakes never leave the Tropics: they stop where the Tropics' ground ends, and give up a scout who goes beyond it.</item>
+/// <item>Snakes never leave the Tropics: they stop where the Tropics' ground ends, and give up a scout who goes beyond it. It
+/// is the same with the 40 m round a campfire.</item>
 /// <item>Tree snakes (about 3.6 m long, 28 cm thick) sleep curled up in a ball on a branch of the giant trees (the Tropics' 90-110 m tall ones; where there are none, they live on the ground); when a scout comes within 8 m they hiss for 2 s, still curled up where they are, then uncoil, raising the head towards them, jump at them and
 /// chase; once the scout is 15 m away they crawl back to the foot of their tree and climb it as snakes do, winding up the
 /// trunk and along the branches, back to their spot to sleep. A bite: 30 injury, then for 2 minutes the scout
@@ -118,7 +119,8 @@ internal static class Snakes
     internal const int TreeCount = 9;
 
     // Where the ground snakes live: the Tropics' ground (no steeper than 30 degrees, about level round it, not in water)
-    // along the way from their first campfire to their last, 15 m or more from both, 25 m or more apart where there is
+    // along the way from their first campfire to their last, 40 m or more from both (and 15 m, on the level, from either end
+    // where that is no campfire, but the place the scouts wake or the peak), 25 m or more apart where there is
     // room for it (never under 4 m); where a scout
     // can stand (room for one standing there), on the map's own ground or one of its rocks (halfway up the Tropics'
     // cliff its ledges are rocks), never a giant tree, its crown, a vine or a log; rather with plants growing near (a bush,
@@ -127,7 +129,7 @@ internal static class Snakes
     private const int SpotTries = 3000;
     private const float SpotSpread = 70f;
     private const float SpotSlope = 30f;
-    private const float AwayFromCampfires = 15f;
+    private const float AwayFromEnds = 15f;
     /// <summary>How far apart they live: the furthest of these there is room for.</summary>
     private static readonly float[] SnakesApart = { 25f, 18f, 12f, 8f, 4f };
 
@@ -460,6 +462,7 @@ internal static class Snakes
     {
         List<PhotonView> spawned = new List<PhotonView>();
         Physics.SyncTransforms();
+        NewMobs.LookForCampfires();
         int inTrees = TreeCount;
         List<Transform> giants = new List<Transform>();
         Greenery green = new Greenery();
@@ -502,8 +505,8 @@ internal static class Snakes
     }
 
     /// <summary>
-    /// The ground snakes' spots: the Tropics' own ground (no steeper than 30 degrees, about level round it, not in water,
-    /// never on a giant tree or its crown), where a scout can stand, on the map's ground or a rock of it, found along the
+    /// The ground snakes' spots: the Tropics' own ground (no steeper than 30 degrees, about level round it, not in water, 40 m
+    /// or more from the campfires, never on a giant tree or its crown), where a scout can stand, on the map's ground or a rock of it, found along the
     /// way from their first campfire to their last. Eight in ten on the mountain, one in each band of its height, the rest
     /// on the way to it, spread along it; far apart, and by plants rather than not (see <see cref="Choose"/>). Those more
     /// than so many are what a larger block has more of (see <see cref="NewMobs.More"/>). The plants are those found in a
@@ -555,7 +558,7 @@ internal static class Snakes
             green = false;
             if (Vector3.Angle(hit.normal, Vector3.up) > SpotSlope || InGiantTree(hit.collider)
                 || !Map.TryGetBiome(hit.collider, out Biome.BiomeType biome) || biome != Biome.BiomeType.Tropics
-                || Goats.Flat(hit.point, a) < AwayFromCampfires || Goats.Flat(hit.point, b) < AwayFromCampfires
+                || NewMobs.ByCampfire(hit.point) || Goats.Flat(hit.point, a) < AwayFromEnds || Goats.Flat(hit.point, b) < AwayFromEnds
                 || !LevelAround(hit.point) || GroundItems.InWater(hit.point, water))
             {
                 return false;
@@ -808,8 +811,8 @@ internal static class Snakes
     /// <summary>
     /// Spots in the giant trees, one tree after another, 8 m apart or more. Each is where a snake's climb ends: from the
     /// ground at the foot of the tree it winds up the trunk and the branches (the way it climbs home later, see
-    /// <see cref="Snake"/>) to the top of a branch 6 m up or higher, with room to lie curled up. Fewer than wanted if the
-    /// trees have no more room (or the map has no giant trees).
+    /// <see cref="Snake"/>) to the top of a branch 6 m up or higher, with room to lie curled up, never by a campfire. Fewer
+    /// than wanted if the trees have no more room (or the map has no giant trees).
     /// </summary>
     private static IEnumerator TreeHomes(List<TreeHome> homes, List<Transform> giants, int wanted)
     {
@@ -869,8 +872,8 @@ internal static class Snakes
                 {
                     yield return null;
                 }
-                if (Climb(bark, foot, Random.value < 0.5f ? -1f : 1f, out TreeHome home)
-                    && homes.All(h => (h.spot - home.spot).sqrMagnitude > 64f)
+                if (!NewMobs.ByCampfire(foot) && Climb(bark, foot, Random.value < 0.5f ? -1f : 1f, out TreeHome home)
+                    && homes.All(h => (h.spot - home.spot).sqrMagnitude > 64f) && !NewMobs.ByCampfire(home.spot)
                     && !NewMobs.UnderTheMap(foot) && !NewMobs.UnderTheMap(home.spot))
                 {
                     homes.Add(home);
@@ -923,7 +926,7 @@ internal static class Snakes
                     || Physics.CheckSphere(hit.point + Vector3.up * 0.8f, 0.5f, HelperFunctions.terrainMapMask)
                     || !RoomToCoil(hit.point + Vector3.up * TreeSnakeRadius)
                     || spots.Concat(taken).Any(s => (s - hit.point).sqrMagnitude < 64f)
-                    || NewMobs.UnderTheMap(hit.point))
+                    || NewMobs.ByCampfire(hit.point) || NewMobs.UnderTheMap(hit.point))
                 {
                     continue;
                 }
@@ -2534,15 +2537,15 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
         switch (state)
         {
             case State.Sleeping:
-                if (nearest != null && distance <= Snakes.TreeWakeDistance)
+                if (nearest != null && distance <= Snakes.TreeWakeDistance && Prey(Snakes.TreeWakeDistance) is Character waker)
                 {
-                    GoFor(nearest);
+                    GoFor(waker);
                     state = State.Hissing;
                     stateUntil = now + Snakes.HissSeconds;
                 }
                 break;
             case State.Hissing:
-                if (target == null || !target.data.fullyConscious || Vector3.Distance(head, target.Center) > Snakes.TreeLosesDistance || OutOfTropics(target))
+                if (target == null || !target.data.fullyConscious || Vector3.Distance(head, target.Center) > Snakes.TreeLosesDistance || Safe(target))
                 {
                     // The scout is gone: back to sleep (or on its way home).
                     target = null;
@@ -2573,7 +2576,7 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
                     }
                     break;
                 }
-                if (target == null || !target.data.fullyConscious || OutOfTropics(target))
+                if (target == null || !target.data.fullyConscious || Safe(target))
                 {
                     target = null;
                     state = IsTree ? State.Returning : State.Wandering;
@@ -2598,7 +2601,7 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
                     }
                     break;
                 }
-                if (target == null || !target.data.fullyConscious || Vector3.Distance(head, target.Center) > Snakes.TreeLosesDistance || OutOfTropics(target))
+                if (target == null || !target.data.fullyConscious || Vector3.Distance(head, target.Center) > Snakes.TreeLosesDistance || Safe(target))
                 {
                     // The scout is gone: back to sleep.
                     target = null;
@@ -2616,9 +2619,9 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
                 }
                 break;
             case State.Wandering:
-                if (nearest != null && distance <= Snakes.GroundNoticeDistance && now >= nextLook && Sees(nearest) && !OutOfTropics(nearest))
+                if (nearest != null && distance <= Snakes.GroundNoticeDistance && now >= nextLook && Prey(Snakes.GroundNoticeDistance) is Character prey && Sees(prey))
                 {
-                    GoFor(nearest);
+                    GoFor(prey);
                     state = State.Chasing;
                     break;
                 }
@@ -2638,9 +2641,9 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
                 Crawl(wanderTo, Snakes.WanderSpeed);
                 break;
             case State.Chasing:
-                if (target == null || !target.data.fullyConscious || OutOfTropics(target))
+                if (target == null || !target.data.fullyConscious || Safe(target))
                 {
-                    // Gone, or out of the Tropics (it does not follow them there).
+                    // Gone, or out of the Tropics or by a campfire (it does not follow them there).
                     target = null;
                     state = IsTree ? State.Returning : State.Wandering;
                     break;
@@ -2691,8 +2694,8 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
                     if (lastBitten != null)
                     {
                         // It may strike again: another scout within its reach for aggression is the next it goes for.
-                        Character other = Nearest(out float otherDistance, lastBitten);
-                        if (other != null && otherDistance <= AggroRange)
+                        Character other = Prey(AggroRange, lastBitten);
+                        if (other != null)
                         {
                             GoFor(other);
                         }
@@ -2707,7 +2710,7 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
                 if (now >= stateUntil)
                 {
                     // The stun over: it goes for the scout who stunned it (the first, if more did), when they are within its reach for aggression.
-                    if (stunnedBy != null && Hunts(stunnedBy) && Vector3.Distance(stunnedBy.Center, head) <= AggroRange)
+                    if (stunnedBy != null && Hunts(stunnedBy) && Vector3.Distance(stunnedBy.Center, head) <= AggroRange && !Safe(stunnedBy))
                     {
                         GoFor(stunnedBy);
                     }
@@ -2722,10 +2725,10 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
                 // Then it lies curled up where it was knocked to (see Pose) until it may strike again.
                 break;
             case State.Returning:
-                if (nearest != null && distance <= Snakes.TreeWakeDistance)
+                if (nearest != null && distance <= Snakes.TreeWakeDistance && Prey(Snakes.TreeWakeDistance) is Character comer)
                 {
                     // It hisses first, still where it is (on the ground or on its way up its tree).
-                    GoFor(nearest);
+                    GoFor(comer);
                     state = State.Hissing;
                     stateUntil = now + Snakes.HissSeconds;
                     break;
@@ -3063,7 +3066,7 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
     private void Shoved()
     {
         Vector3 next = head + shove * dt;
-        if (GroundAt(next, out Vector3 ground, out bool drop, out Collider under) && !LeavesTropics(under, next))
+        if (GroundAt(next, out Vector3 ground, out bool drop, out Collider under) && !LeavesTropics(under, next) && !NewMobs.ToCampfire(head, next))
         {
             Vector3 to = drop || head.y - ground.y > AirborneHeight ? new Vector3(next.x, head.y, next.z) : ground;
             head = Snakes.IntoRock(head, to) ? head : to;
@@ -3091,23 +3094,25 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
     /// <summary>
     /// A step of crawling towards a point (in S-curves); false if a wall or the void is in the way. A ground snake going
     /// somewhere higher up gets onto a cliff in its way and climbs it, and going somewhere lower down crawls over a high
-    /// edge and down the cliff below it (see <see cref="CrawlOnWall"/>).
+    /// edge and down the cliff below it (see <see cref="CrawlOnWall"/>). Past a campfire it goes round it, 40 m off.
     /// </summary>
     private bool Crawl(Vector3 towards, float speed)
     {
+        towards = NewMobs.RoundCampfires(head, towards);
         Vector3 from = head, normal = wallNormal;
         bool wasOnWall = onWall, wasClinging = clinging;
         bool went = CrawlOn(towards, speed);
-        if (!went || !Snakes.IntoRock(from, head))
+        bool toCampfire = went && NewMobs.ToCampfire(from, head);
+        if (!went || (!toCampfire && !Snakes.IntoRock(from, head)))
         {
             return went;
         }
-        // Into a crack lower than it is thick, into a rock beside it: not there.
+        // Within 40 m of a campfire, into a crack lower than it is thick, into a rock beside it: not there.
         head = from;
         onWall = wasOnWall;
         clinging = wasClinging;
         wallNormal = normal;
-        CrawlStop = "into a rock";
+        CrawlStop = toCampfire ? "a campfire" : "into a rock";
         nextWander = 0f;
         return false;
     }
@@ -3472,13 +3477,15 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
         return Physics.Raycast(head + Vector3.up * 0.5f, Vector3.down, out RaycastHit under, 2f, HelperFunctions.terrainMapMask) && Foreign(under.collider);
     }
 
-    /// <summary>A scout out of the Tropics (on another biome's ground): a snake does not go after them there.</summary>
+    /// <summary>A scout out of the Tropics (on another biome's ground) or within 40 m of a campfire: a snake does not go after them there.</summary>
+    private static bool Safe(Character scout) => NewMobs.ByCampfire(scout.Center) || OutOfTropics(scout);
+
     private static bool OutOfTropics(Character scout)
     {
         return Physics.Raycast(scout.Center, Vector3.down, out RaycastHit under, 4f, HelperFunctions.terrainMapMask) && Foreign(under.collider);
     }
 
-    /// <summary>Somewhere to wander to, within its range of its spot, on the Tropics' ground (out of them, its spot itself).</summary>
+    /// <summary>Somewhere to wander to, within its range of its spot, on the Tropics' ground and not by a campfire (out of them, its spot itself).</summary>
     private Vector3 WanderSpot()
     {
         if (!OutOfTropics())
@@ -3489,7 +3496,7 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
                 Vector3 spot = home + new Vector3(r.x, 0f, r.y);
                 // Any ground there within 10 m above or below its spot (up on a cliff, or down below one), never under the map.
                 List<RaycastHit> grounds = Goat.Surfaces(spot + Vector3.up * WanderUp, WanderUp + WanderDown)
-                    .Where(g => g.normal.y >= Snakes.SteepNormal && Climbable(g.collider)).ToList();
+                    .Where(g => g.normal.y >= Snakes.SteepNormal && !NewMobs.ByCampfire(g.point) && Climbable(g.collider)).ToList();
                 if (grounds.Count == 0)
                 {
                     continue;
@@ -3534,6 +3541,26 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
         return best;
     }
 
+    /// <summary>The nearest of the scouts within this far whom it may go after where they are (see <see cref="Safe"/>).</summary>
+    private Character Prey(float within, Character skip = null)
+    {
+        Character best = null;
+        foreach (Character scout in Character.AllCharacters)
+        {
+            if (scout == skip || !Hunts(scout))
+            {
+                continue;
+            }
+            float d = Vector3.Distance(scout.Center, head);
+            if (d <= within && !Safe(scout))
+            {
+                within = d;
+                best = scout;
+            }
+        }
+        return best;
+    }
+
     /// <summary>Goes for a scout: its hunt of them starts now (it keeps after them at least Snakes.MinChaseSeconds).</summary>
     private void GoFor(Character scout)
     {
@@ -3553,7 +3580,7 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
     /// <summary>A scout it can go for: awake and about (as the game's mobs choose), and not in the middle of a warp (nothing reaches them then).</summary>
     private bool Hunts(Character scout)
     {
-        return scout != null && !scout.isBot && scout.data.fullyConscious && !scout.warping && !Unaware;
+        return scout != null && !scout.isBot && scout.data.fullyConscious && !scout.warping && !Unaware && !FastForwardHold.Hidden(scout);
     }
 
     /// <summary>How near a scout has to be for it to go for them: a ground snake's notice, a tree snake's waking distance.</summary>
@@ -4400,6 +4427,11 @@ internal sealed partial class Snake : MonoBehaviourPun, IPunObservable
             if (LeavesTropics(under, ground))
             {
                 stop = "the edge of the Tropics";
+                break;
+            }
+            if (NewMobs.ToCampfire(head, ground))
+            {
+                stop = "a campfire";
                 break;
             }
             Vector3 to = drop ? new Vector3(ground.x, from.y, ground.z) : ground;

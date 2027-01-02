@@ -24,11 +24,13 @@ and the [keys](#keys) can be changed at any time.
 | Items | More Wild Food in Multiplayer | false | Only in a run that starts with more than one player in the lobby, on every ascent: every berry bush, palm, vine and mushroom patch grows half as much food again (beside the game's own). Decided as the run starts: players joining later do not bring it, players leaving do not end it; alone in your lobby, or solo, the game's amounts. The host's switch counts |
 | Ascents | Hot Campfires | true | From ascent 17 anything cooked on a campfire, over lava or by an explosion is charred to ruin on the first cooking cycle. Off: cooking goes as in the game on every ascent; the rest of ascent 17 stays (lighting a campfire still takes off only 10 petrification). First in the [Ascents] list. The host's switch applies to everyone |
 | Ascents | Cold Nights | true | The night's own cold (the game's rule from ascent 5; harsher from 18). Off: the night itself no longer makes you cold, on every ascent; cold from anything else (storms, snow, water, the Alpine) stays. Custom runs keep their own Cold Night setting, unless they pick an ascent. The host's switch applies to everyone |
+| Ascents | Fast-Forward at Campfires | true | With everybody near a burning campfire, any player can [fast-forward time](campfires.md) there with **T** or the [key](#keys) they gave it, on every ascent and in custom runs. Off: time only passes by itself. The host's switch applies to everyone |
 | Mobs | New Mobs | true | The mod's new creatures live in regular runs on every ascent: crabs on the beach, snakes in the Tropics and mountain goats in the Alps. Below ascent 17 all they do is half as strong (half the injury, poison and knockback, knocked down or paralysed half as long) and snakes chase a third slower. Off: none of them appears. Custom runs have a switch for each among the Custom Run screen's threats instead (on by default), and there they are half as strong unless the run picks ascent 17 or higher. The host's switch applies to everyone |
 | Interface | Carry Players with X | true | An unconscious player is picked up onto your back, and put down again, with **X** or the [key](#keys) you gave it instead of E. E then gets at what is stuck in them (needles, ticks) without picking them up. Off: E does both, as in the game (it always does on a gamepad, which has no X). Each player's own |
-| Keys | Open Glider | `<Keyboard>/c` | See [below](#keys). Each player's own, like the next two |
+| Keys | Open Glider | `<Keyboard>/c` | See [below](#keys). Each player's own, like the next three |
 | Keys | Open Auto-Parachute | `<Keyboard>/c` | |
 | Keys | Pick Up Player | `<Keyboard>/x` | |
+| Keys | Fast-Forward Time | `<Keyboard>/t` | |
 | Interface | Effect Icons | true | The icons above the stamina bar for the mod's new effects: the Climbing Chalk's chalked hand and a tree snake's paralysis drop (with its time left). Off: neither shows; the effects still work. Each player's own |
 | Interface | Brightness Boost | 0 | Makes the dark parts of the picture brighter, for monitors that show the game too dark: 0 is the game's own picture, 100 the brightest. Black stays black and white stays white; the menus and the bars don't change. It is also a slider in the game's own settings, under Graphics, and can be changed during a run too. Each player's own |
 | Performance | Smoother Game | true | More frames per second and fewer freezes. Rocks and plants are drawn in groups instead of one by one, sounds and creatures are got ready behind the loading screen, maps load faster, the next part of the mountain appears bit by bit behind the fog after a campfire, the game's memory is cleaned up while you stand still, and whatever nobody sees, hears or touches (a sleeping zombie, a chest far off, an item lying on the ground) takes next to no time. Nothing sounds or plays differently, and it looks the same but for one thing: a rock or plant that turns into a finer model as you come closer does so at once, where the game shows both for half a second. Off: all of it goes as in the game. Each player's own |
@@ -38,12 +40,14 @@ and the [keys](#keys) can be changed at any time.
 
 ## Keys
 
-The mod's own keys are on the game's Controls page (in the pause menu, at the airport and during a climb), below the game's:
-**Open Glider** (C), **Open Auto-Parachute** (C) and **Pick Up Player** (X). They work like the game's: click one, then press
-any key or mouse button; the arrow beside it puts it back, and so does Restore Defaults. The prompts on the screen show the
-key you chose (M4 and M5 are a mouse's side buttons, back and forward). A key that another action has too is marked, except
-the Glider's and the Auto-Parachute's, which share theirs until you part them. One whose setting is off (*Open Auto-Parachute
-by Key* is, by default) says so.
+The mod's own keys are on the game's Controls page (in the pause menu, at the airport and during a climb), below the
+game's: **Open Glider** (C), **Open Auto-Parachute** (C), **Pick Up Player** (X) and **Fast-Forward Time** (T, [at a
+campfire](campfires.md)). They work like the game's: click one, then press any key or mouse button; the arrow beside it
+puts it back, and so does Restore Defaults. The prompts on the screen show the key you chose (M4 and M5 are a mouse's
+side buttons, back and forward). A key that another action has too is marked, except the Glider's and the
+Auto-Parachute's, which share theirs until you part them. T, the game's key for the mouse's wheel too, isn't marked
+either: at a burning campfire it is the one, anywhere else the other. One whose setting is off (*Open Auto-Parachute by
+Key* is, by default) says so.
 
 With a key of its own the Auto-Parachute can also be opened while you glide: the Glider folds then.
 

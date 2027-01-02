@@ -131,13 +131,9 @@ internal sealed partial class Runner
             Protect(false);
             GloomSpirits.Call(local);
             FlightLog log = new FlightLog();
-            yield return Follow(log);
-            float atEnd = GloomSpirits.Sees, white = GloomSpirits.Blind;
-            yield return new WaitForSeconds(1f);
-            Screenshot("shroomglow-spirit");
-            yield return new WaitForSeconds(0.3f);
-            Check("after a real spirit a glowing scout sees 4 m in its white fog (17)", log.Took && white >= 1f && Glows(local) && Mathf.Abs(atEnd - 4f) < 0.05f && Mathf.Abs(GloomSpirits.Sees - 4f) < 0.01f,
-                $"as it ended {atEnd:0.00} m, white {white:0.00}; 1.3 s later {GloomSpirits.Sees:0.00} m; the glow {TimeLeft(mine, Kind.Glowing):0.0} s more");
+            yield return Follow(log, (GloomSpirits.Around.LastOrDefault()?.Seconds ?? 3f) - 0.08f, () => Screenshot("shroomglow-spirit"));
+            Check("as a real spirit puts them down, a glowing scout sees 4 m in its white fog (17)", log.Took && log.White > 0.9f && Glows(local) && Mathf.Abs(log.Sees - 4f) < 0.05f,
+                $"{log.Sees:0.00} m, white {log.White:0.00}; the glow {TimeLeft(mine, Kind.Glowing):0.0} s more");
             Protect(true);
             yield return White(0f);
             yield return Fades();

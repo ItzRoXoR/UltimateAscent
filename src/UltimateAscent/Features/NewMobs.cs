@@ -4,6 +4,7 @@ using System.Linq;
 using HarmonyLib;
 using UltimateAscent.Core;
 using UnityEngine;
+using Zorro.Core;
 
 namespace UltimateAscent.Features;
 
@@ -15,7 +16,8 @@ namespace UltimateAscent.Features;
 /// the ascents' rules are off) all they do to a scout is half
 /// as strong: half the injury, poison and knockback, knocked down or paralysed half as long; and snakes chase a third
 /// slower. Seven in ten of the crabs live on the climb itself (see <see cref="Place"/>) and of the goats on the mountain
-/// (see Goats.Places), eight in ten of the ground snakes on it (see Snakes.GroundSpots), the rest on the way to it.
+/// (see Goats.Places), eight in ten of the ground snakes on it (see Snakes.GroundSpots), the rest on the way to it. All of
+/// them keep away from the campfires (see <see cref="AwayFromCampfires"/>).
 /// </summary>
 internal static class NewMobs
 {
@@ -70,6 +72,154 @@ internal static class NewMobs
     /// </summary>
     internal static int OnClimb(int count, int more, Transform part, float share = ClimbShare) =>
         Compat.Tfa.MadeHigher(part) ? Mathf.RoundToInt(count * share) + more : Mathf.RoundToInt((count + more) * share);
+
+    /// <summary>
+    /// They keep at least this far from every campfire of the map, whether it burns or not (the user's): none of them lives
+    /// nearer to one or goes nearer, about its business or after a scout, and a scout who is nearer is left alone.
+    /// </summary>
+    internal const float AwayFromCampfires = 40f;
+
+    /// <summary>
+    /// Going round a campfire they keep this much further off, so as not to be held up at the edge of those 40 m; nearer to
+    /// that edge than this they lean outwards, by up to so many degrees (uphill, every step takes them nearer to a campfire
+    /// above them: one going right along the edge would turn back and forth there).
+    /// </summary>
+    internal const float EdgeRoom = 1f;
+    private const float EdgeLean = 45f;
+
+    /// <summary>For the tests whose places lie by a campfire: off, the campfires are nothing to them (as before).</summary>
+    internal static bool MindCampfires = true;
+
+    private static readonly Vector3[] NoCampfires = new Vector3[0];
+    private static Vector3[] campfires = NoCampfires;
+    private static MapHandler campfiresOf;
+    private static int campfiresOn;
+
+    /// <summary>A part's creatures are about to be placed: the campfires are looked for again (True Final Ascent's Builder puts a climb's parts together anew).</summary>
+    internal static void LookForCampfires() => campfiresOn = -1;
+
+    /// <summary>The map's campfires: looked for once a map, and again whenever one comes or goes (with a part of the map switched on or off).</summary>
+    private static Vector3[] Campfires()
+    {
+        if (!MindCampfires)
+        {
+            return NoCampfires;
+        }
+        MapHandler map = MapHandler.ExistsAndInitialized ? Singleton<MapHandler>.Instance : null;
+        if (map != campfiresOf || Campfire.ALL_CAMPFIRES.Count != campfiresOn)
+        {
+            campfiresOf = map;
+            campfiresOn = Campfire.ALL_CAMPFIRES.Count;
+            campfires = Map.Campfires();
+        }
+        return campfires;
+    }
+
+    /// <summary>Nearer to a campfire than they go.</summary>
+    internal static bool ByCampfire(Vector3 at)
+    {
+        foreach (Vector3 fire in Campfires())
+        {
+            if ((at - fire).sqrMagnitude < AwayFromCampfires * AwayFromCampfires)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>How far off the nearest campfire is.</summary>
+    internal static float FromCampfire(Vector3 at) => FromCampfire(at, out _);
+
+    /// <summary>The same, and which way leads straight away from it, on the level.</summary>
+    internal static float FromCampfire(Vector3 at, out Vector3 away)
+    {
+        float nearest = float.MaxValue;
+        away = Vector3.zero;
+        foreach (Vector3 fire in Campfires())
+        {
+            float off = (at - fire).sqrMagnitude;
+            if (off < nearest)
+            {
+                nearest = off;
+                away = new Vector3(at.x - fire.x, 0f, at.z - fire.z);
+            }
+        }
+        away = away.sqrMagnitude > 0.01f ? away.normalized : Vector3.forward;
+        return Mathf.Sqrt(nearest);
+    }
+
+    /// <summary>
+    /// Whether a step from one place to another takes one of them nearer to a campfire than they go (or than that and so much
+    /// more). One that is nearer already (dropped, kicked or fallen there) may go further off only.
+    /// </summary>
+    internal static bool ToCampfire(Vector3 from, Vector3 to, float more = 0f)
+    {
+        float least = (AwayFromCampfires + more) * (AwayFromCampfires + more);
+        foreach (Vector3 fire in Campfires())
+        {
+            float off = (to - fire).sqrMagnitude;
+            if (off < least && off < (from - fire).sqrMagnitude)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// What to make for on the way to a place, so as to go round a campfire rather than stop short of it: the place itself
+    /// where the straight way there keeps far enough from them all (or the place lies too near to one, where the way ends
+    /// at the edge), else a point off to the side on which that way passes the fire, the further off the nearer to the edge
+    /// it is now; for one that is too near to a campfire itself, the place where that leads off from it, else straight away
+    /// from it.
+    /// </summary>
+    internal static Vector3 RoundCampfires(Vector3 from, Vector3 to)
+    {
+        foreach (Vector3 fire in Campfires())
+        {
+            // At this height their 40 m round it are a circle this wide.
+            float up = from.y - fire.y;
+            if (Mathf.Abs(up) >= AwayFromCampfires)
+            {
+                continue;
+            }
+            float wide = Mathf.Sqrt(AwayFromCampfires * AwayFromCampfires - up * up);
+            Vector3 toFire = new Vector3(fire.x - from.x, 0f, fire.z - from.z);
+            Vector3 way = new Vector3(to.x - from.x, 0f, to.z - from.z);
+            float off = toFire.magnitude, length = way.magnitude;
+            if (off < wide)
+            {
+                return length > 0.1f && Vector3.Angle(way, toFire) > 120f ? to : from - (off > 0.1f ? toFire / off : Vector3.forward) * (wide - off + EdgeRoom);
+            }
+            float there = Goats.Flat(to, fire);
+            if (length < 0.01f || there < wide || Vector3.Distance(to, fire) < AwayFromCampfires)
+            {
+                continue;
+            }
+            // It goes round this far off: a little outside that circle, or only as far as the place itself is, if that is less.
+            float keep = Mathf.Clamp(there, wide + 0.1f, wide + EdgeRoom), aside;
+            if (off >= keep)
+            {
+                if ((toFire - way * Mathf.Clamp01(Vector3.Dot(toFire, way) / way.sqrMagnitude)).magnitude >= keep - 0.01f)
+                {
+                    continue;
+                }
+                aside = Mathf.Asin(keep / off) * Mathf.Rad2Deg;
+            }
+            else
+            {
+                aside = 90f + EdgeLean * (keep - off) / (keep - wide);
+                if (Vector3.Angle(way, toFire) >= aside)
+                {
+                    continue;
+                }
+            }
+            Vector3 beside = from + Quaternion.Euler(0f, aside * (Vector3.Cross(toFire, way).y >= 0f ? 1f : -1f), 0f) * (toFire / off) * length;
+            return new Vector3(beside.x, to.y, beside.z);
+        }
+        return to;
+    }
 
     /// <summary>
     /// Whether a spot is on the beach's climb itself: the map's terrain nearest to it (under it, or beside it within 10 m,

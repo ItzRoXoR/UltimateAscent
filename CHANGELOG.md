@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.7.5
+
+* You can fast-forward time at a burning campfire now, on every ascent. Press T near it, pick the day or the night and how
+  far into it you want to go. Everyone has to be near the fire, and nobody can move until it's over. It doesn't work while
+  the Scoutmaster is chasing someone. You can change the key on the game's Controls page.
+* New setting: Fast-Forward at Campfires.
+* Any shadow you can stand in keeps the sun off you now, and in the Mesa that goes for every ascent. Before, you still
+  burned in the shadows of leaves and other things you can walk through, and in shadows that only reached your legs.
+  This works with shadows turned off in the settings, too.
+* Ascent 23's sun deals 2.5 heat every 1.5 seconds now (was every 1.25 seconds).
+* The Mesa's midday sun deals 5 heat per second now (was 6) (ascent 18+).
+* The Kiln's lava and the Citadel's gloom now wait 40 seconds before they start to rise (was 30) (ascent 9+).
+* The death timer ticks twice as fast now: once you're unconscious, you have 30 seconds instead of 60 (ascent 19+).
+* The 5 extra curse you start with come at ascent 24 now (was ascent 19).
+* Lighting a campfire on ascent 25 stops the rain, storm, wind or fog, and none of them comes for the next 25 seconds.
+  The same goes for the first 25 seconds after you wake up (was 30).
+* The pauses between them are longer, too: 15 seconds (was 5), and 30 seconds after two of them were there together for
+  more than 6 seconds (was 20).
+* Scorpions run at 2.5 m/s now, as fast as you walk (was 0.8). They notice you from 10 m (was 7) and only give up once
+  you're more than 15 m away, never in the first 10 seconds (ascent 17+).
+* Crabs, snakes and goats keep at least 40 m away from campfires now, even when they're after you.
+* The white fog the Gloom's little spirits blind you with is gone 1.5 seconds after you're back on your feet now (was
+  6 seconds after the spirit left), and a Cure-All clears it (ascent 17+).
+* Fixed: if a little spirit dropped you and you brushed a ledge on the way down, the rest of the fall could still hurt you.
+* Fixed: when you watched another player as a ghost, the Gloom's upper fog looked like a blue ball over them (ascent 18+).
+* Fixed: an item you put in a backpack disappeared if another player picked the backpack up or took it off at the same
+  moment, or if two of you chose the same slot at once.
+* Fixed: an item you took out of another player's backpack was doubled if they took the backpack off at the same moment.
+* Fixed: if you died while the Scoutmaster was after you, your screen could stay dark after you were revived. He now
+  gives up on you when you die.
+* Fixed: if you weren't the host, your screen went fully dark as soon as the Scoutmaster was after you, however far away he
+  was.
+* Fixed: the rising fog and cold nights kept hurting you while you were dead, so you could come back with poison or cold
+  you didn't die with (ascent 15+).
+* Fixed: if you died while blinded and were revived, you were blind again for the rest of that time.
+
 ## 1.7.4
 
 * The Gloom's big ghost takes 45 seconds to come back now instead of 30 (ascent 17+).

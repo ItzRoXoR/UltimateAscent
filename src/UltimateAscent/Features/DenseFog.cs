@@ -13,7 +13,7 @@ namespace UltimateAscent.Features;
 /// Dense fog, drawn as what it looks like from inside: a ball of clear air (cut off at a height below which there is none),
 /// and beyond it a wall nothing shows through. The wall is solid, so the game's own fogs, water and particles behind it are
 /// gone too; soft layers in front of the wall make things fade into it. The swirls are the rising fog's own. The Gloom's
-/// upper fog (<see cref="GloomUpperFog"/>) and the fog its small spirits leave behind (<see cref="GloomSpirits"/>).
+/// upper fog (<see cref="GloomUpperFog"/>) and the fog its small spirits bring (<see cref="GloomSpirits"/>).
 /// </summary>
 internal sealed class DenseFog
 {
@@ -144,9 +144,10 @@ internal sealed class DenseFog
     /// Shows it around <paramref name="centre"/>, clear within <paramref name="radius"/>, for an eye there or beside it that
     /// looks <paramref name="ahead"/>; <paramref name="open"/> is how much of it there is (the wall only comes with all of it).
     /// It starts at the height <paramref name="floor"/>, its wall <paramref name="rise"/> over that, with an underside for an
-    /// eye below; an eye in the sleepy fog (<paramref name="sunk"/>, 0 to 1) sees it through that.
+    /// eye below; an eye in the sleepy fog (<paramref name="sunk"/>, 0 to 1) sees it through that. All of it is
+    /// <paramref name="wider"/> farther off, as soft as ever (for an eye that watches a scout from outside).
     /// </summary>
-    internal void Show(Vector3 eye, Vector3 ahead, Vector3 centre, float radius, float open, float floor = float.NegativeInfinity, float rise = 0f, bool under = false, float sunk = 0f, float opening = 0f)
+    internal void Show(Vector3 eye, Vector3 ahead, Vector3 centre, float radius, float open, float floor = float.NegativeInfinity, float rise = 0f, bool under = false, float sunk = 0f, float opening = 0f, float wider = 0f)
     {
         float depth = LayerDepth * radius;
         Vector4 colour = Tint / SwirlLevel;
@@ -155,16 +156,16 @@ internal sealed class DenseFog
         layerLook.SetVector(SoftEdges, new Vector4(0f, 1f / depth, 0f, 0f));
         for (int i = 0; i < layers.Length; i++)
         {
-            layers[i].Shape(centre, radius * LayerAt[i], depth, floor + rise * i / layers.Length, under, LayerHides[i] * open, sunk, opening);
+            layers[i].Shape(centre, wider + radius * LayerAt[i], depth, floor + rise * i / layers.Length, under, LayerHides[i] * open, sunk, opening);
             layers[i].Turn(Time.time * (i % 2 == 0 ? Drift : -0.75f * Drift) + i * 0.37f);
-            layers[i].SortAt(eye + ahead * (Vector3.Distance(eye, centre) + radius * LayerAt[i]));
+            layers[i].SortAt(eye + ahead * (Vector3.Distance(eye, centre) + wider + radius * LayerAt[i]));
         }
         // Behind the layers in full, the wall comes and goes unseen.
         bool solid = open >= 1f;
         if (solid)
         {
             wallLook.SetVector(BaseColour, colour);
-            wall.Shape(centre, radius * WallAt, 0f, floor + rise, under, 1f, 0f, 0f);
+            wall.Shape(centre, wider + radius * WallAt, 0f, floor + rise, under, 1f, 0f, 0f);
             wall.Turn(Time.time * 0.5f * Drift);
         }
         wall.Shown = solid;

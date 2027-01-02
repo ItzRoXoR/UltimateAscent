@@ -195,6 +195,13 @@ internal static class A20_BingBong
             Redden(false);
             return;
         }
+        if (FastForward.On)
+        {
+            // Nobody can pick him up while time is fast-forwarded: he waits too.
+            Silence();
+            Redden(false);
+            return;
+        }
         neglectedFor += Time.deltaTime;
         if (neglectedFor > WarningAfter && neglectedFor < PunishAfter)
         {

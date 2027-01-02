@@ -135,7 +135,7 @@ internal static class SkeletonFixes
         }
     }
 
-    /// <summary>A knocked-out skeleton's death timer runs twice as fast (whatever pace the game gives a scout's then).</summary>
+    /// <summary>A knocked-out skeleton's death timer runs twice as fast as a scout's (whatever pace that has then, ascent 19's doubling included).</summary>
     [HarmonyPatch(typeof(Character), "UpdateVariablesFixed")]
     private static class FasterDeathTimer
     {

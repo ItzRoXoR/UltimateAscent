@@ -3,20 +3,26 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using Photon.Pun;
 using UltimateAscent.Core;
 using UltimateAscent.Features;
 using UltimateAscent.Features.Weather;
 using UnityEngine;
+using Zorro.Core;
 
 namespace UltimateAscent.SmokeTest;
 
 /// <summary>
 /// "-Only turns" (25): ascent 25's weather takes turns by the user's rules (2026-12-29). The mod's own code runs through hundreds of hours in every
-/// place of the mountain, the room's clock wound on by hand, and each rule is checked on all that came.
+/// place of the mountain, the room's clock wound on by hand, and each rule is checked on all that came, and on campfires lit at any moment.
+/// "-Only firecalm" (25): the calm after waking up, and after real campfires, in the game itself.
 /// </summary>
 internal sealed partial class Runner
 {
     private static readonly string[] TurnNames = { "rain", "snow", "wind", "fog" };
+
+    /// <summary>The user's numbers of 2027-01-01: none comes for so long after two that were there together for more than 6 s, now and then between two others, and after waking up or lighting a campfire.</summary>
+    private const double AfterTwo = 30.0, NowAndThen = 15.0, FireCalm = 25.0;
 
     private static WeatherRotation.State Turns()
     {
@@ -138,16 +144,7 @@ internal sealed partial class Runner
                                 chance = (float[])now.chance.Clone();
                             }
                         }
-                        // On to shortly before the next thing that is due, there in steps of a frame.
-                        double due = -Net.Since(now.next), joins = -Net.Since(now.joins);
-                        due = joins >= 0.0 && joins < due ? joins : due;
-                        for (int k = 0; k < 4 && joins < 0.0; k++)
-                        {
-                            // (A second one was due and none could come: it is the first whose cooldown is over.)
-                            double free = WeatherRotation.CooldownNow(k) - Net.Since(now.began[k] + now.lasts[k]);
-                            due = free > 0.0 && free < due ? free : due;
-                        }
-                        ClockShift.By += due > 0.05 ? due - 0.02 : 0.015;
+                        ClockShift.By += ToTheNext(now);
                     }
                     WeatherRotation.Held = true;
                     // (The time a frame takes does not count: else what is due in it comes that much later.)
@@ -157,6 +154,11 @@ internal sealed partial class Runner
                     ClockShift.By += at - Net.Clock;
                 }
                 TurnsWereRight(place, all, cool, (ends - begins) / 600.0, all.Count > 0 && all[0].from - begins < 0.1);
+            }
+
+            foreach (Place place in new[] { Place.Shore, Place.Gloom })
+            {
+                yield return TurnsByTheFire(place, 60.0);
             }
 
             // Another host goes on where this one stopped: all it needs is in the room.
@@ -180,6 +182,254 @@ internal sealed partial class Runner
             ClockShift.By = 0.0;
             clock.UnpatchSelf();
             TurnsGoOn();
+        }
+    }
+
+    /// <summary>How far to wind the clock on: to shortly before the next thing that is due, and there in steps of a frame.</summary>
+    private static double ToTheNext(WeatherRotation.State now)
+    {
+        double due = -Net.Since(now.next), joins = -Net.Since(now.joins);
+        due = joins >= 0.0 && joins < due ? joins : due;
+        for (int k = 0; k < 4 && joins < 0.0; k++)
+        {
+            // (A second one was due and none could come: it is the first whose cooldown is over.)
+            double free = WeatherRotation.CooldownNow(k) - Net.Since(now.began[k] + now.lasts[k]);
+            due = free > 0.0 && free < due ? free : due;
+        }
+        return due > 0.05 ? due - 0.02 : 0.015;
+    }
+
+    /// <summary>
+    /// Campfires lit at any moment of hours of weather, now and then two shortly after each other: what is there ends at once, and none comes for 25 s, or until the
+    /// 30 s after two that were there together for more than 6 s are over. All of it is reckoned here anew, from what came and when.
+    /// </summary>
+    private IEnumerator TurnsByTheFire(Place place, double hours)
+    {
+        const double Near = 0.03;
+        TurnsGoOn();
+        int[] cool = { 10, 15, 20, 20 }, times = new int[4];
+        double[] to = { -1e9, -1e9, -1e9, -1e9 }, again = { -1e9, -1e9, -1e9, -1e9 };
+        // From when to when the last two were together in the weather that was there last (not a number: there was no second one); when a fire was lit, and the next may come after it.
+        double pairFrom = double.NaN, pairTo = double.NaN, lit = double.NaN, due = double.NaN, ends = Net.Clock + hours * 3600.0, lights = Net.Clock + 40.0;
+        int fires = 0, came = 0, still = 0, unshared = 0, tooSoon = 0, rests = 0, cooling = 0;
+        int[] found = new int[3];
+        double soonest = 1e9, latest = 0.0;
+        List<string> odds = new List<string>();
+        while (Net.Clock < ends)
+        {
+            _ = Map.CurrentPlace;
+            Map.placeCached = place;
+            WeatherRotation.Held = false;
+            for (int i = 0; i < 1500 && Net.Clock < ends; i++)
+            {
+                double at = Net.Clock;
+                if (at >= lights)
+                {
+                    lights = at + 5.0 - 200.0 * Math.Log(Math.Max(1e-6, 1.0 - UnityEngine.Random.value));
+                    int there = to.Count(end => end > at);
+                    bool rest = Math.Min(at, pairTo) - pairFrom > 6.0;
+                    double over = Math.Min(at, to.Max());
+                    WeatherRotation.CampfireLit();
+                    fires++;
+                    found[Math.Min(2, there)]++;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        if (to[k] > at)
+                        {
+                            to[k] = at;
+                            again[k] = at + cool[k] * (times[k] % 3 == 0 ? 4 : 1);
+                        }
+                        still += WeatherRotation.Last((WeatherKind)k, out float into, out float lasts, out _) && into < lasts ? 1 : 0;
+                    }
+                    WeatherRotation.State told = WeatherRotation.state;
+                    object[] room = Net.GetRoom(WeatherRotation.RoomKey) as object[];
+                    unshared += room != null && ((float[])room[2]).SequenceEqual(told.lasts) && ((double[])room[1]).SequenceEqual(told.began) && (double)room[5] == told.next && double.IsNaN((double)room[6]) ? 0 : 1;
+                    lit = at;
+                    due = Math.Max(at + FireCalm, rest ? over + AfterTwo : 0.0);
+                    rests += rest && over + AfterTwo > at + FireCalm + Near ? 1 : 0;
+                    pairTo = Math.Min(at, pairTo);
+                }
+                double[] began = WeatherRotation.state != null ? (double[])WeatherRotation.state.began.Clone() : new double[4];
+                WeatherRotation.Tick();
+                WeatherRotation.State now = WeatherRotation.state;
+                for (int k = 0; k < 4; k++)
+                {
+                    if (now.lasts[k] <= 0f || now.began[k] == began[k])
+                    {
+                        continue;
+                    }
+                    double from = now.began[k], end = from + now.lasts[k], other = to.Max();
+                    came++;
+                    tooSoon += from < again[k] - Near ? 1 : 0;
+                    if (!double.IsNaN(due))
+                    {
+                        // The first one after the fire. (While all four have their cooldown it is the first of them that may.)
+                        double first = Math.Max(due, again.Min());
+                        cooling += first > due + Near ? 1 : 0;
+                        soonest = Math.Min(soonest, from - lit);
+                        latest = Math.Max(latest, from - lit);
+                        if (Math.Abs(from - first) > Near)
+                        {
+                            odds.Add($"{from - lit:0.00} s after the fire instead of {first - lit:0.00}");
+                        }
+                        due = double.NaN;
+                    }
+                    pairFrom = other > from ? from : double.NaN;
+                    pairTo = other > from ? Math.Min(other, end) : double.NaN;
+                    to[k] = end;
+                    again[k] = end + cool[k] * (++times[k] % 3 == 0 ? 4 : 1);
+                }
+                ClockShift.By += Math.Min(ToTheNext(now), Math.Max(0.0, lights - Net.Clock) + 0.0001);
+            }
+            WeatherRotation.Held = true;
+            double before = Net.Clock;
+            yield return null;
+            ClockShift.By += before - Net.Clock;
+        }
+        Check($"a campfire that is lit ends the weather and brings 25 s of calm, {place} (25)", fires > 500 && found.All(count => count > 20) && rests > 20 && still == 0 && unshared == 0 && tooSoon == 0 && odds.Count == 0 && soonest > FireCalm - Near,
+            $"{fires} fires in {hours:0} hours, {came} turns; lit with none there {found[0]} times, with one {found[1]}, with two {found[2]}; still there afterwards {still}; the next came {soonest:0.00} to {latest:0.0} s after the fire, {rests} times later than 25 s for the 30 s "
+            + $"after two, {cooling} times as all four had their cooldown; at another time than it should {odds.Count}{(odds.Count > 0 ? $" ({string.Join("; ", odds.Take(5))})" : "")}; before its cooldown was over {tooSoon}; not as shared {unshared}");
+    }
+
+    /// <summary>
+    /// "-Only firecalm" (25): no weather in the first 25 s after waking up, and after campfires lit as the game lights them, by what the game itself shows: each
+    /// storm's own state, and the fog as drawn. A Portable Stove brings no calm, and the eruptions keep to their 30 s after waking up.
+    /// </summary>
+    private IEnumerator FireCalmCheck()
+    {
+        if (!Rules.Enabled(Lvl.AllWeather))
+        {
+            Info("the calm by the fire is skipped", $"testing ascent {target}");
+            yield break;
+        }
+        Character local = Local;
+        Protect(true);
+        yield return UntilUp(local);
+        yield return Until("ascent 25's storms", 30f, () => A25_AllWeather.chosen.Count == 3);
+        WindChillZone[] zones = new[] { "RainStorm", "SnowStorm", "WindStorm" }.Select(name => A25_AllWeather.chosen.First(zone => zone.name == name)).ToArray();
+        bool[] There() => zones.Select(zone => zone.windActive).Append(GloomUpperFog.Drawn > 0f).ToArray();
+        // What was there is over after so long, and the next one (which) is seen after so long.
+        double[] over = new double[4];
+        double came = double.NaN;
+        int which = -1;
+        IEnumerator TheNext(double since, float most)
+        {
+            bool[] was = There();
+            over = was.Select(there => there ? double.NaN : 0.0).ToArray();
+            came = double.NaN;
+            while (Net.Since(since) < most && double.IsNaN(came))
+            {
+                yield return null;
+                bool[] there = There();
+                for (int k = 0; k < 4; k++)
+                {
+                    if (was[k] && !there[k])
+                    {
+                        over[k] = Net.Since(since);
+                    }
+                    else if (!was[k] && there[k])
+                    {
+                        came = Net.Since(since);
+                        which = k;
+                    }
+                }
+                was = there;
+            }
+        }
+        // One there from now on, its end and what comes after it settled as the mod does; the fog joins it, if asked, by the mod's own draw.
+        void Only(WeatherKind kind, float seconds, bool fogJoins)
+        {
+            double now = Net.Clock;
+            WeatherRotation.State turns = new WeatherRotation.State { run = Net.RunKey, next = now + seconds, joins = fogJoins ? now : double.NaN };
+            turns.chance = fogJoins ? new[] { 0f, 0f, 0f, 100f } : turns.chance;
+            turns.began[(int)kind] = now;
+            turns.lasts[(int)kind] = seconds;
+            turns.way[(int)kind] = turns.times[(int)kind] = 1;
+            WeatherRotation.state = turns;
+            WeatherRotation.Held = false;
+        }
+        MapHandler map = Singleton<MapHandler>.Instance;
+        Campfire Ahead()
+        {
+            GameObject part = map.segments[map.currentSegment].segmentCampfire;
+            return part != null && part.activeInHierarchy ? part.GetComponentsInChildren<Campfire>().FirstOrDefault(fire => fire.state == Campfire.FireState.Off) : null;
+        }
+        HeldWeather.Hold(false);
+        HeldWeather.NoTornado();
+        try
+        {
+            // The climb's start, once more for the weather.
+            TurnsGoOn();
+            WeatherGrace.Reset();
+            yield return Until("the scouts being awake", 5f, () => WeatherGrace.known);
+            double awake = WeatherGrace.start, erupts = double.NaN;
+            StartCoroutine(Erupts());
+            IEnumerator Erupts()
+            {
+                while (!StrayEruptions.Wanted && Net.Since(awake) < 45.0)
+                {
+                    yield return null;
+                }
+                erupts = Net.Since(awake);
+                StrayEruptions.Held = true;
+            }
+            yield return TheNext(awake, 40f);
+            Check("the first weather comes 25 s after waking up (25)", came > FireCalm - 0.01 && came < FireCalm + 0.5, $"{(double.IsNaN(came) ? "none" : TurnNames[which])} after {came:0.00} s");
+            for (float until = Time.time + 10f; Time.time < until && double.IsNaN(erupts);)
+            {
+                yield return null;
+            }
+            Check("the eruptions still wait for the first 30 s (25)", erupts > 29.99 && erupts < 30.5, $"after {erupts:0.00} s");
+
+            foreach (bool two in new[] { false, true })
+            {
+                yield return Until("a campfire that is not lit yet", 60f, () => Ahead() != null && !Piecemeal.Busy && !SmoothArrival.Busy);
+                Campfire fire = Ahead();
+                if (fire == null)
+                {
+                    Fail("a campfire to light", $"in the {Map.CurrentPlace}");
+                    yield break;
+                }
+                yield return WarpOnto(fire.transform.position + Vector3.back * 1.6f + Vector3.up * 1.2f);
+                yield return new WaitForSeconds(1f);
+                string where = Map.CurrentPlace.ToString();
+                Only(WeatherKind.Rain, 60f, two);
+                yield return new WaitForSeconds(two ? 8f : 2f);
+                if (!two)
+                {
+                    GameObject stove = PhotonNetwork.InstantiateRoomObject("PortableStovetop_Placed", GroundUnder(local.Center + local.data.lookDirection_Flat * 1.5f), Quaternion.identity, 0);
+                    yield return new WaitForSeconds(1.5f);
+                    Campfire grill = stove != null ? stove.GetComponentInChildren<Campfire>() : null;
+                    Check("setting up a Portable Stove ends no weather (25)", grill != null && grill.Lit && There()[0], $"it burns {grill != null && grill.Lit}, the rain is there {There()[0]}");
+                    if (stove != null)
+                    {
+                        PhotonNetwork.Destroy(stove);
+                    }
+                }
+                bool[] there = There();
+                Screenshot("firecalm-" + (two ? "two" : "one") + "-before");
+                yield return null;
+                double lit = Net.Clock;
+                fire.Interact_CastFinished(local);
+                StartCoroutine(Picture());
+                IEnumerator Picture()
+                {
+                    yield return new WaitForSeconds(6f);
+                    Screenshot("firecalm-" + (two ? "two" : "one") + "-after");
+                }
+                yield return TheNext(lit, 50f);
+                double calm = two ? AfterTwo : FireCalm;
+                Check(two ? "lighting a campfire ends the rain and the fog, and none comes for 30 s, as the two had been there together for 8 s (25)" : "lighting a campfire ends the rain, and none comes for 25 s (25)",
+                    fire.Lit && there[0] && there[3] == two && !there[1] && !there[2] && over[0] < 0.3 && over[3] < (two ? 3.2 : 0.01) && came > calm - 0.01 && came < calm + 0.6,
+                    $"at the {where}'s campfire, lit {fire.Lit}; there before: {string.Join(" and ", TurnNames.Where((name, k) => there[k]))}; the rain over after {over[0]:0.00} s, the fog after {over[3]:0.00} s; the next, {(double.IsNaN(came) ? "none" : TurnNames[which])}, after {came:0.00} s");
+                AllCalm();
+            }
+        }
+        finally
+        {
+            TurnsGoOn();
+            HeldWeather.Hold(true);
+            Protect(true);
         }
     }
 
@@ -257,15 +507,15 @@ internal sealed partial class Runner
             {
                 // (While all four have their cooldown, none can come when one is due: then it is the first that may.)
                 double comes = all[i].from, calm = comes - end, soonest = mayFrom.Min();
-                if (!(rest ? new[] { 20.0 } : new[] { 0.0, 5.0 }).Any(due => Math.Abs(comes - Math.Max(end + due, soonest)) < Near))
+                if (!(rest ? new[] { AfterTwo } : new[] { 0.0, NowAndThen }).Any(due => Math.Abs(comes - Math.Max(end + due, soonest)) < Near))
                 {
                     odd++;
                     odds.Add($"{calm:0.000} s of nothing after {(rest ? "a long" : "no long")} time of two together, the first cooldown over {soonest - end:0.000} s in");
                 }
-                else if (soonest > end + (rest ? 20.0 : 0.0) + Near && Math.Abs(comes - soonest) < Near)
+                else if (soonest > end + (rest ? AfterTwo : 0.0) + Near && Math.Abs(comes - soonest) < Near)
                 {
                     waits++;
-                    waited.Add(calm - (rest ? 20.0 : 0.0));
+                    waited.Add(calm - (rest ? AfterTwo : 0.0));
                     longestWait = Math.Max(longestWait, waited.Last());
                 }
                 longestCalm = Math.Max(longestCalm, calm);
@@ -298,7 +548,7 @@ internal sealed partial class Runner
         Check($"the weather takes turns by the user's rules, {place} (25)", atOnce && most == 2 && tooSoon == 0 && longOnce && wrongLength == 0 && wrongChance == 0 && mustNot == 0 && odd == 0 && (!above || windAndStorm == 0)
             && (above || windAndStorm > 0) && paused > 22.0 && paused < 28.0 && second > 46.0 && second < 54.0,
             $"the first comes at once {atOnce}; at most {most} at a time; before its cooldown was over {tooSoon}; away for at least {string.Join("/", leastLong.Select(s => s.ToString("0.0")))} s after every third time, {string.Join("/", least.Select(s => s.ToString("0.0")))} s after the others; "
-            + $"after a stretch nothing {nothing} times, 5 s {pauses} times ({paused:0.0} %), 20 s after more than 6 s of two together {rests} times, longer, as all four had their cooldown, {waits} times ({(waits > 0 ? waited.Average() : 0.0):0.0} s on average, {longestWait:0.0} at most), anything else {odd} times{(odds.Count > 0 ? $" ({string.Join("; ", odds.Take(5))})" : "")}; "
+            + $"after a stretch nothing {nothing} times, {NowAndThen:0} s {pauses} times ({paused:0.0} %), {AfterTwo:0} s after more than 6 s of two together {rests} times, longer, as all four had their cooldown, {waits} times ({(waits > 0 ? waited.Average() : 0.0):0.0} s on average, {longestWait:0.0} at most), anything else {odd} times{(odds.Count > 0 ? $" ({string.Join("; ", odds.Take(5))})" : "")}; "
             + $"a second one joined {joined} of the {may} times one could ({second:0.0} %), {100.0 * moments.Average():0} % of the way in on average, and none could {nobody} times; joined though it must not {mustNot}; wind and storm together {windAndStorm}; wrong lengths {wrongLength}, wrong chances {wrongChance}");
     }
 }

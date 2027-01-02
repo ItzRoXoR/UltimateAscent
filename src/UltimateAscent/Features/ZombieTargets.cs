@@ -110,7 +110,7 @@ internal static class ZombieTargets
         && zombie.currentState != MushroomZombie.State.Sleeping && zombie.currentState != MushroomZombie.State.Dead && !Compat.Tfa.Tagged(zombie.view);
 
     /// <summary>The game's own test of a scout a zombie may go for.</summary>
-    private static bool Prey(Character scout) => scout != null && !scout.isBot && !scout.data.dead && !scout.data.fullyPassedOut;
+    private static bool Prey(Character scout) => scout != null && !scout.isBot && !scout.data.dead && !scout.data.fullyPassedOut && !FastForwardHold.Hidden(scout);
 
     private static void ShareOut()
     {
